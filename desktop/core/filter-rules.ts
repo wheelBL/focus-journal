@@ -93,6 +93,16 @@ export function allowsStatus(rule:FilterRule,status:Task['status']):boolean{
  return rule.field!=='status'||(rule.op==='is'?rule.value===status:rule.value!==status);
 }
 export function hasRuleField(rule:FilterRule,field:FilterField):boolean{return rule.kind==='group'?rule.children.some(c=>hasRuleField(c,field)):rule.field===field;}
+/** Weekly deadline views can be renamed or combined with other criteria. */
+export function hasWeeklyDeadlineRule(filter:ItemFilter):boolean{
+ const weekly=(rule:FilterRule):boolean=>{
+  if(rule.kind==='group')return rule.children.some(weekly);
+  if(rule.field!=='dueAt')return false;
+  return rule.op==='period'&&rule.value==='this-week' ||
+   rule.op==='before'&&typeof rule.value==='object'&&rule.value!==null&&!Array.isArray(rule.value)&&rule.value.kind==='relative'&&rule.value.anchor==='next-week'&&!rule.value.days;
+ };
+ return weekly(rulesFor(filter));
+}
 export function hasTodayFocusRule(f:ItemFilter):boolean{
  const r=rulesFor(f);return r.mode==='all'&&r.children.some(c=>c.kind==='condition'&&c.field==='focusActive'&&c.op==='is'&&c.value===true);
 }

@@ -6,6 +6,8 @@ import {UsageStore} from './usage-store';
 import {AiController} from './ai-controller';
 import {LocalApiController} from './local-api-controller';
 import {AppearanceController} from './appearance';
+import {NowDoingStore} from './now-doing-store';
+import type {NowDoingChange} from '../core/now-doing';
 import {CaptureWindow} from './capture-window';
 import {FloatingTimerWindow} from './floating-timer-window';
 import { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, Notification, dialog, shell, powerMonitor, safeStorage } from 'electron';
@@ -85,6 +87,9 @@ else if(workspace) {
       backup:content=>atomicWrite(path.join(backups,`before-sync-${Date.now()}-${randomUUID()}.json`),content),
       changed:status=>{if(!win?.isDestroyed())win?.webContents.send('sync:changed',status);},journalChanged:changed});
     const trusted=(event:Electron.IpcMainInvokeEvent)=>{if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame)throw new Error('无效的应用请求。');};
+    const nowDoing=new NowDoingStore(path.join(dataDir,'now-doing.json'));
+    ipcMain.handle('now-doing:read',event=>{trusted(event);return nowDoing.read();});
+    ipcMain.handle('now-doing:change',(event,action:NowDoingChange)=>{trusted(event);return nowDoing.change(action);});
     const usage=new UsageStore(path.join(dataDir,'usage-records.json'),app.getVersion());
     service.setOperationRecorder((operation,entry,result)=>usage.record({operation,entry,result,version:app.getVersion()}));
     ipcMain.handle('usage:record',(event,value)=>{trusted(event);usage.record(value);});

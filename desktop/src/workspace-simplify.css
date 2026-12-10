@@ -3,6 +3,8 @@
 .disclosure-chevron::after{content:'⌄'}
 .action-popover-panel{position:absolute;z-index:35;right:0;top:calc(100% + 4px);display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:170px;max-width:min(280px,80vw);padding:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 6px 24px var(--shadow)}
 .action-popover-panel[hidden]{display:none}
+.action-popover-panel:popover-open{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;min-width:min(var(--action-popover-min,170px),var(--action-popover-width));max-width:min(280px,var(--action-popover-width));overflow-y:auto;overscroll-behavior:contain}
+.action-popover-panel:popover-open>*{flex-shrink:0}
 .journal-style .action-popover-panel :is(button,label){text-align:left;justify-content:flex-start;white-space:normal;padding:6px 8px;min-height:30px;color:var(--ink);font-size:12px}
 .journal-style .action-popover-panel button{display:flex;align-items:center;gap:6px;width:100%;border:0;border-radius:5px;background:transparent;cursor:pointer}
 .journal-style .action-popover-panel button:hover{background:var(--surface-hover)}

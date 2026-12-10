@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtempSync, readFileSync} from 'node:fs';
+import path from 'node:path';
 import {appDom} from './app-dom.mjs';
+import {NowDoingStore} from '../electron/now-doing-store.ts';
 
 const buttons=(root=document)=>[...root.querySelectorAll('button')];
 const trashButton=()=>buttons().find(button=>button.textContent.trim().startsWith('已删除投入'));
@@ -14,6 +17,64 @@ test('Today has one inline capture entry while Ctrl+N, manual effort and the tim
   await h.key(document.body,'n',{ctrlKey:true});assert.ok(h.query('dialog'));await h.click(h.label('关闭',h.query('dialog')));
   await h.click(h.button('补记时间'));assert.ok(h.query('dialog'));await h.click(h.button('取消',h.query('dialog')));
   assert.ok(h.query('.today-history'));assert.equal(h.service.snapshot().state.sessions.length,0);
+ }finally{await h.close();}
+});
+
+test('Today keeps the manual working list and single first choice separate from the journal',async()=>{
+ const h=await appDom();try{
+  const taskId=h.add('原有任务');await h.command({type:'focus.start',payload:{taskId,skipEstimate:true}});
+  const state=h.service.snapshot().state;
+  const storeFile=path.join(mkdtempSync(path.resolve('qa-evidence/now-doing-')),'now-doing.json');
+  window.journal.nowDoing={read:async()=>new NowDoingStore(storeFile).read(),change:async action=>new NowDoingStore(storeFile).change(action)};
+  await h.mount();
+  const panel=()=>h.query('.now-doing');
+  const input=h.label('现在正在做什么',panel());
+  await h.input(input,'看通知 #标签 明天提醒');
+  const composingEnter=new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true});
+  await h.action(()=>input.dispatchEvent(composingEnter));assert.ok(composingEnter.defaultPrevented);
+  assert.equal(panel().querySelector('li'),null);
+  await h.click(h.button('添加',panel()));
+  await h.input(input,'写当前方案');await h.click(h.button('添加',panel()));
+  await h.click(h.label('先做 写当前方案',panel()));
+  assert.equal(panel().querySelector('li .now-doing-title').textContent,'写当前方案');
+  assert.equal(h.label('先做 看通知 #标签 明天提醒',panel()).getAttribute('aria-pressed'),'false');
+  await h.click(h.label('任务'));await h.click(h.label('今日'));
+  assert.equal(h.label('先做 写当前方案',panel()).getAttribute('aria-pressed'),'true');
+  await h.click(h.button('写当前方案',panel()));
+  await h.input(h.label('修改正在做的记录',panel()),'继续写方案');await h.click(h.button('保存',panel()));
+  assert.equal(h.label('先做 继续写方案',panel()).getAttribute('aria-pressed'),'true');
+  await h.click(h.label('前一天或上一周期'));
+  assert.equal(document.querySelector('.now-doing'),null);
+  await h.click(h.label('后一天或下一周期'));
+  await h.click(h.label('移出 继续写方案',panel()));
+  assert.equal(panel().querySelectorAll('li').length,1);
+  assert.deepEqual(JSON.parse(readFileSync(storeFile,'utf8')),new NowDoingStore(storeFile).read());
+  assert.equal(new NowDoingStore(storeFile).read().firstId,null);
+  assert.deepEqual(h.service.snapshot().state,state);
+ }finally{await h.close();}
+});
+
+test('Today prioritizes running, paused and unassigned timers, preserving an independent checklist across transitions',async()=>{
+ const h=await appDom();try{
+  const a=h.add('第一项任务'),b=h.add('另一项任务');
+  await h.mount();const panel=h.query('.now-doing'),execution=h.query('.today-execution-grid');
+  const before=(a,b)=>!!(a.compareDocumentPosition(b)&window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(h.query('h2',panel).textContent,'手头清单');
+  assert.ok(before(panel,execution));
+  const input=h.label('现在正在做什么',panel);
+  await h.input(input,'手头的等待');await h.click(h.button('添加',panel));await h.click(h.label('先做 手头的等待',panel));
+  await h.input(input,'尚未提交的手记');
+  const timer=(type,taskId)=>h.command({type,payload:{taskId,skipEstimate:true}});
+  await timer('focus.start',a);assert.ok(before(execution,panel));
+  assert.equal(h.query('.today-page header').nextElementSibling,execution);
+  await timer('focus.pause',a);assert.match(execution.querySelector('h2').textContent,/暂停/);
+  await timer('focus.start',b);assert.match(h.query('.today-timer').textContent,/另一项任务/);
+  assert.equal(execution.querySelectorAll('.today-timer').length,2);
+  await timer('focus.stop',a);await timer('focus.stop',b);
+  assert.ok(before(panel,execution));assert.equal(h.query('.now-doing'),panel);
+  assert.equal(input.value,'尚未提交的手记');assert.equal(h.label('先做 手头的等待',panel).getAttribute('aria-pressed'),'true');
+  await h.command({type:'focus.start-unassigned'});assert.ok(before(execution,panel));assert.ok(h.query('.today-timer .unassigned-timer'));assert.equal(input.value,'尚未提交的手记');
+  assert.ok(!h.service.snapshot().state.tasks.some(t=>t.title==='手头的等待'));
  }finally{await h.close();}
 });
 

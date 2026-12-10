@@ -1,10 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {DesktopEditAction} from '../core/desktop-platform';
+import type {NowDoingChange} from '../core/now-doing';
 async function invoke(channel:string,...args:unknown[]){
   try{return await ipcRenderer.invoke(channel,...args);}
   catch(error){const message=error instanceof Error?error.message:String(error);throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''));}
 }
 contextBridge.exposeInMainWorld('journal',{
+  nowDoing:{read:()=>invoke('now-doing:read'),change:(action:NowDoingChange)=>invoke('now-doing:change',action)},
   editText:(action:string)=>invoke('journal:text-edit',action),
   onEditAction:(callback:(action:DesktopEditAction)=>void)=>{const receive=(_event:unknown,action:string)=>{if(action==='undo'||action==='redo'||action==='selectAll')callback(action);};ipcRenderer.on('journal:edit-action',receive);return()=>ipcRenderer.removeListener('journal:edit-action',receive);},
   usage:{record:(value:unknown)=>invoke('usage:record',value),snapshot:()=>invoke('usage:snapshot'),configure:(enabled:boolean)=>invoke('usage:configure',enabled),clear:(kind:string)=>invoke('usage:clear',kind),feedback:(id:string,rating:string,note:string)=>invoke('usage:feedback',id,rating,note),export:()=>invoke('usage:export')},

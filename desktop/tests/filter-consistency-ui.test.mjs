@@ -29,6 +29,33 @@ test('date-only view explains finished matches, offers open-only, removes ancest
  }finally{await h.close();}
 });
 
+test('weekly deadlines: only genuine matches have row execution actions, including matching parents and retained edits',async()=>{
+ const h=await appDom();try{
+  const path=h.add('仅用于定位',null),both=h.add('本周父任务',path,{dueAt:'2026-10-23'}),child=h.add('本周子任务',both,{dueAt:'2026-10-24'}),last=h.add('另一个本周事项',path,{dueAt:'2026-10-25'}),monday=h.add('下周一的精确零点',path,{dueAt:new Date('2026-10-26T00:00:00').toISOString()});
+  h.service.execute({type:'view.save',payload:{name:'这周要做的',filter:withRules(emptyFilter(),group([condition('status','is','open'),group([condition('dueAt','before',relative('next-week'))])]))}});
+  const row=id=>document.querySelector(`[data-outline-id="${id}"]`),actions=id=>row(id).querySelectorAll('input[type=checkbox],.row-start').length;
+  await h.mount();await h.click(h.label('任务'));
+  assert.equal(actions(path),2);await h.input(h.label('常用视图'),h.service.snapshot().state.views[0].id);
+  assert.equal(actions(path),0);assert.equal(actions(both),2);assert.equal(actions(child),2);assert.ok(!row(monday),'expected monday to leave the projection');
+  assert.match(row(path).textContent,/父级路径/);assert.match(h.query('.tree-page-header h1').textContent,/3 个事项/);
+  await h.click(row(path));assert.match(h.query('.inspector-title').textContent,/仅用于定位/);
+  await h.key(row(path),' ');await h.key(row(path),'Enter',{ctrlKey:true});
+  assert.equal(h.get(path).status,'open');assert.equal(h.service.snapshot().timers.length,0);assert.ok(!document.querySelector('.start-prompt'));
+  await h.context(row(path));assert.doesNotMatch(h.query('[role=menu]').textContent,/开始计时|完成事项/);await h.key(h.query('[role=menu] button'),'Escape');
+  await h.click(h.label('折叠仅用于定位'));assert.ok(!row(child),'expected child to leave the projection');await h.click(h.label('展开仅用于定位'));assert.ok(row(child));
+  await h.click(h.button('平铺'));assert.ok(!row(path),'expected path to leave the projection');assert.equal(actions(both),2);await h.click(h.button('树形'));assert.equal(actions(path),0);
+  await h.click(h.query('.deadline-value,button[aria-label^="截止时间 另一个本周事项："]',row(last)));
+  const deadline=h.label('截止时间 另一个本周事项编辑');await h.click(h.button('清除',deadline));await h.click(h.button('保存截止',deadline));
+  assert.match(row(last).textContent,/暂留/);assert.equal(actions(last),0);
+  await h.click(row(both));assert.ok(!row(last),'expected last to leave the projection');
+  await h.command({type:'outline.patch',payload:{id:last,field:'dueAt',value:'2026-10-25'}});assert.equal(actions(last),2);
+  await h.click(h.label('完成本周子任务'));assert.ok(!row(child),'expected child to leave the projection');assert.equal(actions(both),2);
+  await h.click(h.label('完成本周父任务'));assert.ok(!row(both),'expected both to leave the projection');assert.ok(row(last));
+  await h.click(h.label('完成另一个本周事项'));assert.ok(!row(path),'expected path to leave the projection');
+  await h.click(h.button('全部任务',h.query('[aria-label="事项视图"]')));assert.equal(actions(path),2);
+ }finally{await h.close();}
+});
+
 test('completed visibility toggles both directions, retains information and keeps quick filters editable',async()=>{
  const h=await appDom();try{
   const p=h.add('父项',null),closed=h.add('做完的',p),note=h.add('- 信息',null);h.service.execute({type:'task.status',payload:{id:closed,status:'done'}});

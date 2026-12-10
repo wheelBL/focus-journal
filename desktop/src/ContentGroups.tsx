@@ -7,12 +7,12 @@ import {readContentScope,useContentScope} from './content-navigation';
 import {useContentMemory,useContentMounted} from './content-page-state';
 import './content-navigation.css';
 
-export function ContentGroups(){
+export function ContentGroups({visibleIds}:{visibleIds?:ReadonlySet<string>}){
  const {data}=useWorkspaceJournal();
- return <GroupNavigation key={data.dataPath}/>;
+ return <GroupNavigation key={data.dataPath} visibleIds={visibleIds}/>;
 }
 
-function GroupNavigation(){
+function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
  const {data}=useWorkspaceJournal(),{scopeId,setScopeId}=useContentScope(data.dataPath);
  const [sectionCollapsed,setSectionCollapsed]=useContentMemory(`journal.group-section-collapse.${data.dataPath}`,false);
  const [collapsedIds,setCollapsedIds]=useContentMemory<string[]>(`journal.group-collapse.${data.dataPath}`,[]);
@@ -22,7 +22,7 @@ function GroupNavigation(){
  const collapsed=useMemo(()=>new Set(collapsedIds),[collapsedIds]);
  const index=useMemo(()=>outlineIndex(data.state),[data.state]);
  const groups=useMemo(()=>contentGroups(data.state),[data.state]);
- const scopePath=scopeId?outlinePath(index,scopeId):[];
+ const scopePath=useMemo(()=>scopeId?outlinePath(index,scopeId):[],[index,scopeId]);
  const scopeLabel=scopePath.map(node=>node.title).join(' / ');
 
  useEffect(()=>{
@@ -39,14 +39,16 @@ function GroupNavigation(){
  },[adding,sectionCollapsed]);
 
  const entries=useMemo(()=>{
-  const groupIds=new Set(groups.map(group=>group.id));
-  const rows=groups.map(group=>{
+  const scopeIds=new Set(scopePath.map(node=>node.id));
+  const visibleGroups=visibleIds?groups.filter(group=>visibleIds.has(group.id)||scopeIds.has(group.id)):groups;
+  const groupIds=new Set(visibleGroups.map(group=>group.id));
+  const rows=visibleGroups.map(group=>{
    const path=outlinePath(index,group.id);
    return {group,path:path.map(node=>node.title).join(' / '),parents:path.slice(0,-1).filter(node=>groupIds.has(node.id))};
   });
   const parentsWithChildren=new Set(rows.map(row=>row.parents.at(-1)?.id));
   return rows.map(row=>({...row,hasChildren:parentsWithChildren.has(row.group.id)}));
- },[groups,index]);
+ },[groups,index,visibleIds,scopePath]);
  const openCreation=()=>{
   if(adding&&!sectionCollapsed){newGroupInput.current?.focus();return;}
   focusNewGroup.current=true;

@@ -41,6 +41,8 @@ desktop/.runtime-compat/
 **/local-api.audit.jsonl
 **/journal.json
 **/focus-journal.json
+**/now-doing.json
+**/now-doing.json.tmp
 **/*备份*.json
 /.publish/
 
