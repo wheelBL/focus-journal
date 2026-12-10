@@ -35,7 +35,7 @@ for(let i=0;i<73;i++)add('qa-sibling-'+i,'qa-small',2+i);
 for(let i=0;i<1200;i++)add('qa-long-'+i,'qa-large',i);
 state.settings.selectedTaskId='qa-start';
 const store=new SqliteJournalStore(path.join(profile,'journal.sqlite'));try{store.save(state);}finally{store.close();}
-const child=spawn(runtime,[path.join(root,'scripts/measure-motion-renderer.cjs'),version,profile,output,...(preview?['--preview']:[]),...(process.argv.includes('--baseline')?['--baseline']:[]),...(process.argv.includes('--draft-stress')?['--draft-stress']:[])],{stdio:'inherit',windowsHide:true,cwd:root});
+const child=spawn(runtime,[path.join(root,'scripts/measure-motion-renderer.cjs'),version,profile,output,...(preview?['--preview']:[]),...(process.argv.includes('--baseline')?['--baseline']:[])],{stdio:'inherit',windowsHide:true,cwd:root});
 const code=await new Promise((resolve,reject)=>{child.once('exit',resolve);child.once('error',reject);});
 if(code!==0||!fs.existsSync(output))throw Error('The isolated Electron benchmark did not exit normally.');
 const result=JSON.parse(fs.readFileSync(output,'utf8'));
