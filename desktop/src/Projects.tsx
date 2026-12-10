@@ -10,6 +10,7 @@ import {useShortcuts} from './shortcuts';
 import {withOperationEntry,operationEntry,recordOperation} from './operation-entry';
 import {dailyFocusItems} from '../core/daily-focus';
 import {useOutlineMotion} from './motion';
+import {inlineDrafts} from './inline-drafts';
 import {itemPresentations} from '../core/item-presentation';
 import {OutlineItemRow,type OutlineRowActions} from './OutlineItemRow';
 import {outlinePaths,projectOutline,projectedChildren} from './outline-projection';
@@ -34,7 +35,7 @@ import {useOutlineOrder} from './useOutlineOrder';
 import {blockedReason,deadlineConstraint} from '../core/item-state';
 import {DeadlineEditor} from './DeadlineEditor';
 import {isDeadlineOverdue} from '../core/deadlines';
-import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {MailInbox20Regular,Star20Filled,Add20Regular,ArrowUndo20Regular,ChevronRight20Regular,Folder20Regular,Play20Filled,Dismiss20Regular,Search20Regular,ArrowExpand20Regular,ArrowMinimize20Regular,Checkmark20Regular,TextBulletListTree20Regular,Calendar20Regular,Bookmark20Regular,Keyboard20Regular} from '@fluentui/react-icons';
 import {useWorkspaceJournal,Button} from './ui';
 import {localDate,type Task,type ItemFilter} from '../core/types';
@@ -105,7 +106,8 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const scroll=useRef<HTMLDivElement>(null),rowRefs=useRef(new Map<string,HTMLDivElement>()),hover=useRef<{id:string;timer:ReturnType<typeof setTimeout>}|null>(null);
  const pointer=useRef<{id:string;x:number;y:number;started:boolean;drop:Drop|null;root:boolean}|null>(null);
  const createInput=useRef<HTMLInputElement>(null),creatorForm=useRef<HTMLFormElement>(null),creationEntry=useRef('items.inline-capture');
- const [editing,setEditing]=useState(false);
+ const [editing,setEditing]=useState(false),drafts=inlineDrafts(data.dataPath);
+ const activeEditor=useSyncExternalStore(drafts.watchActiveTreeRow,drafts.activeTreeRow,drafts.activeTreeRow);
  const {sorted,placeCreated,reason:sortReason}=useOutlineOrder(baseIndex,effectiveSort(filter),data.now,layout,!!creator||editing||!!dragging);
  const previousFilter=useRef(filter),searchPosition=useRef<{collapsed:Set<string>;scrollTop:number}|null>(null);
  useEffect(()=>{
@@ -177,7 +179,7 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const createAnchor=creator?.afterId??creator?.parentId;
  const afterBranch=createAnchor?branchIds(index,createAnchor):null;
  const creatorAfter=creator?(afterBranch?rows.filter(r=>afterBranch.has(r.node.id)).at(-1)?.node.id:rows.at(-1)?.node.id):null;
- const rowWindow=useOutlineWindow(rowIds,scroll,creatorAfter??null,creatorForm,selected,dragging??(editing?selected:null));
+ const rowWindow=useOutlineWindow(rowIds,scroll,creatorAfter??null,creatorForm,selected,dragging??activeEditor??(editing?selected:null));
  // Each projection has different rows and ordering, so keep its own viewport position.
  const pendingLayoutScroll=useRef<number|null>(null);
  const changeLayout=(next:'tree'|'flat')=>{if(next===layout)return;const top=scroll.current?.scrollTop??0;layoutPositions.current[layout]=top;pendingLayoutScroll.current=layoutPositions.current[next]??top;setLayout(next);};

@@ -13,6 +13,18 @@ const stores=new WeakMap<Window,Map<string,InlineDrafts>>();
 export class InlineDrafts {
   private fields=new Map<string,InlineDraft>();
   private listeners=new Map<string,Set<()=>void>>();
+  // A selection can differ from the row being edited (restored drafts and roving keyboard focus).
+  // This identifies the one tree editor in use. Ordinary keystrokes do not notify the whole list.
+  private activeField:{key:string;row:string}|null=null;
+  private activeListeners=new Set<()=>void>();
+  activeTreeRow=()=>this.activeField?.row??null;
+  watchActiveTreeRow=(fn:()=>void)=>{this.activeListeners.add(fn);return()=>{this.activeListeners.delete(fn);};};
+  activateTreeEditor(key:string,row:string){
+    if(this.activeField?.key===key)return;
+    const changed=this.activeField?.row!==row;
+    this.activeField={key,row};
+    if(changed)for(const fn of this.activeListeners)fn();
+  }
   private storageKey:string;
   constructor(path:string){
     this.storageKey='journal.inline-drafts.'+path;
@@ -35,6 +47,10 @@ export class InlineDrafts {
   set(id:string,next:InlineDraft|null){
     const previous=this.get(id);if(previous===next)return;
     if(next)this.fields.set(id,next);else this.fields.delete(id);
+    if(this.activeField?.key===id&&next?.surface!=='tree'){
+      this.activeField=null;
+      for(const fn of this.activeListeners)fn();
+    }
     if((previous&&previous.text!==previous.base||next&&next.text!==next.base)
       &&(next?.text!==previous?.text||next?.base!==previous?.base||next?.surface!==previous?.surface))this.persist();
     this.listeners.get(id)?.forEach(fn=>fn());

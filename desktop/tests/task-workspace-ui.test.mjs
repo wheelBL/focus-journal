@@ -159,3 +159,16 @@ test('attached task reminder time and recurrence edit directly without changing 
   await input(label('提醒时间'),'2026-10-22T09:30');await click(label('重复提醒'));await click(button('保存提醒安排'));assert.equal(document.querySelector('form[aria-label="编辑提醒安排"]'),null);assert.equal(get(task).status,'open');assert.equal(get(task).reminder.at,new Date('2026-10-22T09:30').toISOString());assert.equal(get(task).reminderRecurrence.unit,'day');assert.equal(get(task).recurrence??null,null);assert.equal(service.snapshot().timers[0].sessionId,timer);assert.equal(service.snapshot().state.tasks.length,count);
  }finally{await h.close();}
 });
+
+test('group details share one empty content row while preserving navigation and populated sections',async()=>{
+ const h=await appDom();
+ try{
+  const group=h.service.execute({type:'outline.create',payload:{kind:'group',title:'低干扰分组',parentId:null}}).state.tasks.at(-1).id;
+  h.add('真实工作',group);await h.mount();await h.click(h.label('任务'));await h.click(h.query(`[data-outline-id="${group}"]`));
+  const summary=h.label('分组内容概况'),empty=h.label('此分组暂无笔记、提醒',summary);
+  assert.deepEqual([...summary.querySelectorAll('h3')].map(n=>n.textContent.trim()),['任务 1']);
+  assert.equal(summary.querySelectorAll('.group-empty-kinds').length,1);assert.ok(h.label('查看任务 真实工作',summary));
+  assert.ok(h.label('查看此分组全部笔记',empty));await h.click(h.label('查看此分组全部提醒',empty));
+  assert.equal(h.label('提醒').getAttribute('aria-current'),'page');assert.match(h.query('.content-scope').textContent,/低干扰分组/);
+ }finally{await h.close();}
+});

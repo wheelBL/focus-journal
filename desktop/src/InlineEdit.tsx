@@ -23,6 +23,7 @@ function InlineField({workspace,entity,field,surface='detail',label,value,empty=
     const current=store.get(id);
     if(disabled||current?.pending)return;
     requestFocus.current=true;
+    if(surface==='tree')store.activateTreeEditor(id,entity);
     store.set(id,{base:current?.base??value,text:current?.text??value,surface,entry:source??(trigger.current?elementEntry(trigger.current):'workspace'),error:current?.error??'',pending:false});
   };
   useEffect(()=>{if(editSignal!==lastSignal.current){lastSignal.current=editSignal;if(editSignal)open(editSignalEntry);}},[editSignal]);
@@ -74,6 +75,7 @@ function InlineField({workspace,entity,field,surface='detail',label,value,empty=
   if(editing){
     const conflict=value!==draft.base&&draft.text!==value&&draft.text!==draft.base;
     const common={ref:(el:HTMLInputElement|HTMLTextAreaElement|null)=>{input.current=el;},'aria-label':label,value:draft.text,readOnly:draft.pending,
+      onFocus:()=>{if(surface==='tree')store.activateTreeEditor(id,entity);},
       onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{const current=store.get(id);if(current&&!current.pending&&current.surface===surface)store.set(id,{...current,text:e.target.value,error:''});},
       onKeyDown:keys,onBlur:()=>void save(),onClick:(e:React.MouseEvent)=>e.stopPropagation(),maxLength:multiline?2000:type==='text'?120:undefined};
     return <span className="inline-editor" aria-busy={draft.pending}>{multiline?<textarea {...common} rows={3}/>:<input {...common} type={type} min={type==='number'?1:undefined} max={type==='number'?1440:undefined}/>}<span className="inline-edit-help" role={draft.error||conflict?'alert':'status'}>{draft.pending?'正在保存…':draft.error||(conflict?'原值已在别处更新。'+shortcutLabel(multiline?'Ctrl+Enter 应用草稿 · Esc 放弃':'Enter 应用草稿 · Esc 放弃'):shortcutLabel(multiline?'Ctrl+Enter 保存 · Esc 取消':'Enter 保存 · Esc 取消'))}</span></span>;

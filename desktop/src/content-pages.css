@@ -22,3 +22,13 @@
 .inbox-page .content-workspace[data-empty]{grid-template-columns:minmax(0,1fr)}
 .inbox-page [data-empty]>.content-list-pane{padding-right:0;border-right:0}
 .inbox-page [data-empty]>.content-detail-pane{display:none}
+
+/* Keep transient notices clear of the compact Inbox editor without moving its controls. */
+@media(max-width:1100px){
+ .inbox-editor-footer{anchor-name:--journal-inbox-footer}
+ .journal-style:has(.workspace-origin:not([hidden]) .workspace-screen:not([hidden]) .inbox-editor-footer) .toast {
+  bottom:max(var(--toast-floor,24px),86px);
+  bottom:max(var(--toast-floor,24px),calc(anchor(--journal-inbox-footer top,78px) + 8px));
+ }
+ .journal-style:has(.timer-dock) .toast{--toast-floor:92px}
+}

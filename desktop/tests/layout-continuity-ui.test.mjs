@@ -54,3 +54,19 @@ test('virtual scrolling preserves an active inline edit and creation draft with 
   await scroll(2350);assert.equal(row(ids[0]),null);assert.equal(pane.querySelectorAll('[role=treeitem][tabindex="0"]').length,1);
  }finally{await h.close();}
 });
+
+test('a restored inline draft stays on its own row when the current selection is elsewhere',async()=>{
+ const h=await appDom();try{
+  const ids=Array.from({length:105},(_,i)=>h.add('恢复草稿 '+String(i).padStart(3,'0'),null));
+  const data=h.service.snapshot(),editId=ids[2],selected=ids[5],title=h.get(editId).title;
+  window.localStorage.setItem('journal.inline-drafts.'+data.dataPath,JSON.stringify([[JSON.stringify([editId,'title']),{surface:'tree',base:title,text:'上次未提交的文字'}]]));
+  window.localStorage.setItem('journal.tree.'+data.dataPath,JSON.stringify({selected,filter:{...emptyFilter(),sort:'manual'},activeView:'',collapsed:[],layout:'tree',completedDefaultVersion:1}));
+  await h.mount();await h.click(h.label('任务'));
+  const pane=h.label('事项树'),editor=h.query('.inline-editor input',row(editId));assert.equal(row(selected).getAttribute('aria-selected'),'true');
+  await h.action(()=>editor.focus());await h.input(editor,'继续编写未提交的内容');editor.setSelectionRange(2,6);
+  const scroll=top=>h.action(()=>{pane.scrollTop=top;pane.dispatchEvent(new Event('scroll',{bubbles:true}));});
+  await scroll(2550);assert.equal(pane.querySelector('.inline-editor input'),editor);assert.equal(document.activeElement,editor);
+  assert.deepEqual([editor.selectionStart,editor.selectionEnd],[2,6]);assert.equal(editor.value,'继续编写未提交的内容');
+  await scroll(0);assert.equal(pane.querySelector('.inline-editor input'),editor);await h.key(editor,'Escape');assert.equal(pane.querySelector('.inline-editor input'),null);assert.equal(h.get(editId).title,title);
+ }finally{await h.close();}
+});

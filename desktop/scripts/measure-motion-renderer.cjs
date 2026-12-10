@@ -119,19 +119,33 @@ app.whenReady().then(async()=>{
  await until(()=>run(()=>!!document.querySelector('.virtual-outline')),'Virtualization missing');await delay(350);
  result.virtualScroll=await sample('scroll');assert.ok(result.virtualScroll.maxMountedRows<100);
  if(!baseline){
-  result.virtualDraft=await run(async()=>{
+  const runs=process.argv.includes('--draft-stress')?30:2;
+  for(let attempt=0;attempt<runs;attempt++){
+  result.virtualDraft=await run(async keyboard=>{
+   const trace=[],desc=el=>el?[el.tagName,el.getAttribute?.('aria-label'),el.closest?.('[data-outline-id]')?.dataset.outlineId].join('/'):null;
+   const describe=()=>({focus:desc(document.activeElement),editor:desc(pane.querySelector('.inline-editor input')),selected:pane.querySelector('.selected')?.dataset.outlineId??null,top:Math.round(pane.scrollTop),mounted:[...pane.querySelectorAll('[data-outline-id]')].slice(0,3).map(e=>e.dataset.outlineId)});
+   const focus=e=>{trace.push({e:e.type,from:desc(e.relatedTarget),to:desc(e.target)});};document.addEventListener('focusin',focus,true);document.addEventListener('focusout',focus,true);
    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),pane=document.querySelector('.virtual-outline');pane.scrollTop=0;await wait(150);
-   const title=pane.querySelector('[data-outline-id^="qa-long-"] .tree-title>.editable-value');title.click();title.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));await wait(65);
+   const title=pane.querySelector('[data-outline-id^="qa-long-"] .tree-title>.editable-value');
+   let origin=0;
+   if(keyboard){
+    // Passive selection stays offscreen. A keyboard user tabs into the visible row and presses F2.
+    title.click();pane.scrollTop=3600;await wait(160);origin=pane.scrollTop;
+    const target=pane.querySelector('[role="treeitem"][tabindex="0"]');target.focus({preventScroll:true});trace.push({e:'beforeF2',row:desc(target),...describe()});
+    target.dispatchEvent(new KeyboardEvent('keydown',{key:'F2',code:'F2',bubbles:true}));
+   }else{trace.push({e:'beforeClick',title:desc(title),...describe()});title.click();title.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));}
+   await wait(65);
    const input=pane.querySelector('.inline-editor input');
-   if(!input)throw Error('Inline draft did not open');
+   trace.push({e:'opened',...describe()});if(!input)throw Error('Inline draft did not open: '+JSON.stringify(trace));
    const value='保留未提交的改名';Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.setSelectionRange(2,5);
-   pane.scrollTop=18000;await wait(160);
+   trace.push({e:'typed',...describe()});pane.scrollTop=18000;await wait(160);trace.push({e:'scrolled',originalConnected:input.isConnected,...describe()});
    const away={same:pane.querySelector('.inline-editor input')===input,focus:document.activeElement===input,text:input.value===value,selection:input.selectionStart===2&&input.selectionEnd===5,rows:pane.querySelectorAll('[data-outline-id]').length,scrolled:pane.scrollTop>15000};
-   pane.scrollTop=0;await wait(140);const returned=pane.querySelector('.inline-editor input')===input&&input.value===value;
+   pane.scrollTop=origin;await wait(140);const returned=pane.querySelector('.inline-editor input')===input&&input.value===value;
    input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await wait(60);
-   return {...away,returned,cancelled:!pane.querySelector('.inline-editor input')};
-  });
-  assert.ok(result.virtualDraft.rows<100);for(const key of ['same','focus','text','selection','scrolled','returned','cancelled'])assert.equal(result.virtualDraft[key],true,'Virtual editor '+key);
+   trace.push({e:'exit',originalConnected:input.isConnected,...describe()});document.removeEventListener('focusin',focus,true);document.removeEventListener('focusout',focus,true);return {...away,returned,cancelled:!pane.querySelector('.inline-editor input'),entry:keyboard?'keyboard':'pointer',trace};
+  },attempt%2===1);
+  result.draftAttempts=attempt+1;assert.ok(result.virtualDraft.rows<100);for(const key of ['same','focus','text','selection','scrolled','returned','cancelled'])assert.equal(result.virtualDraft[key],true,'Virtual editor '+key);
+  }
  }
  await run(()=>document.querySelector('.top-navigation [aria-label="今日"]').click());
  await run(()=>window.journal.command({type:'focus.start',payload:{taskId:'qa-start',skipEstimate:true}}).then(()=>true));

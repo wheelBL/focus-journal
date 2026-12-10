@@ -108,5 +108,10 @@ function RelatedLinks({task,onOpen}:{task:Task;onOpen:(id:string)=>void}){
 function GroupContents({task,onOpen}:{task:Task;onOpen:(id:string)=>void}){
  const {data,navigate}=useWorkspaceJournal(),items=useMemo(()=>scopeItems(data.state,task.id).filter(item=>item.id!==task.id),[data.state,task.id]);
  const sections=[{name:'任务',module:'projects',items:items.filter(isTask)},{name:'笔记',module:'notes',items:items.filter(isNote)},{name:'提醒',module:'reminders',items:items.filter(item=>!!effectiveItemReminder(item))}];
- return <section className="group-content-summary" aria-label="分组内容概况">{sections.map(section=><div key={section.module}><h3>{section.name} <small>{section.items.length}</small></h3>{section.items.slice(0,6).map(item=><button className="related-content-link" key={item.id} aria-label={`查看${section.name} ${item.title}`} onClick={()=>onOpen(item.id)}>{item.title}<span>查看 →</span></button>)}{!section.items.length&&<p className="muted">此分组没有{section.name}。</p>}<Button subtle onClick={()=>{setContentScope(data.dataPath,task.id);navigate(section.module);}}>查看此分组全部{section.name}</Button></div>)}</section>;
+ const openModule=(module:string)=>{setContentScope(data.dataPath,task.id);navigate(module);};
+ const empty=sections.filter(section=>!section.items.length);
+ return <section className="group-content-summary" aria-label="分组内容概况">
+  {sections.filter(section=>section.items.length).map(section=><div key={section.module}><h3>{section.name} <small>{section.items.length}</small></h3>{section.items.slice(0,6).map(item=><button className="related-content-link" key={item.id} aria-label={`查看${section.name} ${item.title}`} onClick={()=>onOpen(item.id)}>{item.title}<span>查看 →</span></button>)}<Button subtle onClick={()=>openModule(section.module)}>查看此分组全部{section.name}</Button></div>)}
+  {empty.length>0&&<div className="group-empty-kinds" role="group" aria-label={`此分组暂无${empty.map(section=>section.name).join('、')}`}><span>暂无</span>{empty.map(section=><Button key={section.module} subtle aria-label={`查看此分组全部${section.name}`} onClick={()=>openModule(section.module)}>{section.name} <small>0</small></Button>)}</div>}
+ </section>;
 }
