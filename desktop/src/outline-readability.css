@@ -35,3 +35,5 @@
 .closed-filter-hint{display:flex;align-items:center;gap:10px;padding:0 16px 6px;flex-wrap:wrap;color:var(--muted);font-size:11px}.closed-filter-hint .subtle{font-size:11px;min-height:24px;padding:2px 6px;color:var(--accent)}
 
 .filter-path-context{font-size:11px;color:var(--muted);line-height:18px;white-space:nowrap}
+
+.workbench .outline-row.weekly-path .tree-title>.editable-value{font-weight:normal;color:var(--muted)}

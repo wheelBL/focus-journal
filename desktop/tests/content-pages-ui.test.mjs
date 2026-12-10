@@ -26,7 +26,7 @@ async function harness(){
  const click=el=>action(()=>el.click()),input=(el,value)=>action(()=>{const proto=el instanceof HTMLSelectElement?HTMLSelectElement.prototype:el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,value);el.dispatchEvent(new Event(el instanceof HTMLSelectElement?'change':'input',{bubbles:true}));});
  const execute=command=>service.execute(command),add=(title,parentId='inbox',itemType='task',description='')=>execute({type:'capture.create',payload:{parentId,draft:{title,description,itemType,parentQuery:null,tagNames:[],plannedDate:null,dueAt:null,estimateMinutes:null,remindAt:null,eventAt:null,eventEnd:null}}}).state.tasks.at(-1).id;
  const group=(title,parentId=null)=>execute({type:'outline.create',payload:{title,parentId,kind:'group'}}).state.tasks.at(-1).id;
- return {components,clock,service,commands,dialogs,query,label,button,click,input,action,add,group,execute,get:id=>service.snapshot().state.tasks.find(t=>t.id===id),intercept:fn=>{intercept=fn;},refresh:()=>action(()=>setSnapshot(service.snapshot())),scope:id=>action(()=>components.setContentScope(service.snapshot().dataPath,id)),mount:page=>action(()=>{mode=page;root.render(React.createElement(Host));}),show:page=>action(()=>setMode(page)),close:async()=>{await action(()=>root.unmount());service.shutdown();dom.window.close();}};
+ return {components,clock,service,commands,dialogs,query,label,button,click,input,action,add,group,execute,get:id=>service.snapshot().state.tasks.find(t=>t.id===id),intercept:fn=>{intercept=fn;},refresh:(dataPath=service.snapshot().dataPath)=>action(()=>setSnapshot({...service.snapshot(),dataPath})),scope:id=>action(()=>components.setContentScope(service.snapshot().dataPath,id)),mount:page=>action(()=>{mode=page;root.render(React.createElement(Host));}),show:page=>action(()=>setMode(page)),close:async()=>{await action(()=>root.unmount());service.shutdown();dom.window.close();}};
 }
 
 test('notes retain body, cursor and per-scope query across modules; generation preserves the source and links a new task',async()=>{
@@ -45,20 +45,137 @@ test('inbox organization is atomic, failures keep the selected draft, skip keeps
  h.intercept(command=>{if(command.type==='inbox.organize'&&fail){fail=false;throw Error('模拟保存失败');}});
  try{
   await h.mount('Inbox');assert.equal(query('.inbox-editor h2').textContent,'整理第 1 / 2 条');
-  await input(label('收件箱条目名称'),'整理后的标题');await input(label('收件箱条目正文'),'完整说明');await input(label('整理内容类型'),'note');await input(label('搜索完整分组路径'),'产品 / 平台 / 三级');await input(label('归属分组'),g);
+  assert.equal(query('.inbox-body').open,false);assert.equal(document.querySelector('[aria-label="搜索完整分组路径"]'),null);await click(query('.inbox-body summary'));
+  await input(label('收件箱条目名称'),'整理后的标题');await input(label('收件箱条目正文'),'完整说明');await input(label('整理内容类型'),'note');await input(label('归属分组'),g);
   await click(button('保存并下一条'));assert.match(query('[role="alert"]').textContent,/模拟保存失败/);assert.equal(label('收件箱条目名称').value,'整理后的标题');assert.equal(h.get(first).parentId,'inbox');assert.equal(h.get(first).itemType,'task');
-  await click(button('跳过，下一条'));assert.equal(label('收件箱条目名称').value,'捕获二');assert.equal(query('.inbox-editor h2').textContent,'整理第 2 / 2 条');assert.equal(h.get(second).parentId,'inbox');
+  await click(button('跳过，下一条'));assert.equal(label('收件箱条目名称').value,'捕获二');assert.equal(query('.inbox-editor h2').textContent,'整理第 2 / 2 条');assert.equal(h.get(second).parentId,'inbox');assert.equal(query('.inbox-body').open,true);assert.equal(document.activeElement,label('收件箱条目名称'));
   await click(button('跳过，下一条'));assert.equal(label('收件箱条目名称').value,'整理后的标题');await click(button('保存并下一条'));
   assert.equal(h.get(first).parentId,g);assert.equal(h.get(first).title,'整理后的标题');assert.equal(h.get(first).description,'完整说明');assert.equal(h.get(first).itemType,'note');assert.equal(label('收件箱条目名称').value,'捕获二');
-  assert.equal(query('.inbox-editor h2').textContent,'整理第 1 / 1 条');const skip=button('跳过，下一条');assert.equal(skip.disabled,true);assert.match(skip.title,/保留草稿稍后继续/);
+  assert.equal(query('.inbox-editor h2').textContent,'整理第 1 / 1 条');assert.equal([...query('.inbox-editor-footer').querySelectorAll('button')].some(b=>b.textContent==='跳过，下一条'),false);
   await click(button('保存并结束整理'));assert.equal(h.get(second).parentId,null);assert.match(label('收件箱内容').textContent,/没有待澄清内容/);assert.equal(h.service.snapshot().state.tasks.filter(t=>t.id==='inbox').length,1);
+ }finally{await h.close();}
+});
+
+test('Inbox group search reveals only when useful, keeps duplicate path identities and never submits by selecting',async()=>{
+ const h=await harness();try{
+  const a=h.group('甲'),b=h.group('乙'),left=h.group('交付',a),right=h.group('交付',b),blocked=h.group('关闭路径'),hidden=h.group('不应出现',blocked);
+  for(let i=0;i<5;i++)h.group('资料 '+i);h.execute({type:'item.change',payload:{id:blocked,action:'delete',confirmBranch:true}});
+  const id=h.add('归档到乙');await h.mount('Inbox');
+  assert.equal(document.querySelector('[aria-label="搜索完整分组路径"]'),null);await h.click(h.button('搜索分组'));
+  const group=h.label('归属分组'),search=h.label('搜索完整分组路径');assert.equal(document.activeElement,search);
+  assert.equal([...group.options].some(o=>o.value===hidden),false);await h.input(search,'交付');assert.deepEqual([...group.options].filter(o=>o.value!=='__root__').map(o=>o.value).sort(),[left,right].sort());
+  await h.input(search,'乙 / 交付');await h.action(()=>search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})));
+  assert.equal(group.value,right);assert.equal(document.activeElement,group);assert.equal(h.get(id).parentId,'inbox');
+  await h.click(h.button('保存并结束整理'));assert.equal(h.get(id).parentId,right);assert.equal(document.activeElement,h.button('记录到收件箱'));
+ }finally{await h.close();}
+});
+
+test('Inbox preserves a local body while following clean external fields and reopening on restore',async()=>{
+ const h=await harness(),id=h.add('第一次记录');try{
+  await h.mount('Inbox');assert.equal(h.query('.inbox-body').open,false);await h.click(h.query('.inbox-body summary'));await h.input(h.label('收件箱条目正文'),'自己还没提交');
+  h.execute({type:'outline.patch',payload:{id,field:'title',value:'外部已改名'}});h.execute({type:'outline.patch',payload:{id,field:'description',value:'其他窗口的正文'}});await h.refresh();
+  assert.equal(h.label('收件箱条目名称').value,'外部已改名');assert.equal(h.label('收件箱条目正文').value,'自己还没提交');assert.match(h.query('.inbox-editor').textContent,/已在别处修改/);
+  await h.show('Notes');await h.show('Inbox');assert.equal(h.query('.inbox-body').open,true);assert.equal(h.label('收件箱条目正文').value,'自己还没提交');assert.equal(h.get(id).description,'其他窗口的正文');
+  await h.click(h.button('保存并结束整理'));assert.equal(h.get(id).description,'自己还没提交');assert.equal(h.get(id).title,'外部已改名');
+ }finally{await h.close();}
+});
+
+test('a concurrent capture selects its own command receipt and a slow organize does not steal a newer editor',async()=>{
+ const h=await harness(),a=h.add('正在整理'),b=h.add('下一条');let release;
+ try{
+  await h.mount('Inbox');await h.click(h.button('记录到收件箱'));await h.input(h.label('捕获内容名称'),'自己的新捕获');
+  h.intercept(c=>{if(c.type==='capture.create'){h.intercept(null);h.add('另一窗口同时创建');}});await h.click(h.button('保存到收件箱'));assert.equal(h.label('收件箱条目名称').value,'自己的新捕获');
+  const row=title=>[...h.label('收件箱内容').querySelectorAll('button')].find(e=>e.querySelector('strong')?.textContent===title);
+  await h.click(row('正在整理'));h.intercept(c=>c.type==='inbox.organize'?new Promise(ok=>release=ok):undefined);await h.click(h.button('保存并下一条'));
+  await h.click(row('下一条'));await h.input(h.label('收件箱条目名称'),'下一条仍在编辑');await h.action(()=>h.label('收件箱条目名称').focus());await h.action(()=>release());
+  assert.equal(h.get(a).parentId,null);assert.equal(h.get(b).parentId,'inbox');assert.equal(h.label('收件箱条目名称').value,'下一条仍在编辑');assert.equal(document.activeElement,h.label('收件箱条目名称'));
+ }finally{await h.close();}
+});
+
+test('organizing keeps the same Inbox record locked across remount, preserves newer cached content and allows editing other records',async()=>{
+ const h=await harness(),first=h.add('等待写入'),second=h.add('其他条目'),key=`journal.inbox-draft.${h.service.snapshot().dataPath}.${first}`;
+ let release;h.intercept(c=>c.type==='inbox.organize'?new Promise(resolve=>release=resolve):undefined);
+ try{
+  await h.mount('Inbox');await h.input(h.label('收件箱条目名称'),'已提交 A');await h.click(h.button('保存并下一条'));
+  await h.show('Notes');await h.show('Inbox');
+  assert.equal(h.label('整理收件箱条目').getAttribute('aria-busy'),'true');
+  assert.equal(h.label('收件箱条目名称').matches(':disabled'),true);assert.equal(h.label('整理内容类型').matches(':disabled'),true);
+  await h.input(h.label('收件箱条目名称'),'试图输入 B');assert.equal(JSON.parse(window.localStorage.getItem(key)).title,'已提交 A');
+  await h.action(()=>h.label('整理收件箱条目').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  assert.equal(h.commands.filter(c=>c.type==='inbox.organize').length,1);
+  const row=[...h.label('收件箱内容').querySelectorAll('button')].find(e=>e.querySelector('strong').textContent==='其他条目');
+  await h.click(row);assert.equal(h.label('收件箱条目名称').matches(':disabled'),false);
+  await h.input(h.label('收件箱条目名称'),'其他条目的草稿');await h.action(()=>h.label('收件箱条目名称').focus());
+  const newer={...JSON.parse(window.localStorage.getItem(key)),title:'另一个窗口保留的版本 B'};
+  window.localStorage.setItem(key,JSON.stringify(newer));await h.action(()=>release());
+  assert.equal(h.get(first).title,'已提交 A');assert.equal(h.get(first).parentId,null);
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(key)),newer);
+  assert.equal(h.get(second).parentId,'inbox');assert.equal(h.label('收件箱条目名称').value,'其他条目的草稿');assert.equal(document.activeElement,h.label('收件箱条目名称'));
+ }finally{await h.close();}
+});
+
+test('a slow Inbox organize failure survives leaving and reopening, retries once and clears only its successful draft',async()=>{
+ const h=await harness(),id=h.add('等待整理'),key=`journal.inbox-draft.${h.service.snapshot().dataPath}.${id}`;
+ let fail;h.intercept(c=>c.type==='inbox.organize'?new Promise((_,reject)=>fail=reject):undefined);
+ try{
+  await h.mount('Inbox');await h.input(h.label('收件箱条目名称'),'需要重试的标题');await h.click(h.button('保存并结束整理'));
+  await h.show('Notes');await h.action(()=>fail(Error('磁盘暂不可写')));assert.equal(h.get(id).parentId,'inbox');
+  await h.show('Inbox');assert.equal(h.label('整理收件箱条目').getAttribute('aria-busy'),'false');
+  assert.match(h.query('.inbox-editor [role=alert]').textContent,/磁盘暂不可写/);assert.equal(h.label('收件箱条目名称').value,'需要重试的标题');
+  await h.input(h.label('收件箱条目名称'),'修改后重试');h.intercept(null);await h.click(h.button('保存并结束整理'));
+  assert.equal(h.commands.filter(c=>c.type==='inbox.organize').length,2);assert.equal(h.get(id).title,'修改后重试');
+  assert.equal(h.get(id).parentId,null);assert.equal(window.localStorage.getItem(key),null);assert.equal(document.querySelector('.inbox-editor'),null);
+ }finally{await h.close();}
+});
+
+test('organize locks, errors and drafts are scoped to one journal even when ids match',async()=>{
+ const h=await harness(),id=h.add('相同标识的条目'),otherPath='separate fixture '+id;
+ let fail;h.intercept(c=>c.type==='inbox.organize'?new Promise((_,reject)=>fail=reject):undefined);
+ try{
+  await h.mount('Inbox');await h.input(h.label('收件箱条目名称'),'原日志的草稿');await h.click(h.button('保存并结束整理'));
+  await h.refresh(otherPath);assert.equal(h.label('收件箱条目名称').matches(':disabled'),false);assert.equal(h.label('收件箱条目名称').value,'相同标识的条目');
+  await h.input(h.label('收件箱条目名称'),'另一日志的草稿');await h.action(()=>fail(Error('原日志写入失败')));
+  assert.equal(document.querySelector('.inbox-editor [role=alert]'),null);
+  await h.refresh();assert.match(h.query('.inbox-editor [role=alert]').textContent,/原日志写入失败/);assert.equal(h.label('收件箱条目名称').value,'原日志的草稿');
+  assert.equal(JSON.parse(window.localStorage.getItem(`journal.inbox-draft.${otherPath}.${id}`)).title,'另一日志的草稿');
+ }finally{await h.close();}
+});
+
+test('Inbox capture shows the same in-flight draft and opens the committed item after remount',async()=>{
+ const h=await harness();let release;h.intercept(c=>c.type==='capture.create'?new Promise(ok=>release=ok):undefined);
+ try{
+  await h.mount('Inbox');await h.click(h.button('记录到收件箱'));await h.input(h.label('捕获内容名称'),'捕获 A');await h.click(h.button('保存到收件箱'));
+  await h.show('Notes');await h.show('Inbox');assert.equal(h.label('捕获内容名称').matches(':disabled'),true);
+  await h.action(()=>release());assert.equal(h.label('收件箱条目名称').value,'捕获 A');
+  await h.click(h.button('记录到收件箱'));await h.input(h.label('捕获内容名称'),'新草稿 B');await h.show('Notes');await h.show('Inbox');assert.equal(h.label('捕获内容名称').value,'新草稿 B');
+  assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='捕获 A').length,1);
+ }finally{await h.close();}
+});
+
+for(const [module,open,field,save,command] of [
+ ['Inbox','记录到收件箱','捕获内容名称','保存到收件箱','capture.create'],
+ ['Notes','新增笔记','笔记名称','保存笔记','capture.create'],
+ ['Reminders','新增提醒','提醒名称','保存提醒','reminder.create']
+])test(module+' creation keeps its submitted draft and retry after navigating away during a failed write',async()=>{
+ const h=await harness();let reject;h.intercept(c=>c.type===command?new Promise((_,fail)=>reject=fail):undefined);
+ const away=module==='Notes'?'Inbox':'Notes';
+ try{
+  await h.mount(module);await h.click(h.button(open));await h.input(h.label(field),'第一份输入');
+  if(module==='Reminders')await h.input(h.label('提醒时间'),'2026-11-04T09:00');
+  await h.click(h.button(save));await h.show(away);await h.show(module);assert.equal(h.label(field).matches(':disabled'),true);
+  await h.input(h.label(field),'覆盖不了先前的草稿');assert.equal(h.label(field).value,'第一份输入');
+  await h.action(()=>reject(Error('虚构的存储错误')));await h.show(away);await h.show(module);
+  assert.equal(h.label(field).value,'第一份输入');assert.equal(h.label(field).matches(':disabled'),false);
+  assert.match(h.query('form[aria-busy] [role=alert]').textContent,/虚构的存储错误/);
+  h.intercept(null);await h.click(h.button(save));assert.equal(h.service.snapshot().state.tasks.filter(x=>x.title==='第一份输入').length,1);
+  assert.equal(h.commands.filter(c=>c.type===command).length,2);
  }finally{await h.close();}
 });
 
 test('inbox reminder save guards duplicate writes and keeps the submitted fields until the atomic result',async()=>{
  const h=await harness(),{add,input,click,label,button,action}=h,id=add('到时取件');let release,entered=false;
  h.intercept(command=>{if(command.type==='inbox.organize'){entered=true;return new Promise(resolve=>{release=resolve;});}});
- try{await h.mount('Inbox');await input(label('整理内容类型'),'reminder');await input(label('提醒时间'),'2026-11-03T11:00');await click(button('保存并结束整理'));assert.ok(entered);assert.equal(h.get(id).parentId,'inbox');assert.equal(label('收件箱条目名称').matches(':disabled'),true);assert.equal(button('跳过，下一条').disabled,true);await action(()=>button('正在保存…').click());assert.equal(h.commands.filter(c=>c.type==='inbox.organize').length,1);await action(()=>release());assert.equal(h.get(id).itemType,'reminder');assert.equal(h.get(id).parentId,null);assert.equal(h.get(id).status,'open');assert.match(document.body.textContent,/没有待澄清内容/);}finally{await h.close();}
+ try{await h.mount('Inbox');await input(label('整理内容类型'),'reminder');await input(label('提醒时间'),'2026-11-03T11:00');await click(button('保存并结束整理'));assert.ok(entered);assert.equal(h.get(id).parentId,'inbox');assert.equal(label('收件箱条目名称').matches(':disabled'),true);assert.equal([...document.querySelectorAll('.inbox-editor-footer button')].some(b=>b.textContent==='跳过，下一条'),false);await action(()=>button('正在保存…').click());assert.equal(h.commands.filter(c=>c.type==='inbox.organize').length,1);await action(()=>release());assert.equal(h.get(id).itemType,'reminder');assert.equal(h.get(id).parentId,null);assert.equal(h.get(id).status,'open');assert.match(document.body.textContent,/没有待澄清内容/);}finally{await h.close();}
 });
 
 test('Inbox only submits on a fresh save chord, preserving composition, newlines and Escape drafts',async()=>{
@@ -72,7 +189,7 @@ test('Inbox only submits on a fresh save chord, preserving composition, newlines
   await h.mount('Inbox');const title=h.label('收件箱条目名称'),body=h.label('收件箱条目正文');
   assert.equal(h.query('.inbox-editor-fields').contains(h.button('保存并下一条')),false);
   assert.equal(h.query('.inbox-editor-footer').contains(h.button('保存并下一条')),true);
-  await h.input(body,'仍在输入\n保留下一行');await h.action(()=>body.focus());
+  await h.click(h.query('.inbox-body summary'));await h.input(body,'仍在输入\n保留下一行');await h.action(()=>body.focus());
   assert.equal(await press(title,'Enter',{isComposing:true}),true);
   assert.equal(await press(body,'Enter',{ctrlKey:true,keyCode:229}),true);
   assert.equal(await press(body,'Process',{ctrlKey:true,keyCode:229}),true);
@@ -136,10 +253,12 @@ test('each module restores its unfinished creation form and scope when returning
  }finally{await h.close();}
 });
 
-test('a late creation result clears its saved form but preserves a newer creation draft',async()=>{
- const h=await harness();let release;h.intercept(command=>command.type==='capture.create'?new Promise(resolve=>{release=resolve;}):undefined);
- try{await h.mount('Notes');await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'后台完成笔记');await h.click(h.button('保存笔记'));await h.show('Inbox');await h.action(()=>release());await h.show('Notes');assert.equal(document.querySelector('form[aria-label="新增笔记"]'),null);assert.equal(h.label('笔记名称').value,'后台完成笔记');
- await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'第二次提交');await h.click(h.button('保存笔记'));await h.show('Inbox');await h.show('Notes');await h.input(h.label('笔记名称'),'更晚的新草稿');await h.action(()=>release());assert.ok(document.querySelector('form[aria-label="新增笔记"]'));assert.equal(h.label('笔记名称').value,'更晚的新草稿');assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='第二次提交').length,1);
+test('a late Note creation clears its saved form and preserves a draft created in a different scope',async()=>{
+ const h=await harness(),group=h.group('另外分组');let release;h.intercept(command=>command.type==='capture.create'?new Promise(resolve=>{release=resolve;}):undefined);
+ try{
+  await h.mount('Notes');await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'后台完成笔记');await h.click(h.button('保存笔记'));await h.show('Inbox');await h.action(()=>release());await h.show('Notes');assert.equal(document.querySelector('form[aria-label="新增笔记"]'),null);assert.equal(h.label('笔记名称').value,'后台完成笔记');
+  await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'第二次提交');await h.click(h.button('保存笔记'));await h.scope(group);await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'另一个范围的草稿');
+  await h.action(()=>release());assert.ok(document.querySelector('form[aria-label="新增笔记"]'));assert.equal(h.label('笔记名称').value,'另一个范围的草稿');assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='第二次提交').length,1);
  }finally{await h.close();}
 });
 

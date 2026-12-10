@@ -9,16 +9,16 @@ test('search preserves settings draft identity, scroll, focus and a pending save
  const h=await appDom();let finish;try{
   await h.mount();await h.click(h.label('设置'));await category(h,'专注与休息');const focus=h.query('#settings-focus input');await h.input(focus,'45');await category(h,'到时提醒');const volume=h.label('提醒音量');await h.input(volume,'65');
   const real=window.journal.command;window.journal.command=command=>command.type==='reminder.settings'?new Promise(resolve=>{finish=()=>resolve(real(command));}):real(command);
-  await h.click(h.button('保存提醒设置'));await category(h,'专注与休息');await h.action(()=>{focus.focus();h.query('#main-content').scrollTop=180;});await h.key(focus,'k',{ctrlKey:true});await h.input(h.label('搜索任务和笔记'),'查一下');
+  await h.click(h.button('保存提醒设置'));await category(h,'专注与休息');await h.action(()=>{focus.focus();h.query('#main-content').scrollTop=180;});await h.key(focus,'k',{ctrlKey:true});await h.input(h.label('搜索全部内容'),'查一下');
   assert.equal(h.query('.workspace-screen').hidden,true);assert.equal(h.query('.workspace-screen').hasAttribute('inert'),true);assert.equal(h.query('#workspace-sidebar').hidden,true);await h.action(()=>finish());
-  await h.key(h.label('搜索任务和笔记'),'Escape');assert.equal(h.query('#settings-focus input'),focus);assert.equal(focus.value,'45');assert.equal(h.query('#main-content').scrollTop,180);assert.equal(document.activeElement,focus);await category(h,'到时提醒');assert.equal(h.label('提醒音量'),volume);assert.equal(volume.matches(':disabled'),false);assert.equal(h.service.snapshot().state.settings.reminders.volume,65);
+  await h.key(h.label('搜索全部内容'),'Escape');assert.equal(h.query('#settings-focus input'),focus);assert.equal(focus.value,'45');assert.equal(h.query('#main-content').scrollTop,180);assert.equal(document.activeElement,focus);await category(h,'到时提醒');assert.equal(h.label('提醒音量'),volume);assert.equal(volume.matches(':disabled'),false);assert.equal(h.service.snapshot().state.settings.reminders.volume,65);
  }finally{await h.close();}
 });
 
 test('search returns to the same review period and filters and hides its sidebar navigation',async()=>{
  const h=await appDom();try{
-  await h.mount();await h.click(h.label('回顾'));await h.click(h.button('投入复盘',h.label('回顾方式侧栏')));await h.input(h.label('回顾开始日期'),'2026-09-01');await h.input(h.label('回顾事项名称'),'季度');const field=h.label('回顾事项名称');
-  await h.input(h.label('搜索任务和笔记'),'临时查询');assert.ok(h.label('回顾方式侧栏').closest('[hidden]'));await h.click(h.label('关闭搜索'));assert.equal(h.label('回顾事项名称'),field);assert.equal(field.value,'季度');assert.equal(h.label('回顾开始日期').value,'2026-09-01');
+  await h.mount();await h.click(h.label('回顾'));await h.click(h.button('投入复盘',h.label('回顾方式侧栏')));await h.click(h.query('.review-range-details>summary'));await h.input(h.label('回顾开始日期'),'2026-09-01');await h.click(h.query('.review-filter-details>summary'));await h.input(h.label('回顾事项名称'),'季度');const field=h.label('回顾事项名称');
+  await h.input(h.label('搜索全部内容'),'临时查询');assert.ok(h.label('回顾方式侧栏').closest('[hidden]'));await h.click(h.label('关闭搜索'));assert.equal(h.label('回顾事项名称'),field);assert.equal(field.value,'季度');assert.equal(h.label('回顾开始日期').value,'2026-09-01');
  }finally{await h.close();}
 });
 

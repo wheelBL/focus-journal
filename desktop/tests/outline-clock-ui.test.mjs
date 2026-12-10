@@ -17,7 +17,7 @@ test('outline, inspector and search effort keep growing across checkpoints witho
   await h.mount();await h.click(h.label('任务'));const initial=loads();assert.match(effort(h,child),/^6 分钟/);assert.match(effort(h,parent),/^8 分钟/);
   await h.click(row(h,parent));await h.click(h.query('[data-inspector-tab="records"]'));assert.match(h.query('.effort-metrics').textContent,/本项累计2 分钟含子项合计8 分钟/);
   await tick(h);assert.equal(loads(),initial);assert.match(effort(h,child),/^7 分钟/);assert.match(effort(h,parent),/^9 分钟/);assert.match(h.query('.effort-metrics').textContent,/本项累计2 分钟含子项合计9 分钟/);
-  await h.input(h.label('搜索任务和笔记'),'实时汇总子项');assert.match(h.query(`[data-search-item="${child}"] > span`).textContent,/7 分钟/);
+  await h.input(h.label('搜索全部内容'),'实时汇总子项');assert.match(h.query(`[data-search-item="${child}"] > span`).textContent,/7 分钟/);
   await tick(h);assert.equal(loads(),initial);assert.equal(h.query(`[data-search-item="${child}"] > span`).textContent,'8 分钟');
  }finally{await h.close();}
 });

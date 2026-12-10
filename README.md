@@ -4,15 +4,15 @@ Windows 11 与 macOS 上的本地工作日志，把 **估计 → 实践 → 复�
 
 ## 下载安装
 
-| 我的电脑 | 专注记 0.41.4 | 安装方式 |
+| 我的电脑 | 专注记 0.42.0 | 安装方式 |
 | --- | --- | --- |
-| Windows 11，64 位 x64 | [下载 Windows 安装程序（EXE）](https://github.com/wheelBL/focus-journal/releases/download/v0.41.4/FocusJournal-0.41.4-Windows-x64-Setup.exe) | 双击安装程序 |
-| Mac，Apple 芯片（M 系列） | [下载 Mac 苹果芯片版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.41.4/FocusJournal-0.41.4-macOS-arm64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
-| Mac，Intel 处理器 | [下载 Mac Intel 版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.41.4/FocusJournal-0.41.4-macOS-x64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
+| Windows 11，64 位 x64 | [下载 Windows 安装程序（EXE）](https://github.com/wheelBL/focus-journal/releases/download/v0.42.0/FocusJournal-0.42.0-Windows-x64-Setup.exe) | 双击安装程序 |
+| Mac，Apple 芯片（M 系列） | [下载 Mac 苹果芯片版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.42.0/FocusJournal-0.42.0-macOS-arm64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
+| Mac，Intel 处理器 | [下载 Mac Intel 版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.42.0/FocusJournal-0.42.0-macOS-x64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
 
 在 Mac 左上角打开 ** → 关于本机**。「芯片」显示 Apple M 系列时选苹果芯片版，「处理器」显示 Intel 时选 Intel 版。Mac 需要 macOS 14 或更新版本。
 
-[ZIP 便携包与校验文件](https://github.com/wheelBL/focus-journal/releases/latest) · [0.41.4 更新说明](docs/releases/0.41.4.md)
+[ZIP 便携包与校验文件](https://github.com/wheelBL/focus-journal/releases/latest) · [0.42.0 更新说明](docs/releases/0.42.0.md)
 
 ## 使用专注记
 
@@ -22,7 +22,7 @@ Windows 11 与 macOS 上的本地工作日志，把 **估计 → 实践 → 复�
 
 任务、笔记、提醒各有独立入口，共享同一分组范围。任务保留紧凑树形和平铺，笔记直接阅读编辑，提醒按下一次时间集中处理；从相关内容返回后继续原来的编辑。收件箱独立整理，默认每天 09:00 提醒，可自行调整。
 
-任务页切换树形和平铺时保留展开状态、选中任务及各自的阅读位置。“全部展开 / 全部折叠”直接位于显示方式旁；“视图选项”提供保存视图和显示已完成。任务详情可直接设置提醒时间和重复；任务自身的重复与提醒重复分别管理。设置按分类打开，分类之间切换保留当前未保存的输入。
+任务页切换树形和平铺时保留展开状态、选中任务及各自的阅读位置。“全部展开 / 全部折叠”直接位于显示方式旁；“视图选项”提供保存视图、显示已完成和隐藏空分组。任务详情可直接设置提醒时间和重复；任务自身的重复与提醒重复分别管理。设置按分类打开，分类之间切换保留当前未保存的输入。
 
 今日页可直接让 AI 帮你理清优先级：先问清重要性、紧迫性、耗时与取舍，再提议改写、日期、提醒、拆分和回顾调整，由你确认后应用。“当前重点”跨日保留到完成或移除。[使用说明](desktop/docs/ai-priorities.md)。
 
@@ -59,6 +59,7 @@ AI 设置支持从所填服务获取模型列表，搜索选择后保存，仍�
 - **完整专注与休息**：默认 25 分钟专注、5 分钟休息；到点发声并显示持续置顶卡片，计时继续，直到主动结束。休息结束后自行确认继续。
 - **屏边计时签**：主窗口最小化或收至托盘时仍可看到时间；点击展开操作，可拖动、隐藏、切换计时器。
 - **执行首页与日历**：今日重点、继续计时、今日进展和时间线；日/周/月回顾，拖选添加提醒、事件或投入。同一事项保持同色，真实重叠独立排布。
+- **手头清单**：在今日页自由记录手头正在做的事，选一件「先做」置顶。清单保存在本机，跨日和重启后可继续使用。
 - **重复与复盘**：日/周/月/年重复，固定日历或完成后间隔；事项审视、估计历史、期间成果和投入汇总。
 - **交接与完成归属**：交接即关闭本人责任、独立跟进提醒、重新接手后恢复待办；保留本人历史投入，分别统计本人、他人、共同完成与未注明，旧记录不补造归属。
 - **活动与 AI 使用记录**：回顾中查看业务变化、本机轻量操作及 AI 请求、分析、应用结果；操作摘要只记操作、入口、结果和版本，可暂停、清空与导出；区分具体编辑、搜索和快捷键入口，已核对路径可查看设计最少步骤，未知路径不推测实际点击次数。

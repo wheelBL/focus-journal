@@ -74,6 +74,7 @@ export interface JournalApi {
   usage?:import('./usage-types').UsageBridge;
   localApi?:import('./local-api-types').LocalApiBridge;
   sync?:import('./sync-types').SyncApi;
+  nowDoing?:import('./now-doing').NowDoingBridge;
   previewReminder?(settings:ReminderSettings,mode:'sound'|'card'):Promise<void>;
   snapshot(): Promise<Snapshot>; command(command: Command): Promise<Snapshot>;
   clock?():Promise<ClockSnapshot>;

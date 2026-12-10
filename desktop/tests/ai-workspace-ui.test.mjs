@@ -61,3 +61,24 @@ test('new conversation and history selection restore each conversation draft wit
   await h.click(h.label('历史对话',panel));await h.click(h.query(`[data-conversation-id="${second}"]`));assert.equal(composer.value,'第二段对话尚未发送的草稿');assert.equal(document.querySelectorAll('.ai-turn').length,0);assert.equal(mock.calls.generate.length,1);assert.equal(mock.calls.subscriptions,1);assert.equal(mock.calls.unsubscriptions,0);
  }finally{delete window.journalAI;await h.close();}
 });
+
+test('resizing the AI panel tracks the pointer, persists once on release, and cancels without losing a draft',async()=>{
+ const h=await appDom(),mock=syntheticAi(h);window.journalAI=mock.bridge;
+ const writes=[],storage=window.Storage.prototype,save=storage.setItem;
+ // Wide desktop with a visible separator and a synthetic mouse pointer.
+ Object.defineProperty(window,'innerWidth',{value:1600,configurable:true});
+ storage.setItem=function(k,v){if(k==='journal.ai-panel-width')writes.push(Number(v));return save.call(this,k,v);};
+ try{
+  await h.mount();const panel=await open(h),composer=h.label('给 AI 的问题',panel);
+  await h.input(composer,'保留当前草稿');const handle=h.label('调整 AI 助手宽度'),host=h.query('.application');
+  writes.length=0;
+  const pointer=(type,x,id=5)=>{const event=new window.MouseEvent(type,{clientX:x,button:0,bubbles:true,cancelable:true});Object.defineProperty(event,'pointerId',{value:id});handle.dispatchEvent(event);};
+  await h.action(()=>{pointer('pointerdown',700);pointer('pointermove',690);pointer('pointermove',650);pointer('pointermove',100,9);});
+  assert.equal(host.style.getPropertyValue('--ai-panel-width'),'530px');assert.equal(handle.getAttribute('aria-valuenow'),'530');assert.deepEqual(writes,[]);
+  await h.action(()=>pointer('pointerup',645));assert.equal(host.style.getPropertyValue('--ai-panel-width'),'535px');assert.deepEqual(writes,[535]);
+  await h.action(()=>{pointer('pointerdown',700);pointer('pointermove',615);});assert.equal(host.style.getPropertyValue('--ai-panel-width'),'620px');
+  await h.key(handle,'Escape');assert.equal(host.style.getPropertyValue('--ai-panel-width'),'535px');assert.equal(handle.getAttribute('aria-valuenow'),'535');assert.deepEqual(writes,[535]);
+  await h.action(()=>{pointer('pointerdown',700);pointer('pointermove',600);pointer('pointercancel',600);});assert.equal(host.style.getPropertyValue('--ai-panel-width'),'535px');assert.deepEqual(writes,[535]);
+  await h.key(handle,'ArrowLeft');await h.key(handle,'Home');await h.key(handle,'End');assert.deepEqual(writes,[535,555,380,700]);assert.equal(composer.value,'保留当前草稿');
+ }finally{storage.setItem=save;delete window.journalAI;await h.close();}
+});

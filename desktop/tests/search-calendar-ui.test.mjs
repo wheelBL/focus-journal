@@ -5,10 +5,10 @@ import {appDom} from './app-dom.mjs';
 test('global search provides bounded results, explicit hidden content and resets the result batch on a new query',async()=>{
  const h=await appDom();try{
   for(let i=0;i<65;i++)h.add(`搜索样例 ${i}`);const gone=h.add('搜索样例 已删除');h.service.execute({type:'item.change',payload:{id:gone,action:'delete'}});
-  await h.mount();await h.input(h.label('搜索任务和笔记'),'搜索样例');assert.equal(document.querySelectorAll('.search-page .project-task').length,60);assert.match(h.query('.search-page [role="status"]').textContent,/60 \/ 65/);
+  await h.mount();await h.input(h.label('搜索全部内容'),'搜索样例');assert.equal(document.querySelectorAll('.search-page .project-task').length,60);assert.match(h.query('.search-page [role="status"]').textContent,/60 \/ 65/);
   await h.click(h.button('显示更多（还有 5 条）'));assert.equal(document.querySelectorAll('.search-page .project-task').length,65);
   await h.click(h.query('.search-page input[type=checkbox]'));assert.equal(document.querySelectorAll('.search-page .project-task').length,60);await h.click(h.button('显示更多（还有 6 条）'));assert.equal(document.querySelectorAll('.search-page .project-task').length,66);assert.ok([...document.querySelectorAll('.search-page .task-link')].some(e=>e.textContent==='搜索样例 已删除'));
-  await h.input(h.label('搜索任务和笔记'),'搜索样例 1');assert.equal(document.querySelectorAll('.search-page .project-task').length,11);
+  await h.input(h.label('搜索全部内容'),'搜索样例 1');assert.equal(document.querySelectorAll('.search-page .project-task').length,11);
  }finally{await h.close();}
 });
 

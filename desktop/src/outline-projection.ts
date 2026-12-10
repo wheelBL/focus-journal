@@ -2,6 +2,20 @@ import {isGroup,isTask} from '../core/item-kind';
 import type {Task} from '../core/types';
 import type {OutlineIndex,OutlineNode} from '../core/outline';
 export interface OutlineRow {node:OutlineNode;depth:number;position:number;size:number}
+
+/** Keep each requested row and the path connecting it to its root. */
+export function outlinePaths(index:OutlineIndex,ids:Iterable<string>):Set<string>{
+ const visible=new Set<string>();
+ for(const id of ids){
+  let node=index.nodes.get(id);
+  while(node&&!visible.has(node.id)){
+   visible.add(node.id);
+   node=node.parentId?index.nodes.get(node.parentId):undefined;
+  }
+ }
+ return visible;
+}
+
 /** Transparent legacy information ancestors preserve task reachability without becoming task rows. */
 export function projectedChildren(index:OutlineIndex,id:string|null,keep:Set<string>,taskOnly=false):OutlineNode[]{
  const result:OutlineNode[]=[],stack=[...(index.children.get(id)??[])].reverse();

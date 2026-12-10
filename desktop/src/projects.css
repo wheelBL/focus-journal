@@ -40,3 +40,5 @@
 .workspace-inspector-slot>.related-detail,.related-detail-page>.related-detail{flex:1}
 
 .group-content-summary>div{margin-block:16px}.group-content-summary h3{font-size:12px}.group-content-summary h3 small{font-weight:400;color:var(--muted)}
+
+.group-content-summary>.group-empty-kinds{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;margin-block:10px;color:var(--muted);font-size:12px}.group-empty-kinds .subtle{min-height:26px;padding:2px 5px}.group-empty-kinds small{color:var(--muted)}

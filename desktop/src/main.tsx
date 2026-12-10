@@ -11,6 +11,7 @@ import './workbench.css';
 import './journal-style.css';
 import './journal-themes.css';
 import './appearance-layout.css';
+import './motion.css';
 import {initializeAppearance} from './appearance';
 initializeAppearance();
 document.documentElement.dataset.platform=desktopPlatform();

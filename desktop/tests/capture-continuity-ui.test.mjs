@@ -10,7 +10,7 @@ test('Today retains corrected preview fields through search and navigation and c
   h.add('用来搜索');await h.mount();await h.input(h.label('快速添加事项名称'),'原名称 明天开始');await h.click(h.button('修改预览'));
   await h.input(previewTitle(h),'修正后的名称');await h.input(h.label('记录正文'),'必须保留的正文');
   const stored=JSON.parse(window.localStorage.getItem(key));assert.equal(stored.version,1);assert.equal(stored.overrides.title,'修正后的名称');assert.equal(stored.overrides.description,'必须保留的正文');
-  await h.input(h.label('搜索任务和笔记'),'用来搜索');await h.key(h.label('搜索任务和笔记'),'Escape');assert.ok(h.query('.capture-editor'));assert.equal(previewTitle(h).value,'修正后的名称');assert.equal(h.label('记录正文').value,'必须保留的正文');
+  await h.input(h.label('搜索全部内容'),'用来搜索');await h.key(h.label('搜索全部内容'),'Escape');assert.ok(h.query('.capture-editor'));assert.equal(previewTitle(h).value,'修正后的名称');assert.equal(h.label('记录正文').value,'必须保留的正文');
   await h.click(h.label('任务'));await h.click(h.label('今日'));await h.click(h.button('修改预览'));assert.equal(previewTitle(h).value,'修正后的名称');assert.equal(h.label('记录正文').value,'必须保留的正文');
   await h.key(h.label('快速添加事项名称'),'Enter');const task=h.service.snapshot().state.tasks.at(-1);assert.equal(task.title,'修正后的名称');assert.equal(task.description,'必须保留的正文');assert.equal(task.plannedDate,'2026-10-20');assert.equal(window.localStorage.getItem(key),null);
  }finally{await h.close();}

@@ -5,7 +5,7 @@ import {appDom} from './app-dom.mjs';
 test('global quick timer works from Items; pause and finish create an item without replacing time evidence',async()=>{
  const h=await appDom();try{
   await h.mount();await h.click(h.label('任务'));const count=h.service.snapshot().state.tasks.length;
-  await h.click(h.button('先计时'));assert.ok(document.querySelector('.today-page'));assert.equal(h.service.snapshot().state.tasks.length,count);
+  await h.input(h.label('在事项树中搜索'),'不打断当前搜索');await h.click(h.button('先计时'));assert.equal(h.label('在事项树中搜索').value,'不打断当前搜索');await h.click(h.query('.dock-task'));assert.ok(document.querySelector('.today-page'));assert.equal(h.service.snapshot().state.tasks.length,count);
   const id=h.service.snapshot().timer.sessionId;h.clock.advance(60000);await h.click(h.button('暂停',h.query('.unassigned-timer')));
   h.clock.advance(120000);await h.click(h.button('恢复专注',h.query('.unassigned-timer')));h.clock.advance(60000);
   await h.click(h.button('结束并补充事项'));const original=h.service.snapshot().state.sessions[0];
@@ -25,7 +25,7 @@ test('defer, calendar inspection and period review retain unassigned effort; ass
   await h.click(h.button('关联已有事项'));await h.input(h.label('查找已有事项'),'客户反馈');await h.click(h.query('.assignment-candidates button'));
   await h.click(h.button('保存并关联'));assert.equal(h.service.snapshot().state.sessions[0].taskId,taskId);assert.match(h.query('[data-session-id]').textContent,/处理客户反馈/);
   await h.click(h.label('回顾'));await h.click(h.query('[data-review-tab=effort]'));assert.match(h.query('.review-summary').textContent,/10 分钟/);
-  await h.click(h.button('先计时'));h.clock.advance(300000);await h.click(h.button('结束并补充事项'));await h.click(h.button('稍后补充'));
+  await h.click(h.button('先计时'));h.clock.advance(300000);await h.click(h.label('结束未关联事项计时'));await h.click(h.button('稍后补充'));
   await h.click(h.label('回顾'));assert.match(h.query('.review-summary').textContent,/15 分钟/);assert.match(h.query('.unassigned-queue').textContent,/5 分钟/);
   await h.click(h.label('今日'));await h.input(h.label('查看日期'),'2026-10-18');assert.ok(h.query('.unassigned-queue'));
  }finally{await h.close();}
@@ -49,5 +49,29 @@ test('multiple free timers and saved prior-day records remain separately accessi
   assert.deepEqual(h.service.snapshot().timers.map(t=>t.sessionId),[b.sessionId]);
   await h.command({type:'focus.pause',payload:{sessionId:b.sessionId}});h.clock.advance(86400000);await h.command({type:'session.summary',payload:{id:a.sessionId,summary:'昨天的记录'}});
   await h.click(h.query('.unassigned-queue summary'));await h.click(h.button('补充事项',h.query('.unassigned-queue')));assert.match(h.label('补充这段时间的事项').textContent,/2026-10-19/);assert.equal(h.query('dialog textarea').value,'昨天的记录');
+ }finally{await h.close();}
+});
+
+
+test('the same tree row starts, pauses and resumes one session; held shortcuts do not toggle repeatedly',async()=>{
+ const h=await appDom();try{
+  const id=h.add('原地计时的任务');await h.mount();await h.click(h.label('任务'));const row=h.query(`[data-outline-id="${id}"]`);
+  await h.click(h.label('开始原地计时的任务',row));const session=h.service.snapshot().timer.sessionId;
+  await h.click(h.label('暂停原地计时的任务',row));assert.equal(h.service.snapshot().timers[0].paused,true);
+  await h.click(h.label('恢复原地计时的任务',row));assert.equal(h.service.snapshot().timer.sessionId,session);
+  await h.key(row,'Enter',{ctrlKey:true,repeat:true});assert.equal(h.service.snapshot().timers[0].paused,false);
+  await h.key(row,'Enter',{ctrlKey:true});assert.equal(h.service.snapshot().timers[0].paused,true);
+ }finally{await h.close();}
+});
+
+
+test('search ancestors only explain the path; timing and completion stay on actual matches',async()=>{
+ const h=await appDom();try{
+  const parent=h.add('归档流程',null),child=h.add('核对签收单',parent);await h.mount();await h.click(h.label('任务'));await h.input(h.label('在事项树中搜索'),'签收单');
+  const context=h.query(`[data-outline-id="${parent}"]`),match=h.query(`[data-outline-id="${child}"]`);assert.match(context.textContent,/父级路径/);
+  assert.equal(context.querySelector('.row-start,input[type=checkbox]'),null);assert.ok(h.label('开始核对签收单',match));
+  await h.click(context);const pane=h.query('.task-inspector');assert.match(pane.textContent,/本项仅用于显示/);assert.equal(pane.querySelector('.inspector-focus,.lifecycle-actions'),null);
+  await h.key(context,'Enter',{ctrlKey:true});assert.equal(h.service.snapshot().timers.length,0);
+  await h.click(h.button('打开完整详情',pane));assert.ok(h.query('.external-detail-drawer:not([hidden]) .inspector-focus'));
  }finally{await h.close();}
 });

@@ -1,5 +1,5 @@
 import React,{useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {ChevronDown20Regular,ChevronRight20Regular,Folder20Regular,Add20Regular} from '@fluentui/react-icons';
+import {ChevronRight20Regular,Folder20Regular,Add20Regular} from '@fluentui/react-icons';
 import {contentGroups} from '../core/content-workspace';
 import {outlineIndex,outlinePath} from '../core/outline';
 import {useWorkspaceJournal} from './ui';
@@ -7,12 +7,12 @@ import {readContentScope,useContentScope} from './content-navigation';
 import {useContentMemory,useContentMounted} from './content-page-state';
 import './content-navigation.css';
 
-export function ContentGroups(){
+export function ContentGroups({visibleIds}:{visibleIds?:ReadonlySet<string>}){
  const {data}=useWorkspaceJournal();
- return <GroupNavigation key={data.dataPath}/>;
+ return <GroupNavigation key={data.dataPath} visibleIds={visibleIds}/>;
 }
 
-function GroupNavigation(){
+function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
  const {data}=useWorkspaceJournal(),{scopeId,setScopeId}=useContentScope(data.dataPath);
  const [sectionCollapsed,setSectionCollapsed]=useContentMemory(`journal.group-section-collapse.${data.dataPath}`,false);
  const [collapsedIds,setCollapsedIds]=useContentMemory<string[]>(`journal.group-collapse.${data.dataPath}`,[]);
@@ -22,7 +22,7 @@ function GroupNavigation(){
  const collapsed=useMemo(()=>new Set(collapsedIds),[collapsedIds]);
  const index=useMemo(()=>outlineIndex(data.state),[data.state]);
  const groups=useMemo(()=>contentGroups(data.state),[data.state]);
- const scopePath=scopeId?outlinePath(index,scopeId):[];
+ const scopePath=useMemo(()=>scopeId?outlinePath(index,scopeId):[],[index,scopeId]);
  const scopeLabel=scopePath.map(node=>node.title).join(' / ');
 
  useEffect(()=>{
@@ -39,14 +39,16 @@ function GroupNavigation(){
  },[adding,sectionCollapsed]);
 
  const entries=useMemo(()=>{
-  const groupIds=new Set(groups.map(group=>group.id));
-  const rows=groups.map(group=>{
+  const scopeIds=new Set(scopePath.map(node=>node.id));
+  const visibleGroups=visibleIds?groups.filter(group=>visibleIds.has(group.id)||scopeIds.has(group.id)):groups;
+  const groupIds=new Set(visibleGroups.map(group=>group.id));
+  const rows=visibleGroups.map(group=>{
    const path=outlinePath(index,group.id);
    return {group,path:path.map(node=>node.title).join(' / '),parents:path.slice(0,-1).filter(node=>groupIds.has(node.id))};
   });
   const parentsWithChildren=new Set(rows.map(row=>row.parents.at(-1)?.id));
   return rows.map(row=>({...row,hasChildren:parentsWithChildren.has(row.group.id)}));
- },[groups,index]);
+ },[groups,index,visibleIds,scopePath]);
  const openCreation=()=>{
   if(adding&&!sectionCollapsed){newGroupInput.current?.focus();return;}
   focusNewGroup.current=true;
@@ -58,7 +60,7 @@ function GroupNavigation(){
  return <section className="shared-content-groups">
   <div className="group-section-heading">
    <h2 className="context-heading"><button type="button" className="group-section-toggle" aria-label={sectionCollapsed?'展开分组列表':'折叠分组列表'} aria-expanded={!sectionCollapsed} aria-controls={listId} onClick={()=>setSectionCollapsed(!sectionCollapsed)}>
-    {sectionCollapsed?<ChevronRight20Regular/>:<ChevronDown20Regular/>}<span>分组</span>
+    <ChevronRight20Regular aria-hidden="true"/><span>分组</span>
    </button></h2>
    <button type="button" ref={addButton} className="group-section-add" aria-label="新增分组" title="在当前范围中新增分组" onClick={openCreation}><Add20Regular/></button>
   </div>
@@ -73,7 +75,7 @@ function GroupNavigation(){
     {entries.filter(entry=>!entry.parents.some(parent=>collapsed.has(parent.id))).map(({group,path,parents,hasChildren})=>
      <div key={group.id} data-content-group={group.id} className="shared-group-row" style={{paddingLeft:Math.min(parents.length,8)*10}}>
       {hasChildren?<button type="button" className="group-chevron" aria-label={`${collapsed.has(group.id)?'展开':'折叠'}分组 ${group.title}`} aria-expanded={!collapsed.has(group.id)} onClick={()=>setCollapsedIds(ids=>ids.includes(group.id)?ids.filter(id=>id!==group.id):[...ids,group.id])}>
-       {collapsed.has(group.id)?<ChevronRight20Regular/>:<ChevronDown20Regular/>}
+       <ChevronRight20Regular aria-hidden="true"/>
       </button>:<span className="group-chevron"/>}
       <button className={scopeId===group.id?'selected':''} aria-pressed={scopeId===group.id} title={path} onClick={()=>setScopeId(group.id)}><Folder20Regular/><span>{group.title}</span></button>
      </div>

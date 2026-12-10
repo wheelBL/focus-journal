@@ -8,6 +8,8 @@ import {UsageStore} from './usage-store';
 import {AiController} from './ai-controller';
 import {LocalApiController} from './local-api-controller';
 import {AppearanceController} from './appearance';
+import {NowDoingStore} from './now-doing-store';
+import type {NowDoingChange} from '../core/now-doing';
 import {CaptureWindow} from './capture-window';
 import {FloatingTimerWindow} from './floating-timer-window';
 import { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, Notification, dialog, shell, powerMonitor, safeStorage, net } from 'electron';
@@ -115,7 +117,7 @@ else if(workspace) {
     const performTimer=(command:Command)=>{try{
       const result=service.execute({...command,meta:{source:'user',entry:'tray.timer'}});changed();
       if(result.focusReminder&&Notification.isSupported())new Notification({title:'专注提醒',body:result.focusReminder,icon}).show();
-      if(command.type==='focus.stop'&&command.payload?.rest!==true){const record=result.state.sessions.find(r=>r.id===command.payload?.sessionId);if(record)openSession(record.id);else show();}else if(command.type==='focus.start-unassigned'||command.type.startsWith('break.')||command.payload?.rest===true)show();
+      if(command.type==='focus.stop'&&command.payload?.rest!==true){const record=result.state.sessions.find(r=>r.id===command.payload?.sessionId);if(record)openSession(record.id);else show();}else if(command.type.startsWith('break.')||command.payload?.rest===true)show();
     }catch(e){report(e);}};
     let windowsUpdates:ReturnType<typeof windowsUpdateUI>|undefined;
     const refreshTray=()=>tray?.setContextMenu(Menu.buildFromTemplate([
@@ -133,6 +135,9 @@ else if(workspace) {
       backup:content=>atomicWrite(path.join(backups,`before-sync-${Date.now()}-${randomUUID()}.json`),content),
       changed:status=>{if(!win?.isDestroyed())win?.webContents.send('sync:changed',status);},journalChanged:changed});
     const trusted=(event:Electron.IpcMainInvokeEvent)=>{if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame)throw new Error('无效的应用请求。');};
+    const nowDoing=new NowDoingStore(path.join(dataDir,'now-doing.json'));
+    ipcMain.handle('now-doing:read',event=>{trusted(event);return nowDoing.read();});
+    ipcMain.handle('now-doing:change',(event,action:NowDoingChange)=>{trusted(event);return nowDoing.change(action);});
     const usage=new UsageStore(path.join(dataDir,'usage-records.json'),app.getVersion());
     service.setOperationRecorder((operation,entry,result)=>usage.record({operation,entry,result,version:app.getVersion()}));
     ipcMain.handle('usage:record',(event,value)=>{trusted(event);usage.record(value);});
@@ -182,6 +187,9 @@ else if(workspace) {
     const interval=setInterval(()=>{try{if(service.tick().length)changed();reminders.sync();floating.sync();tray?.setToolTip(floating.tooltip());}catch(e){report(e);}},1000);
     if(process.platform==='win32'&&process.arch==='x64'&&app.isPackaged&&!demo&&!treePrototype&&!workspace.explicit){
       windowsUpdates=windowsUpdateUI(win,refreshTray,()=>closed,log);
+    }else if(process.platform==='win32'){
+      // Explicit/demo workspaces do not check for updates or contact the network.
+      ipcMain.handle('windows-update:status',event=>{trusted(event);return null;});
     }
     refreshTray();
     const shutdown=()=>shutdownJournal(()=>service.shutdown(),()=>{closed=true;quitting=true;},[

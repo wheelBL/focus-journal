@@ -13,7 +13,7 @@ export async function checkOperationFlows({win,js,click,button,key,input,capture
  check(await js(`document.activeElement.closest('[data-outline-id]')?.dataset.outlineId===${JSON.stringify(target.id)}`),'右键整理成功后键盘焦点回到原事项');
  await key('Down');check(await js(`document.activeElement.closest('[data-outline-id]')?.dataset.outlineId!==${JSON.stringify(target.id)}&&!!document.activeElement.closest('[data-outline-id]')`),'菜单操作后方向键可继续浏览');
  await click('[aria-label="设置"]');await until(`!!document.querySelector('.settings-page')`);await button('专注与休息','.context-nav');await input('#settings-focus input[type=number]','45');
- await input('[aria-label="搜索任务和笔记"]','阅读');await until(`!!document.querySelector('.search-page')`);await capture('32-search-overlay');await key('Escape');await settle();
+ await input('[aria-label="搜索全部内容"]','阅读');await until(`!!document.querySelector('.search-page')`);await capture('32-search-overlay');await key('Escape');await settle();
  check(await js(`document.querySelector('#settings-focus input').value==='45'&&!document.querySelector('.workspace-screen').hidden`),'临时搜索后返回设置，45 分钟未保存草稿仍在');await capture('33-return-settings');
  await click('.top-navigation [aria-label="日历"]');await until(`!!document.querySelector('.calendar-page')`);await button('添加提醒','.calendar-page');await until(`!!document.querySelector('.calendar-create')`);
  await input('dialog [aria-label="事项名称"]','核对操作流程');const start=await js(`document.querySelector('dialog [aria-label="提醒时间"]').value`);

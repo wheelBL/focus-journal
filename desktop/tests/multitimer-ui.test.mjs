@@ -37,13 +37,13 @@ test('full app concurrent timers keep tree, Today, dock and summaries synchroniz
    await click(label('任务'));await click(label('开始写作'));clock.advance(10000);await click(label('开始阅读'));
    assert.equal(service.snapshot().timers.length,2);assert.equal(document.querySelectorAll('.outline-row.timing').length,2);
    assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);assert.equal(label('开始练习').disabled,false);
-   await click(label('开始写作'));assert.equal(service.snapshot().timers.length,2);
+   await click(label('暂停写作'));assert.equal(service.snapshot().timers.length,2);await click(label('恢复写作'));
   });
   await t.test('inspector pause and stop affect its own timer and summary cannot start rest over another running timer',async()=>{
    await click(label('阅读',query('[role=tree]')));await click(button('暂停',query('.task-inspector')));
    const before=service.snapshot().timers.find(t=>t.taskId===b).durationMs;clock.advance(10000);
    assert.equal(service.snapshot().timers.find(t=>t.taskId===b).durationMs,before);assert.equal(service.snapshot().timers.find(t=>t.taskId===a).durationMs,20000);
-   await click(label('开始阅读'));assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);
+   await click(label('恢复阅读'));assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);
    clock.advance(5000);await click(button('结束本次',query('.task-inspector')));assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);
    assert.equal(button('保存并休息 5 分钟',label('结束本次后')).disabled,true);assert.match(label('结束本次后').textContent,/还有 1 个计时器在运行/);await click(button('稍后填写'));
   });

@@ -1,7 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {JournalState,Task} from '../core/types';
-import {outlineIndex,outlinePath,branchIds} from '../core/outline';
-import {contentGroups} from '../core/content-workspace';
+import {contentOutline} from './content-outline-model';
+import {outlineIndex} from '../core/outline';
+import {isGroup} from '../core/item-kind';
 import {readLocal,writeLocal} from './workspace-state';
 
 /** Write at the edit boundary so a module unmount never drops a draft. */
@@ -37,7 +38,19 @@ export function useContentDraft<T extends object>(key:string,source:T,fields:rea
 }
 
 export function useContentMounted(){const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);return mounted;}
-export function scopeItems(state:JournalState,scopeId:string|null){const index=outlineIndex(state),ids=scopeId?branchIds(index,scopeId):null;return state.tasks.filter(t=>(!ids||ids.has(t.id))&&outlinePath(index,t.id).every(n=>{const item=n.record as Task;return !item.deletedAt&&!item.archived;}));}
-export function itemPath(state:JournalState,id:string){return outlinePath(outlineIndex(state),id).map(n=>n.title).join(' / ');}
-export function groupChoices(state:JournalState,excludeInbox=false){const index=outlineIndex(state),excluded=excludeInbox?branchIds(index,'inbox'):new Set<string>();return contentGroups(state).filter(t=>!excluded.has(t.id)&&t.status==='open').map(t=>({id:t.id,path:itemPath(state,t.id)}));}
+export function scopeItems(state:JournalState,scopeId:string|null){return contentOutline(state).items(scopeId);}
+export function itemPath(state:JournalState,id:string){return contentOutline(state).path(id);}
+export function groupChoices(state:JournalState,excludeInbox=false){
+ const index=outlineIndex(state),paths=new Map<string,string>(),hidden=new Set<string>(),choices:{id:string;path:string}[]=[];
+ // Build paths once in parent-first order and omit destinations the write would reject.
+ for(const node of index.ordered){
+  const task=node.record as Task;
+  const closed='status' in task&&!isGroup(task)&&task.status!=='open'&&task.status!=='handed-off';
+  if(task.deletedAt||task.archived||closed||(excludeInbox&&node.id==='inbox')||(node.parentId&&hidden.has(node.parentId))){hidden.add(node.id);continue;}
+  const parent=node.parentId?paths.get(node.parentId):'',path=parent?`${parent} / ${node.title}`:node.title;
+  paths.set(node.id,path);
+  if((isGroup(task)||task.isProject)&&task.status==='open')choices.push({id:node.id,path});
+ }
+ return choices;
+}
 export function useContentLocate(module:'notes'|'reminders',select:(id:string)=>void){useEffect(()=>{try{const value=JSON.parse(window.sessionStorage.getItem('journal-content-locate')??'null');if(value?.module===module&&typeof value.id==='string'){window.sessionStorage.removeItem('journal-content-locate');select(value.id);}}catch{}},[]);}

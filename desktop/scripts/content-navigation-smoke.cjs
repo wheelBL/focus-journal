@@ -45,6 +45,7 @@ module.exports=async({main,run,until,check,wait,output,groupId,childId})=>{
  check(await run(main,`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.content-detail-pane').getBoundingClientRect().right<=innerWidth`),'New content columns fit native window');
  await nav('收件箱');await until(()=>run(main,`!!document.querySelector('[aria-label="整理当前内容"]')`),'Inbox editor missing');
  await run(main,`[...document.querySelectorAll('.inbox-page .content-note-row')].find(e=>e.textContent.includes('发布验证：待整理笔记')).click()`);
+ await run(main,`(()=>{const body=document.querySelector('.inbox-body');if(!body.open)body.querySelector('summary').click();})()`);
  await input('收件箱条目正文','已明确归属，不需要跳到别的页面。');await input('归属分组',groupId);
  const remaining=await run(main,`document.querySelectorAll('.inbox-page .content-note-row').length`);
  await button(remaining===1?'保存并结束整理':'保存并下一条');
@@ -52,13 +53,13 @@ module.exports=async({main,run,until,check,wait,output,groupId,childId})=>{
  check(await run(main,`!!document.querySelector('.inbox-page')&&!document.querySelector('[aria-label="共享分组"]')&&!document.querySelector('.inbox-page .content-list-pane').textContent.includes('发布验证：待整理笔记')`),'Inbox organizes atomically, advances in place, and ignores content scope');
  await screenshot('content-inbox-dark');
  await nav('任务');await until(()=>run(main,`!!document.querySelector('.outline-scroll')`),'Task tree missing after content round trip');
- await input('搜索任务和笔记','发布验证');await until(()=>run(main,`!!document.querySelector('[data-search-item="${note}"]')`),'Global note search missing');
+ await input('搜索全部内容','发布验证');await until(()=>run(main,`!!document.querySelector('[data-search-item="${note}"]')`),'Global note search missing');
  const searchTop=await run(main,`(()=>{const pane=document.querySelector('.main');pane.scrollTop=300;return pane.scrollTop;})()`);
  check(searchTop>0,'Search contains a real scrollable result list');
  await run(main,`document.querySelector('[data-search-item="${note}"] button').click()`);await until(()=>run(main,`!!document.querySelector('.external-detail-drawer:not([hidden]) .task-inspector')`),'Search source did not open in-place preview');
  check(await run(main,`(()=>{const r=document.querySelector('.external-detail-drawer:not([hidden])').getBoundingClientRect(),nav=document.querySelector('.sidebar').getBoundingClientRect();return r.top>=40&&r.left>=nav.right&&r.right<=innerWidth&&r.bottom<=innerHeight;})()`),'Search preview fits workspace and keeps navigation accessible');
  await button('← 返回原内容',`document.querySelector('.external-detail-drawer:not([hidden])')`);
- check(await run(main,`document.querySelector('[aria-label="搜索任务和笔记"]').value==='发布验证'&&document.querySelector('.main').scrollTop===${searchTop}&&!document.querySelector('.external-detail-drawer:not([hidden])')`),'Preview back returns to original search without clearing query or scroll');
+ check(await run(main,`document.querySelector('[aria-label="搜索全部内容"]').value==='发布验证'&&document.querySelector('.main').scrollTop===${searchTop}&&!document.querySelector('.external-detail-drawer:not([hidden])')`),'Preview back returns to original search without clearing query or scroll');
  await run(main,`document.querySelector('[aria-label="关闭搜索"]').click()`);
  await run(main,`window.journal.command({type:'focus.stop',payload:{sessionId:${JSON.stringify(session)}}})`);
 };

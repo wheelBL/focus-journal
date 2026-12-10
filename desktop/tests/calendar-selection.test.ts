@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {JournalService} from '../core/service';
 import {emptyState,taskMs,sessionMsOnDate,type JournalState} from '../core/types';
 import {calendarEntries} from '../src/calendar-layout';
-import {selectionRange,slotMinute} from '../src/calendar-selection';
+import {calendarTimeSpan} from '../src/calendar-time';
+import {calendarDayAxis,axisRange} from '../src/calendar-axis';
+import {calendarInputTime,calendarOffsetLabel,defaultCalendarInstants,defaultCalendarRange,selectionRange,slotMinute} from '../src/calendar-selection';
 process.env.TZ='Asia/Shanghai';
 class Store{path='calendar test';state=emptyState();fail=false;load(){return structuredClone(this.state);}save(s:JournalState){if(this.fail)throw Error('disk full');this.state=structuredClone(s);}close(){}}
 function setup(){const store=new Store(),service=new JournalService(store,{now:()=>Date.parse('2026-10-20T14:00:00+08:00'),monotonic:()=>0});return {store,service};}
@@ -47,8 +49,38 @@ test('selection snaps at zoom-independent boundaries, reverses and ends at midni
  assert.deepEqual(selectionRange('2026-10-19',600,540),{from:540,to:600,start:'2026-10-19T09:00',end:'2026-10-19T10:00'});
  assert.equal(selectionRange('2026-10-19',1425,1440).end,'2026-10-20T00:00');assert.equal(selectionRange('2026-10-19',540,540).to,555);
 });
+test('toolbar starts the next reminder in the future and a retrospective effort in the past, including midnight',()=>{
+ const day='2026-10-19';
+ assert.deepEqual(defaultCalendarRange(day,at('2026-10-19T14:00'),'reminder'),{start:'2026-10-19T14:15',end:'2026-10-19T14:45'});
+ assert.deepEqual(defaultCalendarRange(day,at('2026-10-19T23:57'),'reminder'),{start:'2026-10-20T00:00',end:'2026-10-20T00:30'});
+ assert.deepEqual(defaultCalendarRange(day,at('2026-10-19T00:13'),'effort'),{start:'2026-10-18T23:43',end:'2026-10-19T00:13'});
+ assert.deepEqual(defaultCalendarRange('2026-10-18',at('2026-10-19T13:00'),'effort'),{start:'2026-10-18T09:00',end:'2026-10-18T09:30'});
+});
 test('editing a root nonproject item preserves its null ownership and hierarchy',()=>{
  const {service:s}=setup(),id=add(s,'最外层工作');
  s.execute({type:'task.save',payload:{id,title:'改名'}});const task=s.snapshot().state.tasks.find(t=>t.id===id)!;
  assert.equal(task.parentId,null);assert.equal(task.projectId,null);
+});
+test('toolbar and edited local times retain the right occurrence through a DST transition',()=>{
+ const zone=process.env.TZ;try{
+  process.env.TZ='America/New_York';const day='2026-11-01';
+  const fold=defaultCalendarInstants(day,day+'T01:40:42-04:00','reminder');
+  assert.deepEqual(fold,{start:at(day+'T01:45-04:00'),end:at(day+'T01:15-05:00')});
+  const second=defaultCalendarInstants(day,day+'T01:10:59-05:00','reminder');
+  assert.equal(second.start,at(day+'T01:15-05:00'));assert.equal(calendarInputTime(second.start).iso,second.start);
+  assert.deepEqual(calendarInputTime(day+'T01:15').choices,[at(day+'T01:15-04:00'),second.start]);
+  assert.equal(calendarInputTime(day+'T01:20',second.start).iso,at(day+'T01:20-05:00'));
+  assert.equal(calendarOffsetLabel(fold.start),'UTC-04:00');assert.equal(calendarOffsetLabel(fold.end),'UTC-05:00');
+  assert.equal(calendarTimeSpan(fold.start,fold.end),'01:45 (UTC-04:00)–01:15 (UTC-05:00)');
+  assert.equal(calendarTimeSpan(second.start,null),'01:15 (UTC-05:00)');
+  assert.equal(calendarTimeSpan(at(day+'T10:00-05:00'),null),'10:00');
+  assert.deepEqual(defaultCalendarInstants(day,day+'T01:10:42-05:00','effort'),{start:at(day+'T01:40-04:00'),end:at(day+'T01:10-05:00')});
+  assert.equal(calendarInputTime('2026-03-08T02:15').iso,null);
+  const spring=calendarDayAxis('2026-03-08');assert.equal(spring.length,1380);assert.ok(!spring.ticks.some(t=>t.label==='02:00'));
+  assert.equal(spring.ticks.find(t=>t.label==='10:00')?.minute,540);assert.equal(axisRange(spring,105,135).end,at('2026-03-08T03:15-04:00'));
+  process.env.TZ='Australia/Lord_Howe';
+  const halfHour=calendarInputTime('2026-04-05T01:45').choices;
+  assert.equal(halfHour.length,2);assert.equal(Date.parse(halfHour[1])-Date.parse(halfHour[0]),30*60_000);
+  const halfAxis=calendarDayAxis('2026-04-05');assert.equal(halfAxis.length,1470);assert.equal(axisRange(halfAxis,135,150).start,halfHour[1]);
+ }finally{if(zone)process.env.TZ=zone;else delete process.env.TZ;}
 });

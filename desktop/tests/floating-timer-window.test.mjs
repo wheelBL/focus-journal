@@ -19,7 +19,7 @@ const invoke=(win,action,id)=>harness.handlers.get('floating-timer:action')({sen
 const state=win=>harness.handlers.get('floating-timer:snapshot')({sender:win.webContents,senderFrame:win.webContents.mainFrame});
 test('minimize/tray shows a non-focus-stealing strip, restore hides and a deliberate hide survives state changes',async()=>{
  const c=setup();try{c.main.show();c.service.execute({type:'focus.start-unassigned'});c.manager.sync();await flush();assert.equal(harness.windows.at(-1),c.main);
- c.main.minimize();await flush();const w=c.win();assert.equal(w.visible,true);assert.equal(w.focused,false);assert.equal(w.options.skipTaskbar,true);assert.equal(w.query.panel,'floating-timer');assert.equal(w.bounds.height,64);
+ c.main.minimize();await flush();const w=c.win();assert.equal(w.visible,true);assert.equal(w.focused,false);assert.equal(w.isAlwaysOnTop(),true);assert.ok(!w.restackedWhileVisible);assert.equal(w.options.skipTaskbar,true);assert.equal(w.query.panel,'floating-timer');assert.equal(w.bounds.height,64);
  invoke(w,'expand');await flush();assert.ok(w.bounds.height>64);invoke(w,'hide');await flush();assert.equal(w.visible,false);c.manager.sync();await flush();assert.equal(w.visible,false);
  c.main.restore();c.main.minimize();await flush();assert.equal(w.visible,false);c.manager.open();await flush();assert.equal(w.visible,true);assert.equal(state(w).expanded,false);
  c.main.restore();await flush();assert.equal(w.visible,false);c.main.hide();await flush();assert.equal(w.visible,true);

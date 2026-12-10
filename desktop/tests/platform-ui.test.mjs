@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {appDom} from './app-dom.mjs';
 test('Mac Command search, inline creation, nesting, timing and deletion retain their targets',async()=>{
  const h=await appDom({platform:'darwin'});try{const parent=h.add('Mac 项目',null),child=h.add('已有事项',parent);await h.mount();await h.click(h.label('任务'));
- await h.key(window,'k',{metaKey:true});assert.equal(document.activeElement.getAttribute('aria-label'),'搜索任务和笔记');await h.action(()=>document.activeElement.blur());
+ await h.key(window,'k',{metaKey:true});assert.equal(document.activeElement.getAttribute('aria-label'),'搜索全部内容');await h.action(()=>document.activeElement.blur());
  const row=()=>h.query(`[data-outline-id="${child}"]`);await h.click(row());await h.key(row(),'n',{metaKey:true,altKey:true});assert.ok(h.label('新事项名称'));await h.input(h.label('新事项名称'),'Mac 新子项');await h.key(h.label('新事项名称'),'Enter',{metaKey:true});assert.equal(h.service.snapshot().state.tasks.at(-1).parentId,child);assert.equal(document.querySelector('.inline-creator'),null);
  await h.click(row());await h.key(row(),'Enter',{metaKey:true});assert.equal(h.service.snapshot().timers[0].taskId,child);await h.key(row(),'Enter',{metaKey:true});assert.equal(h.service.snapshot().timers[0].paused,true);
  await h.key(row(),'Backspace');assert.ok(h.query('dialog'));assert.equal(h.get(child).deletedAt,null);await h.key(h.query('dialog'),'Escape');

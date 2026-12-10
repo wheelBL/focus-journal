@@ -1,10 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {DesktopEditAction} from '../core/desktop-platform';
+import type {NowDoingChange} from '../core/now-doing';
 async function invoke(channel:string,...args:unknown[]){
   try{return await ipcRenderer.invoke(channel,...args);}
   catch(error){const message=error instanceof Error?error.message:String(error);throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''));}
 }
 contextBridge.exposeInMainWorld('journal',{
+  nowDoing:{read:()=>invoke('now-doing:read'),change:(action:NowDoingChange)=>invoke('now-doing:change',action)},
   ...(process.platform==='win32'?{windowsUpdates:{
     status:()=>invoke('windows-update:status'),install:()=>invoke('windows-update:install'),
     subscribe:(changed:(state:import('../core/update-types').WindowsUpdateState)=>void)=>{

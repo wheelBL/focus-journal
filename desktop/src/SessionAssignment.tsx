@@ -15,7 +15,7 @@ import {periodEffort} from '../core/review';
 import {ParentSelect} from './ParentSelect';
 import {clearAssignmentDraft,readAssignmentDraft,writeAssignmentDraft} from './assignment-drafts';
 import {restUnavailableReason} from './rest-availability';
-import {useJournal,Button,Field,Modal,minuteText,timeText,timerText} from './ui';
+import {useJournal,useWorkspaceJournal,Button,Field,Modal,minuteText,timeText,timerText} from './ui';
 
 export function UnassignedTimerCard({timer}:{timer:TimerView}){
  const {run,dialog,busy}=useJournal();
@@ -31,11 +31,25 @@ export function UnassignedTimerCard({timer}:{timer:TimerView}){
 
 /** Remains visible across dates/restarts so deferring assignment never hides the evidence. */
 export function UnassignedQueue({start,end}:{start?:string;end?:string}){
- const {data,dialog}=useJournal();
- const records=data.state.sessions.filter(r=>r.taskId===null&&r.status==='ended'&&(!start||!end||r.segments.some(s=>localDate(s.start)<=end&&localDate(s.end)>=start)||r.date>=start&&r.date<=end)).sort((a,b)=>(b.start??b.date).localeCompare(a.start??a.date));
+ const {data,dialog}=useWorkspaceJournal(),[open,setOpen]=useState(false);
+ const records=useMemo(()=>data.state.sessions.flatMap(record=>{
+  if(record.taskId!==null||record.status!=='ended')return [];
+  const duration=start&&end?periodEffort([record],start,end).cumulativeMs:record.durationMs;
+  // A timed segment ending exactly at midnight contributes nothing to the following day.
+  if(start&&end&&duration<=0&&!(record.durationMs===0&&record.date>=start&&record.date<=end))return [];
+  return [{record,duration}];
+ }).sort((a,b)=>(b.record.start??b.record.date).localeCompare(a.record.start??a.record.date)),[data.state.sessions,start,end]);
  if(!records.length)return null;
- const total=start&&end?periodEffort(records,start,end).cumulativeMs:records.reduce((n,r)=>n+r.durationMs,0);
- return <details className="unassigned-queue"><summary>待补充事项 <strong>{records.length} 条</strong><span>{minuteText(total)}</span></summary><p className="muted">时间已计入总投入。补充事项后，会同步到对应事项和项目；不需要保留的投入可以放弃，之后仍可恢复。</p>{records.map(r=><div className="unassigned-record" key={r.id}><span>{r.date} · {timeText(r.start)}<small>{r.summary||'未关联事项'}</small></span><strong>{minuteText(r.durationMs)}</strong><Button subtle onClick={()=>dialog({type:'assign',id:r.id})}>补充事项</Button><Button subtle className="discard-effort" aria-label={`放弃投入 ${r.date} ${timeText(r.start)}`} onClick={()=>dialog({type:'discard-effort',id:r.id})}>放弃投入</Button></div>)}</details>;
+ const total=records.reduce((n,r)=>n+r.duration,0);
+ return <details className="unassigned-queue" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
+  <summary>待补充事项 <strong>{records.length} 条</strong><span>{minuteText(total)}</span></summary>
+  {open&&<><p className="muted">这些时间已计入总投入。可以补充归属，也可以放弃投入后在已删除投入里恢复。</p>
+   {records.map(({record:r,duration})=><div className="unassigned-record" key={r.id}>
+    <span>{r.date} · {timeText(r.start)}<small>{r.summary||'未关联事项'}</small></span>
+    <strong>{duration!==r.durationMs?`本期 ${minuteText(duration)} / 全段 ${minuteText(r.durationMs)}`:minuteText(duration)}</strong>
+    <Button subtle onClick={()=>dialog({type:'assign',id:r.id})}>补充事项</Button><Button subtle className="discard-effort" aria-label={`放弃投入 ${r.date} ${timeText(r.start)}`} onClick={()=>dialog({type:'discard-effort',id:r.id})}>放弃投入</Button>
+   </div>)}</>}
+ </details>;
 }
 
 export function SessionAssignment({id}:{id:string}){

@@ -40,6 +40,12 @@ module.exports=async({main,run,until,check,wait,output})=>{
  const bounds=main.getBounds();main.setBounds({width:960,height:720});await wait(80);
  check(await run(main,`(()=>{const buttons=[...document.querySelectorAll('.inbox-editor button')].filter(b=>['删除…','保存并下一条'].includes(b.textContent.trim()));return buttons.length===2&&buttons.every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});})()`) ,'Inbox delete and save controls remain visible in a compact window');
  await run(main,`window.journalAppearance.set({theme:'light',motion:'reduce'})`);await wait(50);
+ // The notice can expire while CI is resizing. Exercise the same layout with a transient fixture if necessary.
+ check(await run(main,`(()=>{const active=document.querySelector('.toast'),notice=active??document.createElement('div');
+  if(!active){notice.className='toast';notice.textContent='已撤销';document.querySelector('.application').append(notice);}
+  try{const r=notice.getBoundingClientRect(),footer=document.querySelector('.inbox-editor-footer').getBoundingClientRect();
+   return r.height>0&&r.top>=0&&r.bottom<=footer.top;}finally{if(!active)notice.remove();}
+ })()`),'Compact Inbox notices stay above the save status and actions');
  fs.writeFileSync(path.join(output,'inbox-delete-light-compact.png'),(await main.webContents.capturePage()).toPNG());
  main.setBounds(bounds);
 };
