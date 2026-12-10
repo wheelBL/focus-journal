@@ -5,6 +5,8 @@
 .focus-pin{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.focus-pin svg{width:13px;height:13px}.project-review-summary .project-review-row{grid-template-columns:minmax(100px,1fr) 95px 70px 95px}@media(max-width:700px){.project-review-summary .project-review-row{grid-template-columns:minmax(100px,1fr) 85px}.project-review-row>span:nth-child(n+3){font-size:11px}}
 
 .workbench .virtual-outline .outline-row{height:32px;min-height:32px;max-height:32px;box-sizing:border-box}.virtual-outline{overflow-anchor:none}
+/* Preserve the fixed row geometry while Chromium skips painting offscreen overscan. */
+.virtual-outline .outline-row{content-visibility:auto;contain-intrinsic-block-size:32px}
 
 .capture-panel>header button{background:transparent;border:0;border-radius:4px;display:grid;place-items:center}.capture-panel>header button:hover{background:#454d59}
 
