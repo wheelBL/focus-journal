@@ -4,6 +4,18 @@ import {mkdtempSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {appDom} from './app-dom.mjs';
 import {NowDoingStore} from '../electron/now-doing-store.ts';
+import {changeNowDoing,emptyNowDoing} from '../core/now-doing.ts';
+
+test('a delayed hand-list write is visible and protected across leaving and returning to Today',async()=>{
+ const h=await appDom();let saved=emptyNowDoing(),finish,writes=0;const gate=new Promise(resolve=>{finish=resolve;});
+ window.journal.nowDoing={read:async()=>structuredClone(saved),change:async action=>{writes++;await gate;saved=changeNowDoing(saved,action,()=>String(writes));return structuredClone(saved);}};
+ try{
+  await h.mount();await h.input(h.label('现在正在做什么'),'继续准备');await h.click(h.button('添加',h.query('.now-doing')));
+  await h.click(h.label('任务'));await h.click(h.label('今日'));assert.ok(h.label('现在正在做什么').readOnly||h.label('现在正在做什么').disabled);
+  await h.action(()=>finish());assert.equal(writes,1);assert.equal(h.query('.now-doing-title').textContent,'继续准备');
+  await h.input(h.label('现在正在做什么'),'下一个草稿');await h.click(h.label('任务'));await h.click(h.label('今日'));assert.equal(h.label('现在正在做什么').value,'下一个草稿');
+ }finally{finish();await h.close();}
+});
 
 const buttons=(root=document)=>[...root.querySelectorAll('button')];
 const trashButton=()=>buttons().find(button=>button.textContent.trim().startsWith('已删除投入'));
@@ -123,7 +135,7 @@ test('Calendar keeps its legend and Now visible while operation instructions are
   assert.equal(h.query('#workspace-sidebar').querySelector('.context-help'),null);
   const guide=h.query('.calendar-guide details');assert.equal(guide.open,false);
   const legend=h.label('日历图例');assert.match(legend.textContent,/实色.*实际投入.*虚线.*提醒.*○.*事件/);assert.equal(guide.contains(legend),false);
-  await h.click(h.query('summary',guide));assert.equal(guide.open,true);assert.match(guide.textContent,/拖选.*右键.*Enter.*双击/s);assert.match(guide.textContent,/短记录与提醒/);
+  await h.click(h.query('summary',guide));assert.equal(guide.open,true);for(const action of ['拖选','右键','Enter','双击'])assert.ok(guide.textContent.includes(action));assert.match(guide.textContent,/短记录与提醒/);
   await h.click(h.query('summary',guide));assert.equal(guide.open,false);
   await h.input(h.label('查看日期'),'2026-10-18');await h.click(h.label('定位当前时刻'));assert.equal(h.label('查看日期').value,'2026-10-19');
   await h.key(h.query('.day-column'),'Enter');assert.equal(h.query('dialog').getAttribute('aria-label'),'安排这段时间');await h.click(h.button('取消'));
@@ -135,5 +147,36 @@ test('insignificant wall-clock and monotonic drift does not create identical dis
  const h=await appDom();try{
   const id=h.add('钟表精度差异');h.service.execute({type:'focus.start',payload:{taskId:id,skipEstimate:true}});h.clock.advance(60000);h.clock.mono+=2;h.service.execute({type:'focus.stop',payload:{taskId:id}});
   await h.mount();assert.match(h.query('.today-progress-stats').textContent,/累计投入 1 分钟/);assert.doesNotMatch(h.query('.today-progress-stats').textContent,/去重覆盖/);
+ }finally{await h.close();}
+});
+
+
+test('hand list drafts and undo follow the workspace and never rewind unrelated edits',async()=>{
+ const h=await appDom();try{
+  await h.mount();const panel=()=>h.query('.now-doing'),add=async text=>{await h.input(h.label('现在正在做什么'),text);await h.click(h.button('添加',panel()));};
+  await add('第一条');await add('稍后处理');await h.click(h.label('先做 第一条'));
+  await h.input(h.label('现在正在做什么'),'未提交的新条目');
+  await h.click(h.button('稍后处理',panel()));await h.input(h.label('修改正在做的记录'),'继续中的草稿');
+  await h.click(h.label('日历'));await h.click(h.label('今日'));
+  assert.equal(h.label('现在正在做什么').value,'未提交的新条目');assert.equal(h.label('修改正在做的记录').value,'继续中的草稿');
+  await h.click(h.button('保存',panel()));await h.click(h.label('移出 第一条'));
+  await h.click(h.label('先做 继续中的草稿'));await add('后来添加');
+  await h.click(h.label('任务'));await h.click(h.label('今日'));await h.click(h.button('撤销移出',panel()));
+  const titles=()=>[...panel().querySelectorAll('.now-doing-title')].map(n=>n.textContent);
+  assert.deepEqual(titles(),['继续中的草稿','第一条','后来添加']);assert.equal(h.label('先做 继续中的草稿').getAttribute('aria-pressed'),'true');
+  await h.click(h.label('移出 后来添加'));await h.click(h.label('移出 继续中的草稿'));
+  await h.click(h.button('撤销移出',panel()));await h.click(h.button('撤销移出',panel()));
+  assert.deepEqual(titles(),['继续中的草稿','第一条','后来添加']);assert.equal(panel().querySelector('.hand-undo'),null);
+  assert.equal(h.service.snapshot().state.tasks.some(t=>t.title==='后来添加'),false);
+ }finally{await h.close();}
+});
+
+test('a future reminder is never recorded as a note created in today’s timeline',async()=>{
+ const h=await appDom();try{
+  await h.mount();
+  await h.command({type:'outline.create',payload:{kind:'note',title:'今日的笔记',parentId:'inbox'}});
+  await h.command({type:'reminder.create',payload:{title:'次日的提醒',parentId:'inbox',at:'2026-10-20T14:00',rule:null}});
+  assert.match(h.label('今日时间线').textContent,/今日的笔记/);assert.doesNotMatch(h.label('今日时间线').textContent,/次日的提醒/);
+  await h.click(h.label('提醒'));assert.match(h.query('.reminders-page').textContent,/次日的提醒/);
  }finally{await h.close();}
 });

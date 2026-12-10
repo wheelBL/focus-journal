@@ -1,7 +1,8 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import type {Recurrence,Task} from '../core/types';
 import {isEvent,isReminder} from '../core/item-kind';
-import {effectiveItemReminder,reminderEligible,reminderTime} from '../core/item-reminders';
+import {contentOutline} from './content-outline-model';
+import {effectiveItemReminder,reminderEligibility,reminderTime} from '../core/item-reminders';
 import {recurrenceLabel} from '../core/recurrence';
 import {Button,Empty,Field,localDateTimeInput,useWorkspaceJournal} from './ui';
 import {WorkspaceContext} from './WorkspaceContext';
@@ -23,7 +24,8 @@ function RemindersScope({scopeId,clearScope}:{scopeId:string|null;clearScope:()=
  const creating=view.creating,setCreating=(value:boolean)=>setView(current=>({...current,creating:value}));
  useContentLocate('reminders',id=>setView(current=>({...current,selected:id,creating:false})));
  const sources=useMemo(()=>scopeItems(data.state,scopeId).filter(t=>effectiveItemReminder(t)),[data.state,scopeId]);
- const stopped=(t:Task)=>effectiveItemReminder(t)?.state==='dismissed'||!reminderEligible(data.state,t),matches=sources.filter(t=>(view.filter==='all'||(view.filter==='stopped'?stopped(t):!stopped(t)))&&(!view.query||`${t.title} ${t.description??''} ${itemPath(data.state,t.id)}`.toLocaleLowerCase().includes(view.query.toLocaleLowerCase()))).sort((a,b)=>Number(effectiveItemReminder(b)?.state==='pending')-Number(effectiveItemReminder(a)?.state==='pending')||Date.parse(reminderTime(a)??'')-Date.parse(reminderTime(b)??''));
+ const eligible=useMemo(()=>reminderEligibility(data.state,contentOutline(data.state).index),[data.state]);
+ const stopped=(t:Task)=>effectiveItemReminder(t)?.state==='dismissed'||!eligible(t),matches=useMemo(()=>sources.filter(t=>(view.filter==='all'||(view.filter==='stopped'?stopped(t):!stopped(t)))&&(!view.query||`${t.title} ${t.description??''} ${itemPath(data.state,t.id)}`.toLocaleLowerCase().includes(view.query.toLocaleLowerCase()))).sort((a,b)=>Number(effectiveItemReminder(b)?.state==='pending')-Number(effectiveItemReminder(a)?.state==='pending')||Date.parse(reminderTime(a)??'')-Date.parse(reminderTime(b)??'')),[sources,eligible,view.filter,view.query,data.state]);
  const selected=sources.find(t=>t.id===view.selected)??(view.selected?null:matches[0]),rows=selected&&!matches.some(t=>t.id===selected.id)?[selected,...matches]:matches;
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=view.scrollTop;},[]);
  useEffect(()=>{const create=()=>setCreating(true);window.addEventListener('journal:new-item',create);return()=>window.removeEventListener('journal:new-item',create);},[]);

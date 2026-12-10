@@ -110,6 +110,8 @@ module.exports=(dataDir,output,expectedVersion)=>{
   check(discarded.state.settings.rest.phase==='running','Discard preserves active rest');
   const restored=await run(main,`window.journal.command({type:'session.restore',payload:{id:${JSON.stringify(id)}}})`);
   check(restored.state.sessions.some(s=>s.id===id&&s.taskId===null&&s.summary==='测试放弃并恢复'),'Packaged restore retains identity and progress');
+  await until(()=>run(main,`!!document.querySelector('.unassigned-queue summary')`),'Restored effort was not discoverable from Today');
+  await run(main,`(()=>{const queue=document.querySelector('.unassigned-queue');if(!queue.open)queue.querySelector('summary').click();})()`);
   await until(()=>run(main,`!![...document.querySelectorAll('.unassigned-record button')].find(b=>b.textContent==='放弃投入')`),'Pending queue missing discard action');
   check(await run(main,`!!window.journal.usage?.record&&!!window.journal.usage?.snapshot`),'Packaged preload exposes lightweight records');
   await run(main,`window.journal.usage.record({operation:'qa.verify',entry:'qa.packaged',result:'success',version:'untrusted-client-version'})`);

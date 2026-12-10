@@ -23,7 +23,7 @@ module.exports=({data,evidence,version,arch})=>{
   for(const timer of before.timers)await js(main,`window.journal.command({type:'focus.stop',payload:{sessionId:${JSON.stringify(timer.sessionId)}}})`);
   await js(main,`window.journal.command({type:'break.stop'})`);
   const prefs=await js(main,`window.journal.capture.configure('CommandOrControl+Shift+Space')`);check(prefs.registered,'macOS global capture accelerator registers');await js(main,`window.journal.capture.configure('')`);
-  await key(main,'k',['meta']);await until(()=>js(main,`document.activeElement?.getAttribute('aria-label')==='搜索任务和笔记'`),'Command K missing');check(true,'Command K focuses search');await key(main,'Escape');
+  await key(main,'k',['meta']);await until(()=>js(main,`document.activeElement?.getAttribute('aria-label')==='搜索全部内容'`),'Command K missing');check(true,'Command K focuses search');await key(main,'Escape');
   await js(main,`document.activeElement?.blur()`);await key(main,'n',['meta']);await until(()=>js(main,`document.querySelector('dialog[open]')?.getAttribute('aria-label')==='新建一件事'&&document.activeElement?.matches('dialog[open] input[maxlength="120"]')`),'Command N did not finish loading its editable capture');
   check(true,'Command N creates an editable capture');
   // sendInputEvent reaches the page, not AppKit's native Paste responder.

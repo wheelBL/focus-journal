@@ -34,10 +34,10 @@ test('reopening Today uses the service local date while a saved historical day r
  }finally{await history.close();}
 });
 
-test('starting from yesterday after midnight uses the new snapshot day and continues following Today',async()=>{
+test('starting while reviewing history preserves the date until the user explicitly opens the current timer',async()=>{
  const h=await appDom();try{
   await h.mount();await h.input(h.label('查看日期'),'2026-10-18');h.clock.advance(86400000);
-  await h.click(h.button('先计时'));assert.equal(h.label('查看日期').value,'2026-10-20');assert.equal(JSON.parse(window.localStorage.getItem('journal.location')).followToday,true);
+  await h.click(h.button('先计时'));assert.equal(h.label('查看日期').value,'2026-10-18');await h.click(h.query('.dock-task'));assert.equal(h.label('查看日期').value,'2026-10-20');assert.equal(JSON.parse(window.localStorage.getItem('journal.location')).followToday,true);
   h.clock.advance(86400000);await h.command({type:'task.select',payload:{id:'inbox'}});assert.equal(h.label('查看日期').value,'2026-10-21');
  }finally{await h.close();}
 });
@@ -49,7 +49,7 @@ test('calendar remembers viewed hours across navigation, keeps them through zoom
   await h.action(()=>{scroll().scrollTop=18*48;scroll().dispatchEvent(new Event('scroll'));});
   await h.click(h.label('任务'));await h.click(h.label('日历'));assert.equal(scroll().scrollTop,18*48);
   await h.input(h.label('时间刻度'),'72');assert.equal(scroll().scrollTop,18*72);
-  await h.click(h.button('日',h.query('.segmented')));assert.equal(scroll().scrollTop,7*72);
+  await h.click(h.button('日',h.query('.segmented')));assert.equal(scroll().scrollTop,13*72);
   await h.action(()=>{scroll().scrollTop=10*72;scroll().dispatchEvent(new Event('scroll'));});
   await h.click(h.button('周',h.query('.segmented')));assert.equal(scroll().scrollTop,18*72);
   await h.click(h.button('月',h.query('.segmented')));await h.click(h.label('定位当前时刻'));assert.equal(h.label('查看日期').value,'2026-10-19');assert.equal(scroll().scrollTop,13*72);
@@ -59,7 +59,28 @@ test('calendar remembers viewed hours across navigation, keeps them through zoom
 
 test('calendar ignores invalid cached scroll positions without damaging its layout',async()=>{
  const h=await appDom();try{
-  window.localStorage.setItem('journal.calendar.scroll-hours',JSON.stringify({day:-7,week:'broken'}));await h.mount();await h.click(h.label('日历'));assert.equal(h.query('.calendar-scroll').scrollTop,7*48);
+  window.localStorage.setItem('journal.calendar.scroll-hours',JSON.stringify({day:-7,week:'broken'}));await h.mount();await h.click(h.label('日历'));assert.equal(h.query('.calendar-scroll').scrollTop,13*48);
+ }finally{await h.close();}
+});
+
+test('first visits position this week near now and history near its first effort without creating a saved preference',async()=>{
+ const h=await appDom();try{
+  const id=h.add('上周验证');h.service.execute({type:'calendar.save',payload:{mode:'effort',taskId:id,start:'2026-10-15T17:30',end:'2026-10-15T18:00'}});
+  await h.mount();await h.click(h.label('日历'));const scroll=()=>h.query('.calendar-scroll');
+  assert.equal(scroll().scrollTop,13*48);
+  await h.action(()=>scroll().dispatchEvent(new Event('scroll')));
+  h.clock.advance(3600000);await h.command({type:'task.select',payload:{id}});
+  assert.equal(scroll().scrollTop,13*48,'a timer tick or revision must not move the reader');
+  await h.click(h.label('前一天或上一周期'));assert.equal(scroll().scrollTop,17*48);
+  await h.action(()=>scroll().dispatchEvent(new Event('scroll')));
+  await h.click(h.label('任务'));assert.equal(window.localStorage.getItem('journal.calendar.scroll-hours'),null);
+ }finally{await h.close();}
+});
+
+test('deliberately saved hours including midnight take precedence over first-visit suggestions',async()=>{
+ const h=await appDom();try{
+  window.localStorage.setItem('journal.calendar.scroll-hours',JSON.stringify({day:0,week:7}));await h.mount();await h.click(h.label('日历'));
+  assert.equal(h.query('.calendar-scroll').scrollTop,7*48);await h.click(h.button('日',h.query('.segmented')));assert.equal(h.query('.calendar-scroll').scrollTop,0);
  }finally{await h.close();}
 });
 

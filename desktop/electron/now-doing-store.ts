@@ -11,7 +11,7 @@ export class NowDoingStore {
       return parseNowDoing(readFileSync(this.file, 'utf8'));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyNowDoing();
-      throw new Error('暂时无法读取「正在做」清单。');
+      throw new Error('暂时无法读取手头清单。');
     }
   }
 

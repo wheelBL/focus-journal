@@ -1,0 +1,68 @@
+/* Shared timing for CSS and the small number of interruptible WAAPI transitions in motion.ts. */
+:root {
+ --motion-feedback: 90ms;
+ --motion-surface: 145ms;
+ --motion-reflow: 185ms;
+ --motion-ease: cubic-bezier(.2,.8,.2,1);
+}
+.journal-style button {
+ transition: background-color var(--motion-feedback) var(--motion-ease), color var(--motion-feedback) var(--motion-ease);
+}
+/* Repeated controls keep their hit area and position. Only the primary action compresses. */
+.journal-style :is(button.primary,button.is-primary) {
+ transition: background-color var(--motion-feedback) var(--motion-ease), scale var(--motion-feedback) var(--motion-ease);
+}
+.journal-style :is(button.primary,button.is-primary):active:enabled { scale:.98 }
+.journal-style button:focus-visible { outline-offset:2px }
+
+:is(.tree-chevron,.group-chevron,.group-section-toggle)>svg,
+.disclosure-chevron,.floating-chevron {
+ display:inline-block;
+ transition:rotate var(--motion-feedback) var(--motion-ease);
+}
+:is(.tree-chevron,.group-chevron,.group-section-toggle)[aria-expanded=true]>svg { rotate:90deg }
+[aria-expanded=true]>.disclosure-chevron,[aria-expanded=true]>.floating-chevron { rotate:180deg }
+
+/* Native top-layer disclosure, with one panel and no JS visibility timeout. On close the panel
+   is immediately inert and releases hit testing. The browser can reverse an in-flight fade. */
+.journal-style .action-popover-panel[data-native-popover] {
+ opacity:0;pointer-events:none;
+ transition:opacity var(--motion-feedback) var(--motion-ease),
+  display var(--motion-feedback) allow-discrete,overlay var(--motion-feedback) allow-discrete;
+}
+.journal-style .action-popover-panel[data-native-popover]:popover-open:not([hidden]) {opacity:1;pointer-events:auto}
+.action-popover-panel[data-native-popover]::backdrop {pointer-events:none}
+@starting-style {
+ .journal-style .action-popover-panel[data-native-popover]:popover-open:not([hidden]) {opacity:0}
+}
+
+/* Never transform a page or a popup anchor. It would rebase fixed-position descendants. */
+@keyframes journal-fade-in { from {opacity:.5} to {opacity:1} }
+@keyframes journal-toast-in { from {opacity:.6;translate:0 3px} to {opacity:1;translate:0 0} }
+.journal-style :is(.modal,.tree-context-menu,.deadline-popover,.timer-popover,.floating-controls,.rest-banner,.break-bar,.focus-area,.compact-timer,.ai-workspace-frame,.inline-edit-help[role=alert],.form-error[role=alert]):not([hidden]) {
+ animation:journal-fade-in var(--motion-surface) var(--motion-ease);
+}
+.journal-style .modal[open]::backdrop { animation:journal-fade-in var(--motion-surface) var(--motion-ease) }
+/* translate and the existing horizontal centering transform compose independently. */
+.journal-style .toast { animation:journal-toast-in var(--motion-surface) var(--motion-ease) }
+.journal-style :is(.big-timer,.row-timer,.dock-timer-row>strong,.floating-readout time,.timer-value) { font-variant-numeric:tabular-nums }
+
+.journal-style .motion-completed-ghost {
+ position:fixed;pointer-events:none;z-index:8;display:flex;align-items:center;gap:6px;
+ overflow:hidden;box-sizing:border-box;border-radius:5px;
+ background:var(--accent-soft);color:var(--muted);font-size:13px;
+}
+.motion-completed-ghost>span:first-child {color:var(--success)}
+.motion-completed-ghost>span:last-child {text-decoration:line-through;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Keep final states and native focus intact when motion is disabled, including auxiliary windows. */
+html[data-motion=reduce] *, html[data-motion=reduce] *::before,
+html[data-motion=reduce] *::after, html[data-motion=reduce] *::backdrop {
+ animation:none!important;transition:none!important;scroll-behavior:auto!important;
+}
+@media (prefers-reduced-motion:reduce) {
+ html:not([data-motion=full]) *, html:not([data-motion=full]) *::before,
+ html:not([data-motion=full]) *::after, html:not([data-motion=full]) *::backdrop {
+  animation:none!important;transition:none!important;scroll-behavior:auto!important;
+ }
+}

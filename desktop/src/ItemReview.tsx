@@ -1,5 +1,8 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {localDate,shiftDate,type JournalState} from '../core/types';
+import {weekRange,periodEffort} from '../core/review';
+import {isInformation} from '../core/item-kind';
+import {EffortClockContext} from './JournalClock';
 import {reviewQueue} from '../core/item-reviews';
 import {branchIds,outlineIndex,outlinePath} from '../core/outline';
 import {Button,Field,useWorkspaceJournal} from './ui';
@@ -27,7 +30,7 @@ function restorePosition(key:string,state:JournalState,today:string):ReviewPosit
 }
 
 /** Review navigation and drafts are device state; only explicit decisions write review history. */
-export function ItemReviewWorkspace(){
+export function ItemReviewWorkspace({onSeeWeek}:{onSeeWeek?:()=>void}={}){
  const {data,run,dialog,notify,busy}=useWorkspaceJournal(),today=localDate(data.now),key=`${POSITION_KEY}.${encodeURIComponent(data.dataPath)}`;
  const [position,setPosition]=useState(()=>{const restored=restorePosition(key,data.state,today);try{if(window.sessionStorage.getItem('review-queue-request')==='due'){window.sessionStorage.removeItem('review-queue-request');return {...restored,mode:'due' as const,selected:null,skipped:[],handled:[]};}}catch{}return restored;}),currentPosition=useRef(position),active=useRef(true),action=useDialogAction();
  const {mode,selected,skipped,handled,reviewed,drafts}=position,locked=busy||action.saving;
@@ -39,9 +42,10 @@ export function ItemReviewWorkspace(){
  };
  useEffect(()=>{active.current=true;const changed=(event:Event)=>{const detail=(event as CustomEvent<{key:string;value:ReviewPosition}>).detail;if(detail?.key===key){currentPosition.current=detail.value;setPosition(detail.value);}};window.addEventListener(POSITION_EVENT,changed);return()=>{active.current=false;window.removeEventListener(POSITION_EVENT,changed);};},[key]);
  useEffect(()=>{if(currentPosition.current.date!==today)commit(p=>({...p,date:today,skipped:[],handled:[],reviewed:0}));},[today]);
- const queue=reviewQueue(data.state,today,mode),due=reviewQueue(data.state,today),seen=(id:string)=>skipped.includes(id)||handled.includes(id);
+ const due=useMemo(()=>reviewQueue(data.state,today),[data.state,today]),queue=useMemo(()=>mode==='due'?due:reviewQueue(data.state,today,mode),[data.state,today,mode,due]);
+ const seenIds=useMemo(()=>new Set([...skipped,...handled]),[skipped,handled]),seen=(id:string)=>seenIds.has(id);
  const current=queue.find(t=>t.id===selected&&!seen(t.id))??queue.find(t=>!seen(t.id))??null;
- const index=outlineIndex(data.state),branch=current?branchIds(index,current.id):new Set<string>(),dueChildren=due.filter(t=>current&&t.id!==current.id&&branch.has(t.id)),last=data.state.itemReviews.filter(r=>!r.undoneAt).at(-1);
+ const index=useMemo(()=>outlineIndex(data.state),[data.state]),dueChildren=useMemo(()=>{if(!current)return [];const branch=branchIds(index,current.id);return due.filter(t=>t.id!==current.id&&branch.has(t.id));},[due,index,current]),last=useMemo(()=>data.state.itemReviews.filter(r=>!r.undoneAt).at(-1),[data.state.itemReviews]);
  const draft=current?drafts[current.id]??blankDraft(today):blankDraft(today),{note,defer,later}=draft,children=draft.children.filter(id=>dueChildren.some(t=>t.id===id));
  useEffect(()=>{if(currentPosition.current.selected!==(current?.id??null))commit(p=>({...p,selected:current?.id??null}));},[current?.id]);
  const updateDraft=(change:Partial<ReviewDraft>)=>{if(!current||locked)return;action.dismiss(()=>commit(p=>{const entries={...p.drafts};delete entries[current.id];entries[current.id]={...(p.drafts[current.id]??blankDraft(today)),...change};return {...p,drafts:Object.fromEntries(Object.entries(entries).slice(-200))};}));};
@@ -69,15 +73,27 @@ export function ItemReviewWorkspace(){
  };
  return <div className="item-review-workspace" aria-busy={action.saving}>
   <header className="item-review-heading"><div><h2>事项审视</h2><p>还值得做吗？有没有卡住？拆分和时间安排需要调整吗？</p></div><div><strong>本轮已审视 {reviewed}</strong><span> · 待审视 {due.length}</span>{last&&<Button subtle disabled={locked} onClick={()=>void undo()}>撤销刚才的已审视</Button>}</div></header>
-  <p className="review-date-meaning">回顾日是重新判断安排的日期，不是完成期限。到期后可以重新判断或稍后再看；与实际投入的复盘分开记录。</p>
+  {current&&<p className="review-date-meaning">回顾日到了，可以重新判断安排。它不会改变截止时间。</p>}
   {action.error&&<p role="alert" className="form-error">{action.error}</p>}{action.saving&&<p role="status" className="muted">正在保存审视决定…</p>}
   <div className="item-review-layout"><aside className="review-queue"><label>审视队列<select aria-label="审视队列范围" disabled={locked} value={mode} onChange={e=>{const value=e.target.value as ReviewMode;action.dismiss(()=>commit(p=>({...p,mode:value,skipped:[],handled:[],selected:null})));}}><option value="due">待审视 · 今天及以前</option><option value="upcoming">即将审视</option><option value="all">全部已设置</option></select></label>
    {queue.map(t=><button className={current?.id===t.id?'selected':''} disabled={locked} key={t.id} onClick={()=>select(t.id)}><strong>{t.title}</strong><small>{outlinePath(index,t.id).slice(0,-1).map(n=>n.title).join(' / ')||'最外层'}</small><span>回顾日 {t.reviewSchedule!.nextDate}{t.reviewSchedule!.nextDate!<=today?' · 需要重新判断':''}{skipped.includes(t.id)?' · 本轮跳过':handled.includes(t.id)?' · 本轮已处理':''}{drafts[t.id]?.note?' · 有草稿':''}</span></button>)}
-   {!queue.length&&<p>这个队列暂时没有事项。在右侧详情或事项右键菜单中设置定期审视。</p>}{skipped.length>0&&<Button subtle disabled={locked} onClick={()=>action.dismiss(()=>commit(p=>({...p,skipped:[],selected:null})))}>重新查看本轮跳过项</Button>}
+   {!queue.length&&<p>在事项详情中可以设置下次回顾日。</p>}{skipped.length>0&&<Button subtle disabled={locked} onClick={()=>action.dismiss(()=>commit(p=>({...p,skipped:[],selected:null})))}>重新查看本轮跳过项</Button>}
   </aside><div className="review-current">{current?<><section className="review-decision"><div className="review-current-top"><strong>正在审视：{current.title}</strong><span>回顾日 {current.reviewSchedule!.nextDate}{current.reviewSchedule!.nextDate!<=today?' · 需要重新判断':''}</span></div>
    <div className="review-decision-actions"><Button primary disabled={locked} onClick={()=>void mark('none')}>已审视，查看下一项</Button><Button disabled={locked} onClick={()=>updateDraft({defer:!defer})}>稍后审视</Button><Button subtle disabled={locked} onClick={skip}>跳过，先看下一项</Button><details><summary>作出决定</summary><div className="actions"><Button disabled={locked} onClick={()=>void mark('pause')}>{current.availability==='paused'?'继续暂停':'暂停事项'}并标记已审视</Button><Button disabled={locked} onClick={()=>void mark('resume')}>恢复可做并标记已审视</Button><Button disabled={locked} onClick={()=>dialog({type:'schedule',id:current.id,putAside:true})}>暂时放下，下次再看…</Button><Button disabled={locked} onClick={()=>dialog({type:'state',id:current.id,action:'cancel'})}>决定不做，取消事项…</Button></div></details></div>
    {defer&&<div className="review-defer"><Button disabled={locked} onClick={()=>void postpone(shiftDate(today,1))}>明天再看</Button><Button disabled={locked} onClick={()=>void postpone(shiftDate(today,7))}>一周后再看</Button><input aria-label="稍后审视日期" disabled={locked} type="date" min={today} value={later} onChange={e=>updateDraft({later:e.target.value})}/><Button disabled={locked||!later||later<today} onClick={()=>void postpone(later)}>按此日期推迟</Button></div>}
    <details className="review-optional"><summary>一句说明 / 同时审视子项（可选）{dueChildren.length?` · ${dueChildren.length} 个子项也待审视`:''}{note?' · 有草稿':''}</summary><Field label="审视说明（可留空）"><input aria-label="审视说明" disabled={locked} maxLength={2000} value={note} onChange={e=>updateDraft({note:e.target.value})}/></Field>{note&&<small className="muted">未提交的说明会随事项保留；标记已审视后才写入历史。</small>}{dueChildren.length>0&&<fieldset disabled={locked}><legend>明确选择一起标记的待审视子项</legend>{dueChildren.map(t=><label key={t.id}><input type="checkbox" checked={children.includes(t.id)} onChange={e=>updateDraft({children:e.target.checked?[...children,t.id]:children.filter(id=>id!==t.id)})}/>{t.title}</label>)}</fieldset>}</details>
-  </section><Projects key={current.id} reviewRoot={current.id}/></>:<div className="review-empty"><h3>{queue.length?'本轮其余事项已处理或跳过':'当前没有待看的事项'}</h3><p>可以中断后再回来；打开、编辑、计时都不会自动记为已审视。</p></div>}</div></div>
+  </section><Projects key={current.id} reviewRoot={current.id}/></>:<div className="review-empty"><h3>{queue.length?'本轮其余事项已处理或跳过':'当前没有待看的事项'}</h3>{queue.length>0&&<p>本轮进度已保留，稍后可以接着审视。</p>}{mode==='due'&&onSeeWeek&&<WeekProgressLink today={today} onOpen={onSeeWeek}/>}</div>}</div></div>
  </div>;
+}
+
+/** Only inspect the week's records when the queue actually needs an alternative. */
+function WeekProgressLink({today,onOpen}:{today:string;onOpen:()=>void}){
+ const {data}=useWorkspaceJournal(),clock=useContext(EffortClockContext),{start,end}=weekRange(today);
+ const history=useMemo(()=>{
+  const completed=data.state.tasks.some(t=>!isInformation(t)&&t.status==='done'&&t.completedAt&&localDate(t.completedAt)>=start&&localDate(t.completedAt)<=end);
+  const written=data.state.reviews.some(r=>r.outcome&&localDate(r.updatedAt)>=start&&localDate(r.updatedAt)<=end);
+  return completed||written||data.state.sessions.some(s=>s.status==='ended'&&periodEffort([s],start,end).cumulativeMs>0);
+ },[data.state.tasks,data.state.sessions,data.state.reviews,start,end]);
+ const hasProgress=history||(clock?.sessions??data.state.sessions).some(s=>s.status!=='ended'&&periodEffort([s],start,end).cumulativeMs>0);
+ return hasProgress?<Button onClick={onOpen}>查看本周推进</Button>:null;
 }

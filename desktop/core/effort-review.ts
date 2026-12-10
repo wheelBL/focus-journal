@@ -1,7 +1,18 @@
 import {outlineIndex} from './outline';
+import {isGroup} from './item-kind';
+import {completionLabels} from './activity';
 import {periodEffort} from './review';
 import {estimateProgressFrom} from './item-state';
 import {localDate,type JournalState,type Session,type Estimate,type Task} from './types';
+
+export function effortReviewStatus(task:Task,start:string,end:string){
+ if(isGroup(task))return '历史直接投入';
+ if(task.status==='done'){
+  const date=task.completedAt?localDate(task.completedAt):'',attribution=completionLabels[task.completionBy??'unknown'];
+  return date&&date>end?`之后完成 · ${attribution}`:date&&date<start?`此前完成 · ${attribution}`:attribution;
+ }
+ return task.status==='handed-off'?'已交接（关闭）':task.status==='cancelled'?'已取消':task.availability==='paused'?'事项暂停':'未完成';
+}
 
 /** Build once per state/date range; list rendering never rescans all history per item. */
 export function effortReviewIndex(state:JournalState,start:string,end:string,endedOnly=false){
@@ -13,8 +24,8 @@ export function effortReviewIndex(state:JournalState,start:string,end:string,end
  for(const [id,list] of sessions)spent.set(id,periodEffort(list,start,end).cumulativeMs);
  const reviews=new Map(state.reviews.map(review=>[review.taskId,review]));
  const progress=new Map(state.tasks.map(task=>[task.id,estimateProgressFrom(task,tree.stats.get(task.id)?.ownMs??0,estimates.get(task.id))]));
- const paths=new Map<string,string>(),fullPaths=new Map<string,string>(),projectPaths=new Map<string,string>();
- for(const node of tree.ordered){const parentPath=node.parentId?fullPaths.get(node.parentId)??'':'',projectPath=node.parentId?projectPaths.get(node.parentId)??'':'';fullPaths.set(node.id,[parentPath,node.title].filter(Boolean).join(' / '));paths.set(node.id,projectPath||'最外层');projectPaths.set(node.id,node.kind==='project'?[projectPath,node.title].filter(Boolean).join(' / '):projectPath);}
+ const paths=new Map<string,string>(),fullPaths=new Map<string,string>();
+ for(const node of tree.ordered){const parentPath=node.parentId?fullPaths.get(node.parentId)??'':'';fullPaths.set(node.id,[parentPath,node.title].filter(Boolean).join(' / '));paths.set(node.id,parentPath||'最外层');}
  const reviewOutcomes=new Map(state.reviews.filter(r=>localDate(r.updatedAt)>=start&&localDate(r.updatedAt)<=end&&r.outcome).map(r=>[r.taskId,r.outcome]));
  const projectLatest=new Map([...periodSummaries,...reviewOutcomes]);
  return {tree,spent,progress,paths,fullPaths,reviews,summaries,estimates,summaryRanks,periodSummaryRanks,periodSummaries,sessionRanks,reviewOutcomes,projectLatest};

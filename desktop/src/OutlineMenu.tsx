@@ -25,7 +25,7 @@ export function OutlineMenu({allowExecution=true,menu,index,close,create,rename,
  const timer=task&&data.timers.find(timer=>timer.taskId===task.id);
  const otherRunning=task&&data.timers.some(timer=>timer.taskId!==task.id&&!timer.paused);
  const alreadyTiming=!!timer&&!timer.paused&&!otherRunning;
- const timerLabel=otherRunning?'切换计时到此项':timer?.paused?'恢复计时':alreadyTiming?'此项正在计时':'开始计时';
+ const timerLabel=otherRunning?'切换计时到此项':timer?.paused?'恢复计时':alreadyTiming?'暂停计时':'开始计时';
  const timerBlocked=task&&open&&!information?blockedReason(index,task.id):null;
  const createFromMenu=(parentId:string|null,afterId?:string|null,type?:ItemType)=>withOperationEntry('items.context',()=>create(parentId,afterId,type));
  const finish=(work:()=>unknown)=>{
@@ -49,7 +49,7 @@ export function OutlineMenu({allowExecution=true,menu,index,close,create,rename,
     {!information&&<>
      {open&&<>
       <button role="menuitem" disabled={busy} onClick={()=>finish(()=>toggleFocus(task))}>{isCurrentFocus(task,localDate(data.now))?'移出当前重点':'加入当前重点'}</button>
-      {allowExecution&&<button role="menuitem" disabled={busy||!!timerBlocked||alreadyTiming} title={timerBlocked??undefined} onClick={()=>finish(()=>run({type:'focus.switch',payload:{taskId:task.id,skipEstimate:true}}))}>{timerLabel}</button>}
+      {allowExecution&&<button role="menuitem" disabled={busy||!!timerBlocked} title={timerBlocked??undefined} onClick={()=>finish(()=>run(alreadyTiming&&timer?{type:'focus.pause',payload:{sessionId:timer.sessionId}}:{type:'focus.switch',payload:{taskId:task.id,skipEstimate:true}}))}>{timerLabel}</button>}
      </>}
      {allowExecution&&<button role="menuitem" disabled={busy||!!task.deletedAt} onClick={()=>finish(()=>stateAction(node.id,task.status==='open'?'done':'reopen'))}>{task.status==='open'?'完成事项':task.status==='handed-off'?'重新接手':'重新打开'}</button>}
      {allowExecution&&task.status==='handed-off'&&!task.deletedAt&&<button role="menuitem" disabled={busy} onClick={()=>finish(()=>stateAction(node.id,'done'))}>记录他人完成…</button>}

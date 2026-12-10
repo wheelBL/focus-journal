@@ -117,7 +117,7 @@ else if(workspace) {
     const performTimer=(command:Command)=>{try{
       const result=service.execute({...command,meta:{source:'user',entry:'tray.timer'}});changed();
       if(result.focusReminder&&Notification.isSupported())new Notification({title:'专注提醒',body:result.focusReminder,icon}).show();
-      if(command.type==='focus.stop'&&command.payload?.rest!==true){const record=result.state.sessions.find(r=>r.id===command.payload?.sessionId);if(record)openSession(record.id);else show();}else if(command.type==='focus.start-unassigned'||command.type.startsWith('break.')||command.payload?.rest===true)show();
+      if(command.type==='focus.stop'&&command.payload?.rest!==true){const record=result.state.sessions.find(r=>r.id===command.payload?.sessionId);if(record)openSession(record.id);else show();}else if(command.type.startsWith('break.')||command.payload?.rest===true)show();
     }catch(e){report(e);}};
     let windowsUpdates:ReturnType<typeof windowsUpdateUI>|undefined;
     const refreshTray=()=>tray?.setContextMenu(Menu.buildFromTemplate([
@@ -187,6 +187,9 @@ else if(workspace) {
     const interval=setInterval(()=>{try{if(service.tick().length)changed();reminders.sync();floating.sync();tray?.setToolTip(floating.tooltip());}catch(e){report(e);}},1000);
     if(process.platform==='win32'&&process.arch==='x64'&&app.isPackaged&&!demo&&!treePrototype&&!workspace.explicit){
       windowsUpdates=windowsUpdateUI(win,refreshTray,()=>closed,log);
+    }else if(process.platform==='win32'){
+      // Explicit/demo workspaces do not check for updates or contact the network.
+      ipcMain.handle('windows-update:status',event=>{trusted(event);return null;});
     }
     refreshTray();
     const shutdown=()=>shutdownJournal(()=>service.shutdown(),()=>{closed=true;quitting=true;},[

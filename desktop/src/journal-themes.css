@@ -84,8 +84,6 @@ html[data-theme=dark] .journal-style .workbench .outline-footer{border-color:var
 html[data-theme=dark] .journal-style .inline-creator{background:var(--soft);border-color:#455c7c}
 html[data-theme=dark] .journal-style .inline-creator input{background:var(--surface);border-color:var(--accent)}
 html[data-theme=dark] .journal-style .inline-edit-help{background:var(--surface-alt);box-shadow:0 3px 12px #0006}
-html[data-theme=dark] .journal-style .motion-completed-ghost{background:#34445a}
-html[data-theme=dark] .motion-completed-ghost .tree-title .editable-value{color:#afbed3}
 
 /* Details and floating controls use subtly raised surfaces. */
 html[data-theme=dark] .journal-style .workbench .task-inspector{background:#292c32;border-color:var(--line)}

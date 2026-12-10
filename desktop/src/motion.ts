@@ -1,61 +1,127 @@
 import {useLayoutEffect,useRef,type RefObject} from 'react';
 import {motionAllowed} from './appearance';
 
-/** Only component transitions call this module; clocks and DOM mutations do not. */
-const active=new Map<Animation,HTMLElement>();
-const ease='cubic-bezier(.2,.75,.25,1)';
-export function animateElement(element:HTMLElement|null,frames:Keyframe[],duration=170){
- if(!element?.isConnected||!motionAllowed()||typeof element.animate!=='function')return;
- for(const [animation,target] of active)if(target===element)animation.cancel();
- const animation=element.animate(frames,{duration,easing:ease});active.set(animation,element);
- void animation.finished.catch(()=>{}).finally(()=>active.delete(animation));return animation;
+type Pace='feedback'|'surface'|'reflow';
+type Timing=Record<Pace,number>&{easing:string};
+const timings=new WeakMap<Document,Timing>();
+const active=new Map<HTMLElement,Animation>();
+
+// CSS and WAAPI consume the same tokens. No geometry or style reads on timer ticks.
+function timing(doc:Document){
+ let value=timings.get(doc);
+ if(!value){
+  const s=doc.defaultView!.getComputedStyle(doc.documentElement);
+  const duration=(name:Pace)=>Number.parseFloat(s.getPropertyValue('--motion-'+name))||0;
+  value={feedback:duration('feedback'),surface:duration('surface'),reflow:duration('reflow'),easing:s.getPropertyValue('--motion-ease').trim()||'ease-out'};
+  timings.set(doc,value);
+ }
+ return value;
 }
-if(typeof window!=='undefined')window.addEventListener('journal:appearance',()=>{if(!motionAllowed())for(const animation of active.keys())animation.cancel();});
+function animate(element:HTMLElement,frames:Keyframe[],pace:Pace){
+ const previous=active.get(element);previous?.cancel();
+ const t=timing(element.ownerDocument);
+ if(!element.isConnected||!element.animate||!t[pace])return;
+ const animation=element.animate(frames,{duration:t[pace],easing:t.easing});
+ active.set(element,animation);
+ const forget=()=>{if(active.get(element)===animation)active.delete(element);};
+ void animation.finished.then(forget,forget);
+ return animation;
+}
+if(typeof window!=='undefined')window.addEventListener('journal:appearance',()=>{
+ if(!motionAllowed()){for(const animation of active.values())animation.cancel();active.clear();}
+});
+
+/** Identity changes only. Fast repeated navigation never resets a legible screen to zero opacity. */
 export function useEnterMotion(ref:RefObject<HTMLElement|null>,identity:unknown){
  useLayoutEffect(()=>{
-  const animation=animateElement(ref.current,[{opacity:.3},{opacity:1}],160);
-  return()=>animation?.cancel();
- },[identity]);
+  const el=ref.current;
+  if(!el||!motionAllowed()||!el.animate||el.closest('[hidden],[inert]'))return;
+  const from=active.has(el)?Math.max(.82,Number(el.ownerDocument.defaultView!.getComputedStyle(el).opacity)||0):.82;
+  animate(el,[{opacity:from},{opacity:1}],'surface');
+ },[identity,ref]);
+ useLayoutEffect(()=>{const el=ref.current;return()=>{if(el)active.get(el)?.cancel();};},[ref]);
 }
-type Position={element:HTMLElement;rect:DOMRect;indent:number;expanded:string|null;completed:boolean;clone:HTMLElement;columns:string;display:string[]};
-type OutlineMotionOptions={signature:string;completed:Set<string>;completedSignature:string;enabled:boolean;dragging:boolean};
-/** FLIP is bounded to small outlines. Virtualized lists and scroll remain immediate. */
-export function useOutlineMotion(ref:RefObject<HTMLDivElement|null>,options:OutlineMotionOptions){
- const previous=useRef(new Map<string,Position>()),oldScroll=useRef(0),ghosts=useRef(new Set<HTMLElement>());
+
+type Position={element:HTMLElement;left:number;top:number;width:number;height:number;indent:number;completed:boolean};
+type Options={signature:string;completed:ReadonlySet<string>;enabled:boolean;dragging:boolean;completedSignature:string};
+const still={x:0,y:0};
+function offset(el:HTMLElement){
+ if(!active.has(el))return still;
+ const transform=el.ownerDocument.defaultView!.getComputedStyle(el).transform;if(!transform||transform==='none')return still;
+ const matrix=new DOMMatrixReadOnly(transform);return {x:matrix.m41,y:matrix.m42};
+}
+function ghostFor(row:Position){
+ // Only create anything when an actual visible task disappears on completion.
+ // Copy the label, never an interactive subtree, duplicate IDs or editor state.
+ const ghost=document.createElement('div');ghost.className='motion-completed-ghost';
+ ghost.inert=true;ghost.setAttribute('aria-hidden','true');
+ const mark=document.createElement('span');mark.textContent='✓';
+ const name=document.createElement('span');name.textContent=row.element.querySelector('.tree-title>.editable-value')?.textContent??'';
+ ghost.append(mark,name);
+ Object.assign(ghost.style,{left:row.left+'px',top:row.top+'px',width:row.width+'px',height:row.height+'px',paddingLeft:(row.indent+28)+'px'});
+ return ghost;
+}
+
+/** Only visible rows in small outlines participate. Measure all endpoints before any animation writes. */
+export function useOutlineMotion(ref:RefObject<HTMLDivElement|null>,options:Options){
+ const previous=useRef(new Map<string,Position>()),lastViewport=useRef(''),ghosts=useRef(new Map<string,HTMLElement>());
  const {signature,completed,completedSignature,enabled,dragging}=options;
+ const reset=(pane:HTMLElement|null)=>{
+  previous.current.clear();lastViewport.current='';
+  for(const [element,animation] of active)if(pane?.contains(element)){animation.cancel();active.delete(element);}
+  for(const ghost of ghosts.current.values()){active.get(ghost)?.cancel();ghost.remove();}ghosts.current.clear();
+ };
  useLayoutEffect(()=>{
-  const pane=ref.current;if(!pane||!enabled){previous.current.clear();return;}
-  const nodes=[...pane.querySelectorAll<HTMLElement>('[data-outline-id],.inline-creator')];
-  const old=previous.current,next=new Map<string,Position>(),box=pane.getBoundingClientRect();
-  const eligible=old.size>0&&!dragging&&Math.abs(pane.scrollTop-oldScroll.current)<2&&motionAllowed();
-  for(const element of nodes){
-   const id=element.dataset.outlineId??'new-item',before=old.get(id),rect=element.getBoundingClientRect(),name=element.querySelector<HTMLElement>('.tree-name')??element;
-   const indent=parseFloat(window.getComputedStyle(name).paddingLeft)||0,expanded=element.getAttribute('aria-expanded');
-   if(eligible&&rect.bottom>box.top&&rect.top<box.bottom){
-    if(before?.element===element){
-     const dx=before.rect.left-rect.left,dy=before.rect.top-rect.top;
-     if(Math.abs(dx)+Math.abs(dy)>1&&Math.abs(dy)<600)animateElement(element,[{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],210);
-     if(Math.abs(before.indent-indent)>1)animateElement(element.matches('.inline-creator')?element.firstElementChild as HTMLElement:name,[{transform:`translateX(${before.indent-indent}px)`},{transform:'translateX(0)'}]);
-     if(before.expanded!==expanded&&expanded!==null)animateElement(element.querySelector('.tree-chevron'),[{transform:`rotate(${expanded==='true'?-90:90}deg)`},{transform:'rotate(0)'}],150);
-    }else if(!before)animateElement(element,[{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'translateY(0)'}],160);
-   }
-   next.set(id,{element,rect,indent,expanded,completed:completed.has(id),clone:element.cloneNode(true) as HTMLElement,columns:window.getComputedStyle(element).gridTemplateColumns,display:[...element.children].map(child=>window.getComputedStyle(child).display)});
+  const pane=ref.current;
+  if(!pane||!enabled||dragging||!motionAllowed()||!pane.animate||pane.closest('[hidden],[inert]')){
+   if(previous.current.size||ghosts.current.size)reset(pane);
+   return;
   }
-  if(eligible)for(const [id,before] of old){
-   if(next.has(id)||before.completed||!completed.has(id)||before.rect.top<box.top||before.rect.bottom>box.bottom)continue;
-   const ghost=before.clone;ghost.removeAttribute('id');ghost.removeAttribute('role');ghost.removeAttribute('data-outline-id');ghost.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
-   ghost.classList.add('motion-completed-ghost','completed');ghost.setAttribute('aria-hidden','true');ghost.inert=true;
-   Object.assign(ghost.style,{position:'fixed',left:`${before.rect.left}px`,top:`${before.rect.top}px`,width:`${before.rect.width}px`,height:`${before.rect.height}px`,zIndex:'70',pointerEvents:'none',gridTemplateColumns:before.columns});
-   [...ghost.children].forEach((child,i)=>(child as HTMLElement).style.display=before.display[i]);ghost.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach(input=>input.checked=true);
-   document.body.append(ghost);ghosts.current.add(ghost);
-   const animation=animateElement(ghost,[{opacity:.95,transform:'translateX(0)'},{opacity:0,transform:'translateX(8px)'}],180);
-   const remove=()=>{ghost.remove();ghosts.current.delete(ghost);};if(animation)void animation.finished.catch(()=>{}).finally(remove);else remove();
+  const box=pane.getBoundingClientRect();if(!box.height||!box.width){reset(pane);return;}
+  const viewport=[box.left,box.top,box.width,box.height,pane.scrollTop,pane.scrollLeft].join('/');
+  if(viewport!==lastViewport.current){reset(pane);lastViewport.current=viewport;}
+  const old=previous.current,next=new Map<string,Position>(),effects:(()=>void)[]=[];
+  const nodes=pane.querySelectorAll<HTMLElement>('[data-outline-id],.inline-creator');
+  for(const el of nodes){
+   const rect=el.getBoundingClientRect();
+   const translation=offset(el),left=rect.left-translation.x,top=rect.top-translation.y;
+   if(top+rect.height<=box.top||top>=box.bottom||!rect.height)continue;
+   const id=el.dataset.outlineId??'new-item',before=old.get(id),creator=el.matches('.inline-creator');
+   const name=creator?el:el.querySelector<HTMLElement>('.tree-name')??el;
+   const indent=parseFloat(name.style.paddingLeft)||0;
+   next.set(id,{element:el,left,top,width:rect.width,height:rect.height,indent,completed:completed.has(id)});
+   if(ghosts.current.has(id))effects.push(()=>{const g=ghosts.current.get(id);if(g){active.get(g)?.cancel();g.remove();ghosts.current.delete(id);}});
+   if(!old.size||el.contains(document.activeElement)&&document.activeElement?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]'))continue;
+   if(before?.element===el){
+    if(Math.abs(before.left-left)+Math.abs(before.top-top)>1){
+     const dx=before.left+translation.x-left,dy=before.top+translation.y-top;
+     if(Math.abs(dy)<Math.min(600,box.height))effects.push(()=>animate(el,[{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],'reflow'));
+     else effects.push(()=>active.get(el)?.cancel());
+    }
+    if(Math.abs(before.indent-indent)>1){
+     const target=creator?el.firstElementChild as HTMLElement:null,part=target??name;
+     const dx=before.indent+offset(part).x-indent;
+     effects.push(()=>animate(part,[{transform:`translateX(${dx}px)`},{transform:'none'}],'reflow'));
+    }
+   }else effects.push(()=>animate(el,[{opacity:.25,transform:'translateY(-3px)'},{opacity:1,transform:'none'}],'surface'));
   }
-  previous.current=next;oldScroll.current=pane.scrollTop;
- },[signature,completedSignature,enabled,dragging]);
+  let exits=0;
+  for(const [id,position] of old){
+   if(next.has(id)||position.completed||!completed.has(id)||position.element.isConnected||exits>=3||position.top<box.top||position.top+position.height>box.bottom)continue;
+   exits++;effects.push(()=>{
+    const ghost=ghostFor(position);(pane.closest('.tree-page')??pane).append(ghost);ghosts.current.set(id,ghost);
+    const animation=animate(ghost,[{opacity:.9,transform:'none'},{opacity:0,transform:'translateX(4px)'}],'surface');
+    const remove=()=>{if(ghosts.current.get(id)===ghost)ghosts.current.delete(id);ghost.remove();};
+    if(animation)void animation.finished.then(remove,remove);else remove();
+   });
+  }
+  previous.current=next;effects.forEach(start=>start());
+ },[ref,signature,completedSignature,enabled,dragging]);
  useLayoutEffect(()=>{
-  const pane=ref.current;const reset=()=>{previous.current.clear();for(const [animation,target] of active)if(pane?.contains(target))animation.cancel();};
-  pane?.addEventListener('scroll',reset,{passive:true});
-  return()=>{pane?.removeEventListener('scroll',reset);reset();for(const ghost of ghosts.current)ghost.remove();ghosts.current.clear();};
- },[]);
+  const pane=ref.current;
+  const clear=()=>reset(pane);
+  // Scrolling, resizing and a changed motion preference invalidate old screen coordinates.
+  pane?.addEventListener('scroll',clear,{passive:true});window.addEventListener('resize',clear);window.addEventListener('journal:appearance',clear);
+  return()=>{pane?.removeEventListener('scroll',clear);window.removeEventListener('resize',clear);window.removeEventListener('journal:appearance',clear);clear();};
+ },[ref]);
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,type Task,type Session} from '../core/types';
-import {effortReviewIndex,overlayEffortReview} from '../core/effort-review';
+import {effortReviewIndex,effortReviewStatus,overlayEffortReview} from '../core/effort-review';
 import {estimateProgress} from '../core/item-state';
 import {periodEffort,periodEffortIndex,mergeEffortPeriods} from '../core/review';
 import {dayProgress,mergeDayProgress} from '../core/today';
@@ -17,6 +17,17 @@ test('review day boundaries follow the current local timezone rather than a hard
 });
 
 function timed(id:string,taskId:string|null,start:string,end:string,status:Session['status']='ended',summary=''):Session{const durationMs=Date.parse(end)-Date.parse(start);return {id,taskId,date:start.slice(0,10),start,end:status==='ended'?end:null,status,durationMs,targetMinutes:25,segments:[{start,end,durationMs}],manual:false,summary,reminded:false,recovered:false,updatedAt:end};}
+
+test('real group paths and historic direct or closed effort stay visible in project and period review',()=>{
+ const state=emptyState(),base=state.tasks[0],from='2026-10-19',end='2026-10-25';
+ const make=(id:string,parentId:string|null,itemType:Task['itemType']='task',extra:Partial<Task>={}):Task=>({...base,id,title:id,parentId,isProject:false,itemType,...extra});
+ state.tasks=[make('领域',null,'group'),make('阶段','领域','group'),make('任务','阶段'),make('已交接任务','阶段','task',{status:'handed-off'}),make('本周工作以后完成','阶段','task',{status:'done',completedAt:'2026-10-27T12:00:00+08:00',completionBy:'shared'})];
+ state.sessions=state.tasks.slice(1).map(t=>timed('s'+t.id,t.id,'2026-10-20T09:00:00+08:00','2026-10-20T09:10:00+08:00','ended',t.id+'的进展'));
+ const model=effortReviewIndex(state,from,end);assert.equal(model.paths.get('任务'),'领域 / 阶段');const projects=projectReview(state,from,end,undefined,model),child=projects.find(p=>p.id==='阶段')!,parent=projects.find(p=>p.id==='领域')!;
+ assert.equal(child.path,'领域 / 阶段');assert.equal(child.ms,40*60000);assert.equal(parent.ms,child.ms);assert.equal(child.completed.length,0);assert.equal(child.ongoing.length,1);
+ const rows=child.details.map(row=>[row.task.id,effortReviewStatus(row.task,from,end)]);assert.deepEqual(Object.fromEntries(rows),{'阶段':'历史直接投入','任务':'未完成','已交接任务':'已交接（关闭）','本周工作以后完成':'之后完成 · 共同完成'});
+ assert.deepEqual(projectReview(state,from,end),projects);
+});
 
 test('indexed review matches direct per-item effort and estimates across midnight, parallel work and undated effort',()=>{
  const state=emptyState(),at='2026-10-20T23:30:00+08:00';

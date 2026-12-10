@@ -32,7 +32,7 @@ test('outline capture, note information and automatic order work through actual 
   await t.test('dedicated note filtering and global search find notes; conversion preserves identity and content',async()=>{
    await click(label('笔记'));await input(label('按标签筛选笔记'),get(note).tagIds[0]);const rows=[...query('[aria-label="笔记列表"]').querySelectorAll('.content-note-row')];assert.equal(rows.length,1);assert.match(rows[0].textContent,/参考信息/);assert.equal(rows.some(el=>el.textContent.includes('重新命名')),false);await click(rows[0]);
    await click(button('笔记更多操作'));await click(button('转为任务'));assert.equal(get(note).itemType,'task');assert.equal(get(note).description,'接口响应字段参考');assert.equal(get(note).tagIds.length,1);await click(label('任务'));assert.ok(row(note));assert.ok(label('开始参考信息'));
-   await input(label('搜索任务和笔记'),'接口响应字段参考');assert.ok(button('参考信息'));await input(label('搜索任务和笔记'),'');await click(label('任务'));
+   await input(label('搜索全部内容'),'接口响应字段参考');assert.ok(button('参考信息'));await input(label('搜索全部内容'),'');await click(label('任务'));
   });
   await t.test('automatic sorting does not mutate stored order, holds positions during typing, and is saved with a view',async()=>{
    await input(label('视图排序'),'smart');const before=get(a).order;await command({type:'outline.patch',payload:{id:a,field:'dueAt',value:'2026-10-18'}});const visible=()=>[...query('[role="tree"]').querySelectorAll('[data-outline-id]')].map(n=>n.dataset.outlineId);

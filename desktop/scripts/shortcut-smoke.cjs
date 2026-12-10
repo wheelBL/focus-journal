@@ -9,7 +9,7 @@ module.exports=async({main,run,until,check,wait,output})=>{
   await nav(page);await until(()=>run(main,`!!document.querySelector('[aria-label="${label}"]')`),'Current list search missing');
   await press('F');check(await focused(label),`Native Ctrl+F focuses ${page} search`);
  }
- await press('K');check(await focused('搜索任务和笔记'),'Native Ctrl+K searches all content');
+ await press('K');check(await focused('搜索全部内容'),'Native Ctrl+K searches all content');
  await press(',');await until(()=>run(main,`!!document.querySelector('.settings-page')`),'Settings keyboard entry missing');
  await button('快捷键');await until(()=>run(main,`!!document.querySelector('#shortcut-search-current')&&!document.querySelector('#settings-shortcuts').closest('[hidden]')`),'Shortcut category missing');
  await run(main,`document.querySelector('#shortcut-search-current').focus()`);await press('G');
@@ -25,7 +25,7 @@ module.exports=async({main,run,until,check,wait,output})=>{
  check(await run(main,`(()=>{const m=document.querySelector('.main'),bar=document.querySelector('.shortcut-save-bar'),r=bar.getBoundingClientRect();return m.scrollTop>500&&r.top>=m.getBoundingClientRect().top-1&&r.bottom<=innerHeight;})()`),'Save controls stay visible while editing lower shortcut rows');
  fs.writeFileSync(path.join(output,'shortcuts-save-bar.png'),(await main.webContents.capturePage()).toPNG());main.setBounds(original);
  await nav('任务');await until(()=>run(main,`!!document.querySelector('[aria-label="在事项树中搜索"]')`),'Task search did not return');
- await press('K');await press('F');check(await focused('搜索任务和笔记'),'Old current-search binding stops after rebinding');
+ await press('K');await press('F');check(await focused('搜索全部内容'),'Old current-search binding stops after rebinding');
  await press('G');check(await focused('在事项树中搜索'),'New current-search binding works immediately');
  main.setSize(1024,640);await wait(100);
  await until(()=>run(main,`(()=>{const input=document.querySelector('[aria-label="在事项树中搜索"]'),r=input?.getBoundingClientRect();return !!r&&r.width>0&&r.height>0;})()`),'Narrow task search is hidden');

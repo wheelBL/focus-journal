@@ -5,7 +5,7 @@ import {appDom} from './app-dom.mjs';
 test('rename source survives blur, inspector and row actions, search never records content, and active navigation is a no-op',async()=>{
  const records=[],h=await appDom({usage:{record:async value=>records.push(value)}});h.service.setOperationRecorder((operation,entry,result)=>records.push({operation,entry,result}));
  try{const id=h.add('测试事项',null);records.length=0;await h.mount();await h.click(h.label('任务'));const row=()=>h.query(`[data-outline-id="${id}"]`);await h.click(row());
-  await h.key(row(),'F2');await h.input(h.label('名称 测试事项'),'改名完成');await h.action(()=>h.label('搜索任务和笔记').focus());assert.ok(records.some(r=>r.operation==='item.rename'&&r.entry==='items.keyboard.rename'&&r.result==='success'));
+  await h.key(row(),'F2');await h.input(h.label('名称 测试事项'),'改名完成');await h.action(()=>h.label('搜索全部内容').focus());assert.ok(records.some(r=>r.operation==='item.rename'&&r.entry==='items.keyboard.rename'&&r.result==='success'));
   await h.context(row());await h.click(h.button('重命名 F2',h.query('[role=menu]')));await h.input(h.label('名称 改名完成'),'右键改名');await h.key(h.label('名称 改名完成'),'Enter');assert.ok(records.some(r=>r.operation==='item.rename'&&r.entry==='items.context.rename'));
   await h.key(row(),'F2');await h.input(h.label('名称 右键改名'),'取消的私人草稿');await h.key(h.label('名称 右键改名'),'Escape');assert.ok(records.some(r=>r.operation==='item.rename'&&r.entry==='items.keyboard.rename'&&r.result==='cancelled'));assert.equal(h.get(id).title,'右键改名');
   await h.click(h.label('详情截止时间：未设置'));await h.input(h.label('详情截止时间'),'2026-12-20');await h.click(h.button('保存截止',h.label('详情截止时间编辑')));assert.ok(records.some(r=>r.operation==='item.deadline.set'&&r.entry==='items.inspector'));
@@ -34,7 +34,7 @@ test('summary displays bounded failure labels and only exact release route infor
 
 test('search records pointer or Tab intent once, ignores focus restoration and key repeats',async()=>{
  const records=[],h=await appDom({usage:{record:async value=>records.push(value)}});try{
-  h.add('搜索目标');await h.mount();await h.click(h.label('任务'));const global=h.label('搜索任务和笔记'),local=h.label('在事项树中搜索');records.length=0;
+  h.add('搜索目标');await h.mount();await h.click(h.label('任务'));const global=h.label('搜索全部内容'),local=h.label('在事项树中搜索');records.length=0;
   await h.action(()=>global.focus());assert.equal(records.filter(r=>r.operation==='search.open').length,0);
   await h.action(()=>{global.blur();global.dispatchEvent(new MouseEvent('pointerdown',{bubbles:true}));global.focus();});assert.deepEqual(records.filter(r=>r.operation==='search.open').map(r=>r.entry),['search.global.focus']);
   await h.action(()=>{global.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true}));local.focus();});assert.deepEqual(records.filter(r=>r.operation==='search.open').map(r=>r.entry),['search.global.focus','search.current.focus']);

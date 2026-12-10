@@ -36,3 +36,21 @@ test('bulk expansion affects only the filtered tree and never reveals hidden com
   await h.click(h.label('视图选项'));const panel=h.query('.filter-controls .action-popover-panel');assert.equal(panel.querySelector('[aria-label="全部展开"]'),null);assert.equal(panel.querySelector('[aria-label="全部折叠"]'),null);
  }finally{await h.close();}
 });
+
+test('virtual scrolling preserves an active inline edit and creation draft with one keyboard tab stop',async()=>{
+ const h=await appDom();try{
+  const ids=Array.from({length:100},(_,i)=>h.add('滚动测试 '+String(i).padStart(3,'0'),null));
+  await h.mount();await h.click(h.label('任务'));await h.input(h.label('视图排序'),'manual');
+  const pane=h.label('事项树'),scroll=top=>h.action(()=>{pane.scrollTop=top;pane.dispatchEvent(new Event('scroll',{bubbles:true}));});
+  await h.click(row(ids[0]));await h.key(row(ids[0]),'F2');const editor=h.query('.inline-editor input');
+  await h.input(editor,'不丢掉的文字');editor.setSelectionRange(1,4);await scroll(2350);
+  assert.equal(h.query('.inline-editor input'),editor);assert.equal(editor.value,'不丢掉的文字');assert.equal(document.activeElement,editor);assert.deepEqual([editor.selectionStart,editor.selectionEnd],[1,4]);
+  assert.ok(pane.querySelectorAll('[data-outline-id]').length<50);assert.equal(row(ids[3]),null);
+  await scroll(0);assert.equal(h.query('.inline-editor input'),editor);await h.key(editor,'Escape');assert.equal(h.get(ids[0]).title,'滚动测试 000');
+  await h.click(row(ids[0]));await h.key(row(ids[0]),'Insert');const capture=h.label('新事项名称');
+  await h.input(capture,'继续起草');await scroll(2350);
+  assert.equal(h.label('新事项名称'),capture);assert.equal(capture.value,'继续起草');assert.equal(document.activeElement,capture);
+  await scroll(0);assert.equal(h.label('新事项名称'),capture);await h.key(capture,'Escape');
+  await scroll(2350);assert.equal(row(ids[0]),null);assert.equal(pane.querySelectorAll('[role=treeitem][tabindex="0"]').length,1);
+ }finally{await h.close();}
+});

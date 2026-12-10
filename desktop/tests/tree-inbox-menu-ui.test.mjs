@@ -88,7 +88,7 @@ test('item menu leads with editing and execution while retaining type and timer 
   assert.equal(h.service.snapshot().timers[0].sessionId,timer.sessionId);
   assert.equal(h.service.snapshot().timers[0].paused,false);
   await h.context(row(id));
-  assert.equal(h.button('此项正在计时',menu()).disabled,true);
+  assert.equal(h.button('暂停计时',menu()).disabled,false);
   await h.key(document.activeElement,'Escape');
 
   await h.command({type:'item-review.configure',payload:{id:parent,enabled:true,nextDate:'2026-10-19',interval:{unit:'weeks',count:1}}});

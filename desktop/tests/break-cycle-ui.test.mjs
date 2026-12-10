@@ -32,8 +32,8 @@ test('rest actions explain other running timers and do not stop them implicitly'
  const h=await appDom();try{
   await h.mount();await h.click(h.button('先计时'));await h.click(h.button('先计时'));
   const buttons=[...document.querySelectorAll('.stop-for-break')];assert.equal(buttons.length,2);assert.ok(buttons.every(b=>b.disabled&&b.title.includes('其他计时器')));
-  await h.click(h.button('暂停',document.querySelectorAll('.unassigned-timer')[0]));assert.equal(document.querySelectorAll('.stop-for-break')[1].disabled,false);
-  await h.click(document.querySelectorAll('.stop-for-break')[1]);assert.equal(h.service.snapshot().timers.length,1);assert.equal(h.service.snapshot().timer.paused,true);assert.equal(h.label('休息剩余时间').textContent,'05:00');
+  await h.click(h.button('暂停',document.querySelectorAll('.unassigned-timer')[0]));assert.equal(buttons[1].disabled,false);assert.equal(document.querySelectorAll('.stop-for-break')[0],buttons[1]);
+  await h.click(buttons[1]);assert.equal(h.service.snapshot().timers.length,1);assert.equal(h.service.snapshot().timer.paused,true);assert.equal(h.label('休息剩余时间').textContent,'05:00');
  }finally{await h.close();}
 });
 

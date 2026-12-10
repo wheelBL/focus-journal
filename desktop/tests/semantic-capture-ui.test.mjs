@@ -2,6 +2,20 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {appDom} from './app-dom.mjs';
 
+test('a late quick-capture receipt preserves the next draft and its keyboard focus after navigation',async()=>{
+ const h=await appDom(),command=window.journal.command;let finish;
+ const gate=new Promise(resolve=>{finish=resolve;});
+ window.journal.command=async c=>{if(c.type==='capture.create')await gate;return command(c);};
+ try{
+  await h.mount();await h.input(h.label('快速添加事项名称'),'提交的第一条');await h.key(h.label('快速添加事项名称'),'Enter');
+  await h.click(h.label('任务'));await h.click(h.label('今日'));
+  const next=h.label('快速添加事项名称');await h.input(next,'继续写的第二条');await h.action(()=>next.focus());
+  await h.action(()=>finish());assert.equal(document.activeElement,next);assert.equal(next.value,'继续写的第二条');
+  assert.equal(h.service.snapshot().state.tasks.filter(item=>item.title==='提交的第一条').length,1);
+  await h.click(h.label('任务'));await h.click(h.label('今日'));assert.equal(h.label('快速添加事项名称').value,'继续写的第二条');
+ }finally{finish();await h.close();}
+});
+
 test('rapid logging previews, literal correction, nested input and events use one real save flow',async t=>{
  const h=await appDom();try{
   const work=h.add('工作');await h.mount();
@@ -13,7 +27,7 @@ test('rapid logging previews, literal correction, nested input and events use on
    await h.input(input,'重要内容 #不存在');await h.key(input,'Enter');assert.equal(input.value,'重要内容 #不存在');assert.match(document.body.textContent,/找不到/);await h.input(input,'');
   });
   await t.test('event capture renders an information inspector and distinct calendar block with zero effort',async()=>{
-   const input=h.label('快速添加事项名称');await h.input(input,'o 今天14:00-15:00 团队讨论 今天13:50提醒 %会议');await h.key(input,'Enter');const event=h.service.snapshot().state.tasks.at(-1);assert.equal(event.itemType,'event');assert.equal(event.reminder.state,'scheduled');await h.click(h.label('任务'));assert.equal(document.querySelector(`[data-outline-id="${event.id}"]`),null);await h.input(h.label('搜索任务和笔记'),'团队讨论');await h.click(h.query(`[data-search-item="${event.id}"] .task-link`));const detail=h.query('.external-detail-drawer .task-inspector');assert.match(detail.textContent,/事件详情/);assert.equal(detail.querySelector('.inspector-focus'),null);assert.equal(h.service.snapshot().state.sessions.length,0);await h.click(h.label('日历'));assert.ok(document.querySelector('.calendar-scheduled-event'));
+   const input=h.label('快速添加事项名称');await h.input(input,'o 今天14:00-15:00 团队讨论 今天13:50提醒 %会议');await h.key(input,'Enter');const event=h.service.snapshot().state.tasks.at(-1);assert.equal(event.itemType,'event');assert.equal(event.reminder.state,'scheduled');await h.click(h.label('任务'));assert.equal(document.querySelector(`[data-outline-id="${event.id}"]`),null);await h.input(h.label('搜索全部内容'),'团队讨论');await h.click(h.query(`[data-search-item="${event.id}"] .task-link`));const detail=h.query('.external-detail-drawer .task-inspector');assert.match(detail.textContent,/事件详情/);assert.equal(detail.querySelector('.inspector-focus'),null);assert.equal(h.service.snapshot().state.sessions.length,0);await h.click(h.label('日历'));assert.ok(document.querySelector('.calendar-scheduled-event'));
   });
   await t.test('tree capture retains Tab nesting and previews free tags and deadline',async()=>{
    await h.click(h.label('任务'));await h.click(h.query(`[data-outline-id="${work}"]`));await h.key(h.query(`[data-outline-id="${work}"]`),'Insert');const input=h.label('新事项名称');await h.input(input,'- 参考信息 %资料');await h.key(input,'Tab');await h.key(input,'Enter',{ctrlKey:true});const note=h.service.snapshot().state.tasks.at(-1);assert.equal(note.parentId,work);assert.equal(note.itemType,'note');assert.equal(note.tagIds.length,1);

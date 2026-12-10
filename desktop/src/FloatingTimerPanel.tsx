@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ChevronDown20Regular,ChevronUp20Regular,ReOrderDotsVertical20Regular,Circle16Filled,Pause20Filled,Play20Filled,Stop20Filled,DrinkCoffee20Regular} from '@fluentui/react-icons';
+import {ChevronDown20Regular,ReOrderDotsVertical20Regular,Circle16Filled,Pause20Filled,Play20Filled,Stop20Filled,DrinkCoffee20Regular} from '@fluentui/react-icons';
 import {floatingReadout,floatingTime,restKey,type FloatingTimerAction,type FloatingTimerApi,type FloatingTimerState} from '../core/floating-timer';
 import './floating-timer.css';
 declare global {interface Window {floatingTimer?:FloatingTimerApi}}
@@ -29,7 +29,7 @@ export default function FloatingTimerPanel(){
     <Circle16Filled className="floating-status" aria-hidden="true"/>
     <span className="floating-title">{view.title}</span>
     <span className="floating-readout"><span>{view.label}</span><time className={rest?.phase==='ready'?'ready-label':undefined}>{view.value}</time></span>
-    {data.expanded?<ChevronUp20Regular aria-hidden="true"/>:<ChevronDown20Regular aria-hidden="true"/>}
+    <ChevronDown20Regular className="floating-chevron" aria-hidden="true"/>
    </button>
   </header>
   {data.expanded&&<section id="floating-controls" className="floating-controls" aria-label="计时操作">

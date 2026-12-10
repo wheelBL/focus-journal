@@ -48,6 +48,9 @@
 .now-doing-list li button[aria-pressed=true]{color:var(--accent);font-weight:650}
 .now-doing-load,.now-doing-error{margin:4px 0;font-size:12px}
 .now-doing-error{color:var(--danger)}
+.hand-undo{display:flex;gap:8px;align-items:center;margin-top:6px;color:var(--muted);font-size:12px}
+.hand-undo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hand-undo button{flex:none;color:var(--accent)}
 @media(max-width:640px){.now-doing{padding:10px 12px}}
 
 .today-planning-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 18px}.today-planning-tools .today-review-entry{margin:0}

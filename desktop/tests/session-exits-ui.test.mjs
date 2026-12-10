@@ -20,7 +20,7 @@ test('discard is separate from defer; cancelling keeps the draft; restore return
   assert.equal(document.querySelector('.unassigned-queue'),null);assert.doesNotMatch(h.label('休息与下一次专注').textContent,/这一段已保存/);
   await h.click(h.button('已删除投入 (1)'));await h.click(h.button('恢复'));state=h.service.snapshot().state;
   assert.equal(state.sessions[0].id,record.id);assert.equal(state.sessions[0].taskId,null);assert.equal(state.sessions[0].durationMs,120000);assert.deepEqual(state.sessions[0].segments,record.segments);
-  await h.click(h.button('关闭'));assert.match(h.query('.unassigned-queue').textContent,/完成问题定位/);assert.match(h.query('.today-progress-stats').textContent,/2 分钟/);
+  await h.click(h.button('关闭'));await h.click(h.query('.unassigned-queue summary'));assert.match(h.query('.unassigned-queue').textContent,/完成问题定位/);assert.match(h.query('.today-progress-stats').textContent,/2 分钟/);
  }finally{await h.close();}
 });
 
@@ -37,7 +37,7 @@ test('defer and Escape save current progress without requiring a title or creati
  const h=await appDom();try{
   const record=await freeSession(h),count=h.service.snapshot().state.tasks.length;
   await h.input(h.query('dialog textarea'),'尚未归类的进展');await h.click(h.button('保存进展，稍后补充'));assert.equal(h.service.snapshot().state.sessions[0].summary,'尚未归类的进展');
-  await h.click(h.button('补充事项',h.query('.unassigned-queue')));await h.input(h.query('dialog textarea'),'继续补全的最新进展');await escape(h);
+  await h.click(h.query('.unassigned-queue summary'));await h.click(h.button('补充事项',h.query('.unassigned-queue')));await h.input(h.query('dialog textarea'),'继续补全的最新进展');await escape(h);
   assert.equal(document.querySelector('dialog'),null);assert.equal(h.service.snapshot().state.sessions[0].summary,'继续补全的最新进展');assert.equal(h.service.snapshot().state.tasks.length,count);assert.equal(h.service.snapshot().state.sessions[0].id,record.id);
  }finally{await h.close();}
 });
