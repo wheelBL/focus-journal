@@ -1,7 +1,7 @@
 import {deadlineBoundary,isDateDeadline} from './deadlines';
 import {isTask} from './item-kind';
-import {localDate,shiftDate,type JournalState,type Task,type DependencyOffset,type DependencyPlan} from './types';
-import {validateSchedule} from './validation';
+import {localDate,shiftDate,type Command,type JournalState,type Task,type DependencyOffset,type DependencyPlan} from './types';
+import {day,deadline,validateSchedule} from './validation';
 
 export type DependencyCommand={type:'dependency.set';payload:{id:string;predecessorIds:string[];mode?:'follow'|'fixed'}}|{type:'dependency.chain';payload:{ids:string[]}};
 export type DependencyStatus={waiting:boolean;predecessors:{id:string;done:boolean;reason:'open'|'cancelled'|'handed-off'|'deleted'|'archived'|null}[];missingBaseline:boolean;conflict:boolean};
@@ -61,3 +61,34 @@ export function reconcileDependencies(before:JournalState,after:JournalState,opt
  }
 }
 export function previewDependencyChange(state:JournalState,command:DependencyCommand):{state:JournalState;changedIds:string[]}{const draft=structuredClone(state);applyDependencyCommand(draft,command);reconcileDependencies(state,draft);const old=new Map(state.tasks.map(t=>[t.id,JSON.stringify(t)]));return {state:draft,changedIds:draft.tasks.filter(t=>old.get(t.id)!==JSON.stringify(t)).map(t=>t.id)};}
+
+/** Review only newly introduced conflicts. Fixed deadlines and booked work remain at their original times. */
+export function scheduleImpact(state:JournalState,command:Command,today:string) {
+ const payload=command.payload??{};
+ const dependency=command.type==='dependency.set'||command.type==='dependency.chain';
+ const patch=command.type==='outline.patch'&&payload.field==='dueAt';
+ if(!dependency&&!patch&&command.type!=='task.plan')return null;
+ if(!dependency&&!state.tasks.some(task=>task.dependencyPlan))return null;
+ const next=structuredClone(state);
+ if(dependency)applyDependencyCommand(next,command as DependencyCommand);
+ else{
+  const task=next.tasks.find(item=>item.id===payload.id);
+  if(!task)return null;
+  if(command.type==='task.plan')task.plannedDate=payload.date?day(payload.date):null;
+  const due=patch?payload.value:payload.dueAt;
+  if(due!==undefined)task.dueAt=due?deadline(due):null;
+  validateSchedule(task);
+ }
+ reconcileDependencies(state,next);
+ const previous=new Map(state.tasks.map(task=>[task.id,task]));
+ const priorStatus=deriveDependencyStatuses(state),status=deriveDependencyStatuses(next);
+ const moved:Task[]=[],conflicts:{task:Task;reason:string}[]=[];
+ for(const task of next.tasks){
+  const before=previous.get(task.id)!;
+  if(task.id!==payload.id&&task.status==='open'&&task.dependencyPlan&&(before.dueAt!==task.dueAt||before.plannedDate!==task.plannedDate))moved.push(task);
+  if(task.deletedAt||task.archived||task.status!=='open'||!task.dependencyPlan)continue;
+  if(status.get(task.id)?.conflict&&!priorStatus.get(task.id)?.conflict)conflicts.push({task,reason:'按原间隔顺延会超过固定截止'});
+  else if(task.plannedDate&&task.plannedDate>=today&&task.plannedDate!==before.plannedDate&&task.workRhythm?.findLast(change=>change.from<=today)?.rule?.time)conflicts.push({task,reason:'计划开始已变动，日历保留的时段不会自动移动'});
+ }
+ return {moved,conflicts};
+}

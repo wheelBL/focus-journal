@@ -42,3 +42,9 @@
 .calendar-dst-records{position:absolute;inset:0 0 0 min(36%,36px);pointer-events:none}
 .calendar-dst-records>button{pointer-events:auto}
 .calendar-dst-day{font-size:inherit;font-weight:normal;white-space:nowrap}
+.calendar-item-color.calendar-plan{
+ border:1px solid currentColor;
+ background:var(--surface);
+ color:var(--accent);
+}
+.calendar-item-color.calendar-plan:hover,.calendar-item-color.calendar-plan:focus-visible{background:var(--surface-hover)}

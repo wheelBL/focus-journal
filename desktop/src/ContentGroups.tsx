@@ -1,8 +1,8 @@
 import React,{useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {ChevronRight20Regular,Folder20Regular,Add20Regular} from '@fluentui/react-icons';
+import {ChevronRight20Regular,Folder20Regular,Add20Regular,Search20Regular} from '@fluentui/react-icons';
 import {contentGroups} from '../core/content-workspace';
 import {outlineIndex,outlinePath} from '../core/outline';
-import {useWorkspaceJournal} from './ui';
+import {Modal,useWorkspaceJournal} from './ui';
 import {readContentScope,useContentScope} from './content-navigation';
 import {useContentMemory,useContentMounted} from './content-page-state';
 import './content-navigation.css';
@@ -17,7 +17,9 @@ function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
  const [sectionCollapsed,setSectionCollapsed]=useContentMemory(`journal.group-section-collapse.${data.dataPath}`,false);
  const [collapsedIds,setCollapsedIds]=useContentMemory<string[]>(`journal.group-collapse.${data.dataPath}`,[]);
  const [addingFor,setAddingFor]=useState<{id:string|null}|null>(null);
+ const [finding,setFinding]=useState(false);
  const listId=useId(),newGroupInput=useRef<HTMLInputElement>(null),focusNewGroup=useRef(false),addButton=useRef<HTMLButtonElement>(null);
+ const groupList=useRef<HTMLDivElement>(null),activeGroup=useRef<HTMLButtonElement>(null),findButton=useRef<HTMLButtonElement>(null);
  const adding=addingFor?.id===scopeId;
  const collapsed=useMemo(()=>new Set(collapsedIds),[collapsedIds]);
  const index=useMemo(()=>outlineIndex(data.state),[data.state]);
@@ -44,11 +46,24 @@ function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
   const groupIds=new Set(visibleGroups.map(group=>group.id));
   const rows=visibleGroups.map(group=>{
    const path=outlinePath(index,group.id);
-   return {group,path:path.map(node=>node.title).join(' / '),parents:path.slice(0,-1).filter(node=>groupIds.has(node.id))};
+   const parentPath=path.slice(0,-1);
+   return {group,parentPath:parentPath.map(node=>node.title).join(' / '),parents:parentPath.filter(node=>groupIds.has(node.id))};
   });
   const parentsWithChildren=new Set(rows.map(row=>row.parents.at(-1)?.id));
   return rows.map(row=>({...row,hasChildren:parentsWithChildren.has(row.group.id)}));
  },[groups,index,visibleIds,scopePath]);
+ const visibleRows=useMemo(()=>entries.filter(entry=>!entry.parents.some(parent=>collapsed.has(parent.id))),[entries,collapsed]);
+ const activeVisible=visibleRows.some(row=>row.group.id===scopeId);
+ useLayoutEffect(()=>{
+  const list=groupList.current,active=activeGroup.current;
+  if(sectionCollapsed||!list||!active)return;
+  // Reveal the active group within the list while keeping the sidebar's views in place.
+  const frame=list.getBoundingClientRect(),row=active.getBoundingClientRect();
+  if(row.top<frame.top)list.scrollTop+=row.top-frame.top;
+  else if(row.bottom>frame.bottom)list.scrollTop+=row.bottom-frame.bottom;
+ },[scopeId,sectionCollapsed,activeVisible]);
+
+ const closeFinder=()=>{setFinding(false);window.requestAnimationFrame(()=>findButton.current?.focus({preventScroll:true}));};
  const openCreation=()=>{
   if(adding&&!sectionCollapsed){newGroupInput.current?.focus();return;}
   focusNewGroup.current=true;
@@ -62,6 +77,7 @@ function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
    <h2 className="context-heading"><button type="button" className="group-section-toggle" aria-label={sectionCollapsed?'展开分组列表':'折叠分组列表'} aria-expanded={!sectionCollapsed} aria-controls={listId} onClick={()=>setSectionCollapsed(!sectionCollapsed)}>
     <ChevronRight20Regular aria-hidden="true"/><span>分组</span>
    </button></h2>
+   {entries.length>5&&<button type="button" ref={findButton} className="group-section-add" aria-label="查找分组" aria-haspopup="dialog" title="查找分组" onClick={()=>setFinding(true)}><Search20Regular/></button>}
    <button type="button" ref={addButton} className="group-section-add" aria-label="新增分组" title="在当前范围中新增分组" onClick={openCreation}><Add20Regular/></button>
   </div>
   {sectionCollapsed&&scopeId&&<div className="group-scope-summary">
@@ -72,17 +88,49 @@ function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
    {adding&&<GroupCreate key={scopeId??''} scopeId={scopeId} inputRef={newGroupInput} onClose={closeCreation} onSaved={id=>{closeCreation();if(readContentScope(data.dataPath)===scopeId)setScopeId(id);}}/>}
    <nav aria-label="共享分组" className="context-nav">
     <button className={!scopeId?'selected':''} aria-pressed={!scopeId} onClick={()=>setScopeId(null)}><Folder20Regular/><span>全部分组</span></button>
-    {entries.filter(entry=>!entry.parents.some(parent=>collapsed.has(parent.id))).map(({group,path,parents,hasChildren})=>
-     <div key={group.id} data-content-group={group.id} className="shared-group-row" style={{paddingLeft:Math.min(parents.length,8)*10}}>
+    <div className="shared-group-list" ref={groupList}>
+    {visibleRows.map(({group,parentPath,parents,hasChildren})=>
+     <div key={group.id} data-content-group={group.id} className="shared-group-row" style={{paddingInlineStart:Math.min(parents.length,4)*8}}>
       {hasChildren?<button type="button" className="group-chevron" aria-label={`${collapsed.has(group.id)?'展开':'折叠'}分组 ${group.title}`} aria-expanded={!collapsed.has(group.id)} onClick={()=>setCollapsedIds(ids=>ids.includes(group.id)?ids.filter(id=>id!==group.id):[...ids,group.id])}>
        <ChevronRight20Regular aria-hidden="true"/>
       </button>:<span className="group-chevron"/>}
-      <button className={scopeId===group.id?'selected':''} aria-pressed={scopeId===group.id} title={path} onClick={()=>setScopeId(group.id)}><Folder20Regular/><span>{group.title}</span></button>
+      <button ref={scopeId===group.id?activeGroup:undefined} className={scopeId===group.id?'selected':''} aria-pressed={scopeId===group.id} title={parentPath?`${parentPath} / ${group.title}`:group.title} onClick={()=>setScopeId(group.id)}><Folder20Regular/><span>{group.title}</span></button>
      </div>
     )}
+    </div>
    </nav>
   </div>
+  {finding&&<GroupFinder entries={entries} scopeId={scopeId} onClose={closeFinder} onSelect={id=>{closeFinder();setScopeId(id);}}/>}
  </section>;
+}
+
+function GroupFinder({entries,scopeId,onClose,onSelect}:{
+ entries:ReadonlyArray<{group:{id:string;title:string};parentPath:string}>;
+ scopeId:string|null;onClose:()=>void;onSelect:(id:string|null)=>void;
+}){
+ const [query,setQuery]=useState('');
+ const firstMatch=useRef<HTMLButtonElement>(null);
+ const terms=query.toLocaleLowerCase().split(/\s+|\//u).filter(Boolean);
+ const matches=entries.filter(({group,parentPath})=>{
+  const text=`${parentPath} / ${group.title}`.toLocaleLowerCase();
+  return terms.every(term=>text.includes(term));
+ });
+ return <Modal title="查找分组" onClose={onClose}>
+  <div className="group-finder">
+   <input type="search" aria-label="搜索分组" placeholder="输入分组名称或上级名称" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
+    if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229)return;
+    if(e.key==='ArrowDown'&&firstMatch.current){e.preventDefault();firstMatch.current.focus();}
+    if(e.key==='Enter'&&terms.length&&matches.length===1){e.preventDefault();onSelect(matches[0].group.id);}
+   }}/>
+   <div className="group-finder-results" aria-label="分组搜索结果">
+    {!terms.length&&<button type="button" aria-pressed={!scopeId} onClick={()=>onSelect(null)}>全部分组</button>}
+    {matches.map(({group,parentPath},index)=><button type="button" ref={index===0?firstMatch:undefined} key={group.id} aria-pressed={group.id===scopeId} onClick={()=>onSelect(group.id)}>
+     <strong>{group.title}</strong>{parentPath&&<small>{parentPath}</small>}
+    </button>)}
+    {!matches.length&&<p role="status">没有匹配的分组</p>}
+   </div>
+  </div>
+ </Modal>;
 }
 
 function GroupCreate({scopeId,inputRef,onClose,onSaved}:{scopeId:string|null;inputRef:React.RefObject<HTMLInputElement|null>;onClose:()=>void;onSaved:(id:string)=>void}){

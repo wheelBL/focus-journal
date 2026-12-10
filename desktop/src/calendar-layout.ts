@@ -1,3 +1,5 @@
+import {workRows} from '../core/work-plan';
+import {outlineIndex} from '../core/outline';
 import {recurringEvents} from '../core/recurrence';
 import {shiftDate,localDate,type Session,type JournalState,type Task} from '../core/types';
 import {scheduledItems,reminderTime} from '../core/item-reminders';
@@ -29,9 +31,9 @@ export function calendarBlocks(sessions:Session[],date:string):CalendarBlock[]{
  return partition(blocks);
 }
 
-export type CalendarEntry = (CalendarBlock & {kind:'effort'}) | ({kind:'reminder'}|{kind:'event'}) & {task:Task;at:string;top:number;height:number;lane:number;lanes:number};
+export type CalendarEntry = (CalendarBlock & {kind:'effort'}) | ({kind:'reminder'}|{kind:'event'}|{kind:'plan';end:string}) & {task:Task;at:string;top:number;height:number;lane:number;lanes:number};
 export interface CalendarSessionDay {totalMs:number;unknown:Session[];entries:CalendarEntry[]}
-export interface CalendarRangeDay extends CalendarSessionDay {done:number;reminders:Task[];events:Task[]}
+export interface CalendarRangeDay extends CalendarSessionDay {done:number;reminders:Task[];events:Task[];plans:Extract<CalendarEntry,{kind:'plan'}>[]}
 
 /** Parse each historical segment once. Day boundaries preserve local-midnight/DST semantics. */
 export function calendarSessionDays(sessions:Session[],dates:string[],timed=true){
@@ -55,13 +57,27 @@ export function calendarSessionDays(sessions:Session[],dates:string[],timed=true
 }
 
 /** A visible range shares recurrence expansion, eligibility and historical effort aggregation. */
-export function calendarRange(state:JournalState,dates:string[],visible:CalendarEntry['kind'][]=['effort','reminder','event'],timed=true){
+export function calendarRange(state:JournalState,dates:string[],visible:CalendarEntry['kind'][]=['effort','reminder','event'],timed=true,asOf=localDate()){
  const sessions=calendarSessionDays(state.sessions,dates,timed&&visible.includes('effort')),result=new Map<string,CalendarRangeDay>();
  if(!dates.length)return result;
  const reminders=visible.includes('reminder')?scheduledItems(state):[],events=visible.includes('event')?recurringEvents(state.tasks,dates[0],dates.at(-1)!):[];
  const completed=new Map<string,number>();for(const task of state.tasks)if(task.completedAt){const date=localDate(task.completedAt);completed.set(date,(completed.get(date)??0)+1);}
+ const planIndex=visible.includes('plan')&&state.tasks.some(task=>task.workRhythm?.some(change=>!!change.rule?.time))?outlineIndex(state):null;
+ const plannedDays=new Map<string,ReturnType<typeof workRows>>();
  for(const date of dates){
   const day=sessions.get(date)!,from=Date.parse(`${date}T00:00:00`),to=Date.parse(`${shiftDate(date,1)}T00:00:00`),dayReminders=reminders.filter(task=>localDate(reminderTime(task)!)===date);
+  const plans:CalendarRangeDay['plans']=[];
+  if(planIndex){
+   for(const on of [shiftDate(date,-1),date]){
+    if(!plannedDays.has(on))plannedDays.set(on,workRows(state,on,planIndex,on<asOf?'history':'upcoming'));
+    for(const {task,time,minutes} of plannedDays.get(on)!){
+    if(!time)continue;
+    const begin=Date.parse(time),finish=begin+minutes*60000;
+    if(begin>=to||finish<=from)continue;
+    plans.push({kind:'plan',task,at:time,end:new Date(finish).toISOString(),top:(Math.max(from,begin)-from)/(to-from)*1152,height:(Math.min(to,finish)-Math.max(from,begin))/(to-from)*1152,lane:0,lanes:1});
+    }
+   }
+  }
   if(timed){
    for(const task of dayReminders){const at=reminderTime(task)!;day.entries.push({kind:'reminder',task,at,top:(Date.parse(at)-from)/(to-from)*1152,height:0,lane:0,lanes:1});}
    for(const task of events){
@@ -69,9 +85,9 @@ export function calendarRange(state:JournalState,dates:string[],visible:Calendar
     const begin=Date.parse(task.eventAt!),finish=task.eventEnd?Date.parse(task.eventEnd):begin+30*60000;if(finish<=from||begin>=to)continue;
     day.entries.push({kind:'event',task,at:task.eventAt!,top:(Math.max(begin,from)-from)/(to-from)*1152,height:(Math.min(finish,to)-Math.max(begin,from))/(to-from)*1152,lane:0,lanes:1});
    }
-   partition(day.entries);
+   day.entries.push(...plans);partition(day.entries);
   }
-  result.set(date,{...day,done:completed.get(date)??0,reminders:dayReminders,events:events.filter(task=>(task.eventAt!.length===10?task.eventAt:localDate(task.eventAt!))===date)});
+  result.set(date,{...day,done:completed.get(date)??0,reminders:dayReminders,events:events.filter(task=>(task.eventAt!.length===10?task.eventAt:localDate(task.eventAt!))===date),plans});
  }
  return result;
 }

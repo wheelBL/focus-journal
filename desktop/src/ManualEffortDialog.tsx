@@ -7,15 +7,16 @@ import {useDialogAction} from './useDialogAction';
 
 const dateTimeInput=(iso:string|null|undefined,date:string,time:string)=>iso?`${localDate(iso)}T${timeText(iso)}`:`${date}T${time}`;
 
-export function ManualForm({id,initialTask}:{id?:string;initialTask?:string}){
+export function ManualForm({id,initialTask,initialDate}:{id?:string;initialTask?:string;initialDate?:string}){
  const {data,date,run,dialog,notify}=useJournal(),record=data.state.sessions.find(s=>s.id===id);
+ const defaultDate=initialDate??date;
  const items=useMemo(()=>effortDestinations(data.state,record?.taskId),[data.state.tasks,record?.taskId]);
  const index=useMemo(()=>outlineIndex(data.state),[data.state.tasks]);
  const [taskId,setTask]=useState(record?record.taskId??'':items.find(t=>t.id===(initialTask??data.state.settings.selectedTaskId))?.id??'');
  const [mode,setMode]=useState<'keep'|'range'|'duration'>(record?'keep':'range'),[query,setQuery]=useState('');
  const paths=useMemo(()=>new Map(items.map(task=>[task.id,outlinePath(index,task.id).map(node=>node.title).join(' / ')])),[items,index]);
  const matches=items.filter(task=>paths.get(task.id)!.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),visible=matches.slice(0,40),selected=items.find(task=>task.id===taskId);
- const [recordDate,setDate]=useState(record?.date??date),[start,setStart]=useState(dateTimeInput(record?.start,date,'09:00')),[end,setEnd]=useState(dateTimeInput(record?.end,date,'09:25'));
+ const [recordDate,setDate]=useState(record?.date??defaultDate),[start,setStart]=useState(dateTimeInput(record?.start,defaultDate,'09:00')),[end,setEnd]=useState(dateTimeInput(record?.end,defaultDate,'09:25'));
  const [minutes,setMinutes]=useState(String(record?Math.round(record.durationMs/60000*100)/100:25)),[summary,setSummary]=useState(record?.summary??''),[reason,setReason]=useState('');
  const {perform,dismiss,saving,error}=useDialogAction(),close=()=>dismiss(()=>dialog(null));
  const duration=mode==='keep'?record?.durationMs??0:mode==='range'?Date.parse(end)-Date.parse(start):Number(minutes)*60000;

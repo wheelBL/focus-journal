@@ -56,3 +56,13 @@
 .today-planning-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 18px}.today-planning-tools .today-review-entry{margin:0}
 .capture-receipt{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:13px;overflow-wrap:anywhere}
 .capture-receipt p{margin:0}.capture-receipt .actions{margin-top:8px;flex-wrap:wrap}
+
+.now-doing-list li{display:flex;flex-wrap:wrap}
+.now-doing-list li .now-doing-title,.now-doing-list li .now-doing-form{flex:1;min-width:0}
+.now-doing-list li .now-doing-form{flex-basis:100%}
+.now-doing-list .hand-secondary{opacity:0;transition:opacity var(--motion-feedback) var(--motion-ease)}
+.now-doing-list li:hover .hand-secondary,.now-doing-list li:focus-within .hand-secondary{opacity:1}
+@media(hover:none){.now-doing-list .hand-secondary{opacity:1}}
+.today-working .work-plan-panel{color:var(--ink)}
+.today-working .today-plan-row:not(:hover):not(:focus-within) .work-plan-title{color:var(--muted)}
+.today-working .today-plan-row:not(:hover):not(:focus-within) .work-plan-actions{opacity:.75}

@@ -5,6 +5,7 @@ import {CheckmarkCircle20Filled} from '@fluentui/react-icons';
 import {useItemActions} from './useItemActions';
 import {useDialogAction} from './useDialogAction';
 import {restUnavailableReason} from './rest-availability';
+import {useNextStepDraft} from './next-step-draft';
 import {Button,Field,Modal,minuteText,timeText,useJournal,useWorkspaceJournal} from './ui';
 
 export function SummaryForm({id}:{id:string}){
@@ -13,15 +14,16 @@ export function SummaryForm({id}:{id:string}){
  const sessions=useWorkspaceJournal().data.state.sessions,taskId=task?.id;
  const canSetNext=useMemo(()=>!!taskId&&task?.status==='open'&&latestEndedSession(sessions,s=>s.taskId===taskId)?.id===id,[sessions,taskId,task?.status,id]);
  const [summary,setSummary]=useState(session?.summary??''),[remaining,setRemaining]=useState('');
- const [nextDraft,setNextDraft]=useState<string>();
  const currentNext=task?.nextAction??'';
- const nextAction=nextDraft?.trim();
+ const nextDraft=useNextStepDraft(data.dataPath,id,currentNext);
+ const nextAction=nextDraft.text.trim();
  const changedNext=canSetNext&&!!nextAction&&nextAction!==currentNext;
  const {perform,dismiss,saving,error}=useDialogAction();
- const persist=(rest=false)=>run({type:'session.summary',payload:{id,summary,remainingMinutes:remaining===''?null:Number(remaining),rest,...(changedNext?{nextAction}:{})}});
- const save=async(rest=false)=>{if(await perform(()=>persist(rest))){dialog(null);notify('小结已保存',id);}};
+ const persist=(rest=false)=>run({type:'session.summary',payload:{id,summary,remainingMinutes:remaining===''?null:Number(remaining),rest,...(changedNext?{nextAction,expectedNextAction:nextDraft.base}:{})}});
+ const save=async(rest=false)=>{if(await perform(()=>persist(rest))){if(canSetNext)nextDraft.clear();dialog(null);notify('小结已保存',id);}};
  const complete=()=>perform(async()=>{
   await persist();
+  if(canSetNext)nextDraft.clear();
   const completed=await requestState(task!.id,'done');
   if(completed)dialog(null);
   notify(completed?'小结已保存，事项已完成':'小结已保存',id);
@@ -34,7 +36,9 @@ export function SummaryForm({id}:{id:string}){
   <div className="saved-heading"><CheckmarkCircle20Filled/><div><h3>已记录 {minuteText(session.durationMs)}</h3><p>{timeText(session.start)}–{timeText(session.end)} · {task.status==='done'?'任务已完成':'任务继续进行'}</p></div></div>
   <p className="muted">时间已经保存。选择「稍后填写」也会保存已填的内容。</p>
   <Field label="本次推进了什么"><textarea autoFocus aria-label="本次推进了什么" rows={3} maxLength={2000} value={summary} onChange={e=>setSummary(e.target.value)} placeholder="留下可回顾的结果，而不只是一个时长"/></Field>
-  {canSetNext&&<Field label="下次从哪开始（可选）" hint={currentNext?'留空会保留现有的下一步。':undefined}><input aria-label="下次从哪开始" maxLength={2000} value={nextDraft??currentNext} onChange={e=>setNextDraft(e.target.value)} placeholder="例如，先核对第 3 条报价"/></Field>}
+  {canSetNext&&<Field label="下次从哪开始（可选）" hint={currentNext?'留空会保留现有的下一步。':undefined}><input aria-label="下次从哪开始" maxLength={2000} value={nextDraft.exists?nextDraft.text:currentNext} onChange={e=>nextDraft.edit(e.target.value)} placeholder={currentNext||'例如，先核对第 3 条报价'}/></Field>}
+  {canSetNext&&nextDraft.conflict&&<p role="status">下一步已更新为「{currentNext||'空白'}」。<Button type="button" subtle onClick={nextDraft.acceptCurrent}>继续使用草稿</Button></p>}
+  {!canSetNext&&nextDraft.text&&<Field label="这次留下的下一步草稿"><textarea rows={2} readOnly value={nextDraft.text}/></Field>}
   <Field label="估计还需要多少分钟（可选）" hint={`原估计 ${task.estimateMinutes??'未填写'} 分钟将继续保留。`}><input type="number" min={0} max={1440} value={remaining} onChange={e=>setRemaining(e.target.value)}/></Field>
   {error&&<p role="alert" className="form-error">{error}</p>}
   {restReason&&<p className="muted" role="status">{restReason}</p>}

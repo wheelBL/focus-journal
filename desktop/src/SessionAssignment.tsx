@@ -17,13 +17,13 @@ import {clearAssignmentDraft,readAssignmentDraft,writeAssignmentDraft} from './a
 import {restUnavailableReason} from './rest-availability';
 import {useJournal,useWorkspaceJournal,Button,Field,Modal,minuteText,timeText,timerText} from './ui';
 
-export function UnassignedTimerCard({timer}:{timer:TimerView}){
- const {run,dialog,busy}=useJournal();
- const stop=async()=>{await run({type:'focus.stop',payload:{sessionId:timer.sessionId}});dialog({type:'assign',id:timer.sessionId});};
+export function UnassignedTimerCard({timer,title}:{timer:TimerView;title?:string}){
+ const {run,busy}=useJournal();
+ const stop=async()=>{await run({type:'focus.stop',payload:{sessionId:timer.sessionId}});};
  return <article className="task-card unassigned-timer" aria-label="未关联事项的计时器">
-  <div className="task-title-row"><Timer20Regular/><strong>先计时，稍后补充事项</strong></div>
+  <div className="task-title-row"><Timer20Regular/><strong>{title??'先计时，稍后补充事项'}</strong></div>
   <div className="focus-area"><div><div className="field-caption">{timer.paused?'专注已暂停':'本次已投入'}</div><div className="big-timer">{timerText(timer.durationMs)}</div><div className="focus-status">{timer.paused?'暂停期间不计入投入':timer.durationMs>=timerTargetMs(timer)?'目标时间已到 · 继续计时':timer.targetOffsetMs!==undefined?`距离提醒 ${timerText(Math.max(0,timerTargetMs(timer)-timer.durationMs))} · 计时继续`:`本次目标 ${timer.targetMinutes} 分钟 · 到时提醒`}</div><SessionStartControl sessionId={timer.sessionId}/></div><div className="focus-actions">
-   <Button primary disabled={busy} onClick={()=>void stop().catch(()=>{})}><Stop20Filled/>结束并补充事项</Button><StopForBreak sessionId={timer.sessionId}/>
+   <Button primary disabled={busy} onClick={()=>void stop().catch(()=>{})}><Stop20Filled/>结束本次</Button><StopForBreak sessionId={timer.sessionId}/>
    <Button disabled={busy} onClick={()=>void run({type:timer.paused?'focus.resume':'focus.pause',payload:{sessionId:timer.sessionId}}).catch(()=>{})}>{timer.paused?<Play20Filled/>:<Pause20Filled/>}{timer.paused?'恢复专注':'暂停'}</Button>
   </div>{timer.recovered&&<div className="recovery-notice">上次投入已恢复，当前暂停。应用关闭或休眠期间未计入。</div>}</div>
  </article>;

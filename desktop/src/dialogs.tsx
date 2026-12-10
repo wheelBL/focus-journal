@@ -32,8 +32,11 @@ import {branchIds,outlineIndex,outlinePath} from '../core/outline';
 import {TaskCard} from './TaskCard';
 import {localDate,shiftDate,taskMs,type Task} from '../core/types';
 
+import {WorkRhythmDialog} from './WorkPlan';
+
 export default function Dialogs({spec}:{spec:DialogSpec}){
  const {data,dialog,navigate}=useJournal();
+ if(spec.type==='work-rhythm')return <WorkRhythmDialog id={spec.id!}/>;
  if(spec.type==='handoff')return <OwnershipDialog id={spec.id!} entry={spec.entry}/>;
  if(spec.type==='completion')return <CompletionDialog id={spec.id!}/>;
  if(spec.type==='ai')return <AiAssistant itemId={spec.id} initialPurpose={spec.purpose} onClose={()=>dialog(null)} onSettings={()=>{dialog(null);requestSettingsSection('ai');navigate('settings');}}/>;
@@ -51,7 +54,7 @@ export default function Dialogs({spec}:{spec:DialogSpec}){
  if(spec.type==='state')return <ItemStateDialog id={spec.id!} action={spec.action!}/>;
  if(spec.type==='start')return <StartChoiceDialog id={spec.id!}/>;
  switch(spec.type){
-case 'task':return <TaskForm id={spec.id} initialParent={spec.parentId} initialReminder={spec.remindAt}/>;case 'project':return <ProjectForm id={spec.id}/>;case 'manual':return <ManualForm id={spec.id} initialTask={spec.taskId}/>;case 'estimate':return <EstimateForm id={spec.id!}/>;case 'summary':return <SummaryForm id={spec.id!}/>;case 'review':return <ReviewForm id={spec.id!}/>;case 'plan':return <PlanForm id={spec.id!}/>;case 'detail':return <TaskDetail id={spec.id!}/>;}
+case 'task':return <TaskForm id={spec.id} initialParent={spec.parentId} initialReminder={spec.remindAt}/>;case 'project':return <ProjectForm id={spec.id}/>;case 'manual':return <ManualForm id={spec.id} initialTask={spec.taskId} initialDate={spec.initialDate}/>;case 'estimate':return <EstimateForm id={spec.id!}/>;case 'summary':return <SummaryForm id={spec.id!}/>;case 'review':return <ReviewForm id={spec.id!}/>;case 'plan':return <PlanForm id={spec.id!}/>;case 'detail':return <TaskDetail id={spec.id!}/>;}
 }
 function useSave(){const {dialog}=useJournal();const action=useDialogAction();const save=async(write:()=>Promise<unknown>,close=true)=>{if(await action.perform(write)&&close)dialog(null);};return {save,error:action.error,saving:action.saving,close:()=>action.dismiss(()=>dialog(null))};}
 function FormError({text}:{text:string}){const ref=React.useRef<HTMLDivElement>(null);React.useEffect(()=>{if(text)ref.current?.scrollIntoView({block:'nearest'});},[text]);return text?<div ref={ref} role="alert" className="form-error">{text}</div>:null;}

@@ -41,7 +41,7 @@ export class ReminderWindow{
    if(!['stop','stop-rest','snooze','dismiss'].includes(action))throw new Error('提醒操作无效。');
    const ending=action==='stop'||action==='stop-rest';
    this.service.execute({type:ending?'focus.stop':`reminder.${action}`,payload:{sessionId,rest:action==='stop-rest'}});this.changed();
-   if(action==='stop')this.openSession(alert.sessionId);else if(action==='stop-rest')this.openJournal();
+   if(ending)this.openSession(alert.sessionId);
   });
   ipcMain.on('reminder:audio-result',(event,id:unknown,error:unknown)=>{
    trusted(event);if(typeof id!=='number')return;
@@ -52,7 +52,8 @@ export class ReminderWindow{
  }
  private async ensure(){
   if(this.disposed)return;if(this.loading)return this.loading;if(this.window&&!this.window.isDestroyed())return;
-  const win=this.window=new BrowserWindow({width:520,height:370,show:false,title:'专注记 · 到时提醒',frame:false,resizable:false,minimizable:false,maximizable:false,skipTaskbar:true,alwaysOnTop:true,backgroundColor:'#FFFFFF',icon:this.icon,webPreferences:{preload:path.join(__dirname,'reminder-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false,autoplayPolicy:'no-user-gesture-required',focusOnNavigation:false}});
+  const win=this.window=new BrowserWindow({width:520,height:370,show:false,title:'专注记 · 到时提醒',frame:false,resizable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,alwaysOnTop:true,
+   ...(process.platform==='darwin'?{type:'panel'}:{}),backgroundColor:'#FFFFFF',icon:this.icon,webPreferences:{preload:path.join(__dirname,'reminder-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false,autoplayPolicy:'no-user-gesture-required',focusOnNavigation:false}});
   configureCompanionWindow(win,process.platform);
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',event=>event.preventDefault());
   win.on('page-title-updated',event=>event.preventDefault());
@@ -82,7 +83,13 @@ export class ReminderWindow{
   if(!!alerts.length!==win.isVisible())this.presentationChanged();
   if(alerts.length){
    const bounds=reminderBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,alerts.length,alerts[0]?.kind);
-   if(!win.isVisible()){win.setBounds(bounds);win.showInactive();win.setAlwaysOnTop(true,'pop-up-menu');this.log('reminder-visible',{preview,count:alerts.length,alwaysOnTop:win.isAlwaysOnTop(),focused:win.isFocused()});}
+   if(!win.isVisible()){
+    win.setBounds(bounds);
+    if(process.platform==='darwin')win.setAlwaysOnTop(true,'floating');
+    win.showInactive();
+    if(process.platform!=='darwin')win.setAlwaysOnTop(true,'pop-up-menu');
+    this.log('reminder-visible',{preview,count:alerts.length,alwaysOnTop:win.isAlwaysOnTop(),focused:win.isFocused()});
+   }
    else {const current=win.getBounds();if(current.height!==bounds.height)win.setBounds({...bounds,x:current.x,y:Math.min(current.y,bounds.y)});}
   }else if(win.isVisible())win.hide();
   win.webContents.send('reminder:changed',this.state);

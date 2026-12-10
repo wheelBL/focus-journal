@@ -1,10 +1,11 @@
-import {useLayoutEffect,useRef,type RefObject} from 'react';
+import {useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import {motionAllowed} from './appearance';
 
 type Pace='feedback'|'surface'|'reflow';
 type Timing=Record<Pace,number>&{easing:string};
 const timings=new WeakMap<Document,Timing>();
 const active=new Map<HTMLElement,Animation>();
+export const FLIP_LIMITS={maxVisibleRows:12,maxDistancePx:480,minDistancePx:1} as const;
 
 // CSS and WAAPI consume the same tokens. No geometry or style reads on timer ticks.
 function timing(doc:Document){
@@ -23,13 +24,41 @@ function animate(element:HTMLElement,frames:Keyframe[],pace:Pace){
  if(!element.isConnected||!element.animate||!t[pace])return;
  const animation=element.animate(frames,{duration:t[pace],easing:t.easing});
  active.set(element,animation);
- const forget=()=>{if(active.get(element)===animation)active.delete(element);};
+ const deadline=window.setTimeout(()=>{if(active.get(element)===animation)animation.cancel();},t[pace]+50);
+ const forget=()=>{window.clearTimeout(deadline);if(active.get(element)===animation)active.delete(element);};
  void animation.finished.then(forget,forget);
  return animation;
 }
 if(typeof window!=='undefined')window.addEventListener('journal:appearance',()=>{
  if(!motionAllowed()){for(const animation of active.values())animation.cancel();active.clear();}
 });
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){for(const animation of active.values())animation.cancel();active.clear();}
+});
+
+/** Keep one mounted surface through a reversible entrance or exit. */
+export function useDisclosureMotion(ref:RefObject<HTMLElement|null>,open:boolean){
+ const [retained,setRetained]=useState(open),wasOpen=useRef(open);
+ useLayoutEffect(()=>{
+  const panel=ref.current;
+  if(!panel)return;
+  const closing=wasOpen.current&&!open;
+  wasOpen.current=open;
+  if(!open&&!closing)return;
+  if(open)setRetained(true);
+  const previous=active.get(panel);
+  const opacity=previous?Number(panel.ownerDocument.defaultView!.getComputedStyle(panel).opacity):(open ? .6 : 1);
+  const finish=()=>{if(!open)setRetained(false);};
+  if(!motionAllowed()||!panel.animate){previous?.cancel();finish();return;}
+  const animation=animate(panel,[{opacity},{opacity:open?1:0}],'surface');
+  if(!animation){finish();return;}
+  let current=true;
+  const settle=()=>{if(current)finish();};
+  void animation.finished.then(settle,settle);
+  return()=>{current=false;};
+ },[ref,open]);
+ return open||retained;
+}
 
 /** Identity changes only. Fast repeated navigation never resets a legible screen to zero opacity. */
 export function useEnterMotion(ref:RefObject<HTMLElement|null>,identity:unknown){
@@ -93,12 +122,12 @@ export function useOutlineMotion(ref:RefObject<HTMLDivElement|null>,options:Opti
    if(ghosts.current.has(id))effects.push(()=>{const g=ghosts.current.get(id);if(g){active.get(g)?.cancel();g.remove();ghosts.current.delete(id);}});
    if(!old.size||el.contains(document.activeElement)&&document.activeElement?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]'))continue;
    if(before?.element===el){
-    if(Math.abs(before.left-left)+Math.abs(before.top-top)>1){
+    if(Math.hypot(before.left-left,before.top-top)>=FLIP_LIMITS.minDistancePx){
      const dx=before.left+translation.x-left,dy=before.top+translation.y-top;
-     if(Math.abs(dy)<Math.min(600,box.height))effects.push(()=>animate(el,[{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],'reflow'));
+     if(Math.hypot(dx,dy)<=Math.min(FLIP_LIMITS.maxDistancePx,box.height))effects.push(()=>animate(el,[{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],'reflow'));
      else effects.push(()=>active.get(el)?.cancel());
     }
-    if(Math.abs(before.indent-indent)>1){
+    if(Math.abs(before.indent-indent)>=FLIP_LIMITS.minDistancePx){
      const target=creator?el.firstElementChild as HTMLElement:null,part=target??name;
      const dx=before.indent+offset(part).x-indent;
      effects.push(()=>animate(part,[{transform:`translateX(${dx}px)`},{transform:'none'}],'reflow'));
@@ -115,13 +144,15 @@ export function useOutlineMotion(ref:RefObject<HTMLDivElement|null>,options:Opti
     if(animation)void animation.finished.then(remove,remove);else remove();
    });
   }
+  if(effects.length>FLIP_LIMITS.maxVisibleRows){reset(pane);previous.current=next;lastViewport.current=viewport;return;}
   previous.current=next;effects.forEach(start=>start());
  },[ref,signature,completedSignature,enabled,dragging]);
  useLayoutEffect(()=>{
+  if(!enabled)return;
   const pane=ref.current;
-  const clear=()=>reset(pane);
+  const clear=()=>{if(previous.current.size||ghosts.current.size)reset(pane);};
   // Scrolling, resizing and a changed motion preference invalidate old screen coordinates.
   pane?.addEventListener('scroll',clear,{passive:true});window.addEventListener('resize',clear);window.addEventListener('journal:appearance',clear);
   return()=>{pane?.removeEventListener('scroll',clear);window.removeEventListener('resize',clear);window.removeEventListener('journal:appearance',clear);clear();};
- },[ref]);
+ },[ref,enabled]);
 }

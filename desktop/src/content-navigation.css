@@ -29,8 +29,17 @@
 .group-scope-summary>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .group-scope-summary button{flex-shrink:0;padding:2px 6px;color:var(--accent)}
 .shared-group-body[hidden]{display:none}
+.shared-group-list{
+ max-block-size:clamp(82px,22dvh,150px);
+ min-inline-size:0;
+ overflow:auto;
+ scrollbar-width:thin;
+ scrollbar-color:var(--line-strong) transparent;
+}
+.shared-group-list:empty{display:none}
+.shared-group-list:has(.shared-group-row:nth-child(6)){scrollbar-gutter:stable}
 .shared-group-row{display:flex;align-items:center;min-width:0}
-.journal-style .workbench .shared-content-groups .context-nav button{min-height:27px;padding-block:3px}
+.journal-style .workbench .shared-content-groups .context-nav button{min-height:27px;padding-block:3px;gap:5px}
 .journal-style .workbench .shared-group-row button.group-chevron,.shared-group-row>span.group-chevron{display:flex;align-items:center;justify-content:center;width:18px;min-width:18px;padding:0;color:var(--shell-muted)}
 .shared-group-row .group-chevron svg{width:14px;height:14px}
 .journal-style .workbench .shared-group-row>button:last-child{flex:1;min-width:0;padding-left:3px}
@@ -38,6 +47,37 @@
 .shared-group-create input{width:100%;min-width:0}
 .shared-group-create>div{display:flex;gap:8px;margin-top:5px}
 .shared-group-create p{color:var(--danger);font-size:11px}
+.group-finder{display:grid;gap:8px;min-width:0}
+.group-finder>input{width:100%}
+.group-finder-results{max-block-size:min(50dvh,360px);overflow:auto;padding:2px;scrollbar-width:thin}
+.group-finder-results>button{
+ display:grid;
+ width:100%;
+ gap:2px;
+ text-align:left;
+ overflow-wrap:anywhere;
+ padding:7px 9px;
+ border:0;
+ border-radius:6px;
+ background:none;
+}
+.group-finder-results>button:hover{background:var(--surface-hover)}
+.group-finder-results>button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.group-finder-results>button>small,.group-finder-results>p{color:var(--muted)}
+.group-finder-results>button>strong{font-size:13px;font-weight:600}
+.group-finder-results>p{margin:8px}
+.workbench .tree-page-header h1:has(.view-scope-title){
+ display:flex;
+ align-items:baseline;
+ flex:1 1 148px;
+}
+.workbench .tree-page-header .view-scope-title{
+ min-inline-size:0;
+ max-inline-size:min(24ch,35vw);
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
 .content-navigation .main{position:relative}.content-preview-surface{display:contents}.external-detail-drawer{position:fixed;z-index:80;right:0;top:44px;bottom:0;width:min(430px,100%);background:var(--surface,#fff);border-left:1px solid var(--line,#ddd);box-shadow:-8px 0 28px #00000015;overflow:hidden;display:flex;flex-direction:column}.external-detail-drawer[hidden]{display:none!important}.external-detail-drawer>.related-detail{flex:1;min-height:0;border:0}.preview-location{padding:5px 12px;border-bottom:1px solid var(--line)}
 @media(max-height:720px){
  .journal-style .application.content-navigation .sidebar{gap:6px}

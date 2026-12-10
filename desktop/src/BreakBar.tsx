@@ -12,9 +12,9 @@ export function StopForBreak({sessionId}:{sessionId:string}){
 
 /** Portal reserves its own row above the workspace, so the timer is visible on every page. */
 export function BreakBar(){
- const {data,run,busy,navigate}=useJournal(),rest=data.state.settings.rest;
+ const {data,run,busy,navigate,receiptId}=useJournal(),rest=data.state.settings.rest;
  const [target,setTarget]=useState<HTMLElement|null>(null);useEffect(()=>setTarget(document.getElementById('rest-workspace')),[]);
- if(!rest||!target)return null;
+ if(!rest||!target||receiptId===rest.sessionId&&rest.phase==='offered')return null;
  const remaining=Math.max(0,Date.parse(data.state.settings.breakUntil??data.now)-Date.parse(data.now)),ready=rest.phase==='ready'||rest.phase==='running'&&remaining===0;
  const next=ready?breakContinuation(data.state):null;
  const perform=(type:string)=>void run({type}).catch(()=>{});

@@ -18,7 +18,7 @@ test('outline capture, note information and automatic order work through actual 
    await input(label('视图排序'),'manual');await click(row(b));await key(row(b),'Tab');assert.equal(get(b).parentId,a);await key(row(b),'Tab',{shiftKey:true});assert.equal(get(b).parentId,'inbox');
    await key(row(b),'ArrowUp',{ctrlKey:true});assert.ok(get(b).order<get(a).order);
    await key(row(b),'F2');await input(label('名称 第二件事'),'重新命名');await key(label('名称 第二件事'),'Enter');assert.equal(get(b).title,'重新命名');
-   await key(row(b),'Enter',{ctrlKey:true});assert.equal(service.snapshot().timers[0].taskId,b);await key(row(b),'Enter',{ctrlKey:true});assert.equal(service.snapshot().timers[0].paused,true);await key(row(b),'Enter',{ctrlKey:true});assert.equal(service.snapshot().timers[0].paused,false);await key(row(b),'Enter',{ctrlKey:true,shiftKey:true});assert.equal(service.snapshot().timers.length,0);await click(label('关闭'));
+   await key(row(b),'Enter',{ctrlKey:true});assert.equal(service.snapshot().timers[0].taskId,b);await key(row(b),'Enter',{ctrlKey:true});assert.equal(service.snapshot().timers[0].paused,true);await key(row(b),'Enter',{ctrlKey:true});assert.equal(service.snapshot().timers[0].paused,false);await key(row(b),'Enter',{ctrlKey:true,shiftKey:true});assert.equal(service.snapshot().timers.length,0);assert.equal(document.querySelector('dialog'),null);assert.ok(label('刚结束的计时'));
    await key(row(a),'F2');await key(label('名称 第一件事'),'Tab');assert.equal(get(a).parentId,'inbox');await key(label('名称 第一件事'),'Escape');
   });
   let note;

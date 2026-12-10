@@ -6,8 +6,8 @@ import {outlineIndex} from './outline';
 import {isDeadlineOverdue} from './deadlines';
 import {latestEndedSession,localDate,sessionMsOnDate,type JournalState,type Session,type Task} from './types';
 
-export function todayCandidates(state:JournalState,now:string){
- const index=outlineIndex(state),date=localDate(now);
+export function todayCandidates(state:JournalState,now:string,index=outlineIndex(state)){
+ const date=localDate(now);
  const eligible=itemSorter(index,'smart',now,false)(index.ordered)
   .map(node=>node.record as Task)
   .filter(task=>!task.ownership&&!isInformation(task)&&!blockedReason(index,task.id));

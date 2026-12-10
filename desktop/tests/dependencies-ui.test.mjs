@@ -13,6 +13,29 @@ test('inline predecessor save, cascade, fixed deadline and cancellation preserve
  await h.input(h.label('依赖截止安排'),'fixed');await h.click(h.button('保存依赖'));await h.command({type:'outline.patch',payload:{id:a,field:'dueAt',value:'2026-11-09'}});assert.equal(h.get(b).dueAt,'2026-11-07');assert.match(h.query('.dependency-editor').textContent,/固定截止/);
  }finally{await h.close();}
 });
+test('ordinary dependency shifts can be undone and a new fixed-date conflict waits for confirmation',async()=>{
+ const h=await appDom();try{
+  const prior=h.add('待改期的前置',null,{dueAt:'2026-11-03'}),following=h.add('可顺延任务',null,{dueAt:'2026-11-04'}),fixed=h.add('固定交付',null,{dueAt:'2026-11-08'});
+  h.service.execute({type:'dependency.set',payload:{id:following,predecessorIds:[prior],mode:'follow'}});
+  await h.mount();await h.click(h.label('任务'));
+  const edit=async date=>{
+   await h.click(h.query('.tree-deadline button',row(h,prior)));
+   await h.input(h.label('截止时间 待改期的前置'),date);
+   await h.click(h.button('保存截止'));
+  };
+  await edit('2026-11-06');
+  assert.equal(h.get(following).dueAt,'2026-11-07');
+  await h.click(h.button('撤销',h.query('.toast')));
+  assert.equal(h.get(prior).dueAt,'2026-11-03');assert.equal(h.get(following).dueAt,'2026-11-04');
+  await h.command({type:'dependency.set',payload:{id:fixed,predecessorIds:[prior],mode:'fixed'}});
+  await edit('2026-11-10');
+  assert.match(h.label('确认日期冲突').textContent,/固定交付/);
+  assert.equal(h.get(prior).dueAt,'2026-11-03');
+  await h.click(h.button('保留原安排'));assert.equal(h.get(prior).dueAt,'2026-11-03');
+  await h.click(h.button('保存截止'));await h.click(h.button('保存并保留固定安排'));
+  assert.equal(h.get(following).dueAt,'2026-11-11');assert.equal(h.get(fixed).dueAt,'2026-11-08');
+ }finally{await h.close();}
+});
 test('batch chain previews adjustable order and commits once; invalid selection is explicit',async()=>{
  const h=await appDom();try{
  const a=h.add('链A',null,{dueAt:'2026-11-03'}),b=h.add('链B',null,{dueAt:'2026-11-04'}),c=h.add('链C',null,{dueAt:'2026-11-05'});

@@ -112,23 +112,34 @@ else if(workspace) {
     win.loadFile(path.join(__dirname,'../dist/client/index.html'),treePrototype?{query:{prototype:'tree'}}:{});
     const show=()=>{if(win?.isMinimized())win.restore();win?.show();win?.focus();};
     app.on('activate',()=>{if(!quitting&&!closed)show();});
-    const openSession=(id:string)=>{show();win?.webContents.send('journal:open-session',id);};
+    const showReceipt=(id:string)=>win?.webContents.send('journal:open-session',id);
+    const openSession=(id:string)=>{show();win?.webContents.send('journal:open-session',id,'record');};
     const trayIcon=nativeImage.createFromPath(icon).resize({width:18,height:18});if(process.platform==='darwin')trayIcon.setTemplateImage(true);tray=new Tray(process.platform==='darwin'?trayIcon:nativeImage.createFromPath(icon));tray.setToolTip(demo?'专注记 · 测试工作区':'专注记 · 点击打开工作日志');tray.on('click',show);
-    const performTimer=(command:Command)=>{try{
-      const result=service.execute({...command,meta:{source:'user',entry:'tray.timer'}});changed();
+    const performTimer=(command:Command)=>{const submitted:Command={...command,requestId:randomUUID(),meta:{source:'user',entry:'tray.timer'}};try{
+      const result=service.execute(submitted);changed();
       if(result.focusReminder&&Notification.isSupported())new Notification({title:'专注提醒',body:result.focusReminder,icon}).show();
-      if(command.type==='focus.stop'&&command.payload?.rest!==true){const record=result.state.sessions.find(r=>r.id===command.payload?.sessionId);if(record)openSession(record.id);else show();}else if(command.type.startsWith('break.')||command.payload?.rest===true)show();
-    }catch(e){report(e);}};
+      if(command.type==='focus.stop'){const record=result.state.sessions.find(r=>r.id===command.payload?.sessionId);if(record)showReceipt(record.id);}else if(command.type==='break.choose')show();
+    }catch(e){
+      const message=e instanceof Error?e.message:String(e);
+      win?.webContents.send('journal:timer-error',submitted,message);
+      if((!win?.isVisible()||win.isMinimized())&&Notification.isSupported()){
+        const errorNotice=new Notification({title:'计时操作未保存',body:'打开专注记查看状态并重试。',icon});
+        errorNotice.on('click',show);errorNotice.show();
+      }
+    }};
     let windowsUpdates:ReturnType<typeof windowsUpdateUI>|undefined;
     const refreshTray=()=>tray?.setContextMenu(Menu.buildFromTemplate([
       {label:'打开工作日志',click:show},{label:'显示屏边计时签',enabled:!!service.floatingTimerSnapshot().timers.length||!!service.floatingTimerSnapshot().rest,click:()=>floating.open()},{label:'快速记录',click:()=>capture.open()},{label:'先计时，结束后补充事项',click:()=>performTimer({type:'focus.start-unassigned'})},
       ...timerMenu(service.snapshot(),performTimer),...breakMenu(service.snapshot(),performTimer),
       {type:'separator'},...(windowsUpdates?[windowsUpdates.menuItem()]:[]),{label:'退出专注记',click:()=>app.quit()}
     ]));
-    const reminders=new ReminderWindow(service,()=>changed(),icon,log,id=>{show();win?.webContents.send('journal:open-item',id);},openSession,reveal=>{if(reveal||win?.isVisible()&&!win.isMinimized())show();},()=>floating?.sync(),()=>{show();win?.webContents.send('journal:open-inbox');});
-    const floating=new FloatingTimerWindow(service,win,()=>changed(),()=>reminders.isPresenting(),icon,path.join(dataDir,'floating-timer-position.json'),show,openSession,log);
+    const reminders=new ReminderWindow(service,()=>changed(),icon,log,id=>{show();win?.webContents.send('journal:open-item',id);},showReceipt,reveal=>{if(reveal)show();},()=>floating?.sync(),()=>{show();win?.webContents.send('journal:open-inbox');});
+    const floating=new FloatingTimerWindow(service,win,()=>changed(),()=>reminders.isPresenting(),icon,path.join(dataDir,'floating-timer-position.json'),show,openSession,log,showReceipt);
     const capture=new CaptureWindow(service,()=>changed(),icon,path.join(dataDir,'capture-settings.json'),demo);
-    const changed=()=>{win?.webContents.send('journal:changed');refreshTray();reminders.sync();floating.sync();tray?.setToolTip(floating.tooltip());};
+    const changed=()=>{
+      const updates=[()=>{if(win&&!win.isDestroyed())win.webContents.send('journal:changed');},refreshTray,()=>reminders.sync(),()=>floating.sync(),()=>tray?.setToolTip(floating.tooltip())];
+      for(const update of updates){try{update();}catch(error){log('journal-change-notification-error',String(error));}}
+    };
     const sync=new SyncController({journal:service,persistence:new FileSyncPersistence(path.join(dataDir,'sync-config.json')),
       vault:{encrypt:token=>{if(!safeStorage.isEncryptionAvailable())throw new Error('Encryption unavailable');return safeStorage.encryptString(token).toString('base64');},decrypt:token=>safeStorage.decryptString(Buffer.from(token,'base64'))},
       remote:config=>new GitCodeRemote(path.join(dataDir,'sync-cache',createHash('sha256').update(config.repository+'\n'+config.branch).digest('hex')),config),

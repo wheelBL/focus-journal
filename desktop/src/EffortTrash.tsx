@@ -9,7 +9,7 @@ export function DiscardEffortConfirmation({record,summary,onCancel,onDiscard,can
  const {data,run,notify}=useJournal(),action=useDialogAction();
  const discard=async()=>{
   if(await action.perform(()=>run({type:'session.delete',payload:{id:record.id,...summary===undefined?{}:{summary}}}))){
-   notify('投入已移入“已删除投入”，不再计入时长，可从今日或日历恢复');onDiscard();
+   notify('这段时长已移入“已删除投入”',undefined,{type:'session.restore',payload:{id:record.id}});onDiscard();
   }
  };
  return <section className="effort-discard" aria-label="确认放弃这段投入" aria-busy={action.saving}>

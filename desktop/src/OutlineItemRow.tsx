@@ -11,6 +11,7 @@ import {withOperationEntry} from './operation-entry';
 import {ItemStatus} from './ItemStatus';
 import {EditValue} from './InlineEdit';
 import {DeadlineEditor} from './DeadlineEditor';
+import {TodayChoiceButton} from './WorkPlan';
 import {FocusBadge} from './FocusToggle';
 import {minuteText,timerText,useJournal} from './ui';
 export interface OutlineRowActions {
@@ -23,6 +24,7 @@ export interface OutlineRowActions {
  filterTag(nodeId:string,tagId:string):void;
  patch(node:OutlineNode,field:string,value:unknown):Promise<unknown>;
  start(node:OutlineNode):Promise<unknown>;
+ planToday(id:string,selected:boolean):void;
  pointerStart(event:React.PointerEvent,node:OutlineNode):void;
  pointerMove(event:React.PointerEvent):void;
  pointerEnd(event:React.PointerEvent):void;
@@ -60,7 +62,7 @@ export const OutlineItemRow=memo(function OutlineItemRow({
      <div className="tree-effort" title={`${isGroup(task)?'历史直接投入':'本项'} ${minuteText(stats.ownMs)}；子项投入 ${minuteText(stats.totalMs-stats.ownMs)}`}>{stats.totalMs?minuteText(stats.totalMs):<span className="muted">—</span>}{hasChildren&&stats.totalMs>0&&<small>含子项</small>}</div>
      <div className="tree-date planned">{task&&!isInformation(task)?<EditValue workspace={workspace} entity={node.id} field="plannedDate" surface="tree" label={`计划开始 ${node.title}`} value={task.plannedDate??''} empty="未设置" type="date" onSelect={()=>actions.current.select(node.id)} onSave={value=>actions.current.patch(node,'plannedDate',value||null)}/>:<span className="muted">—</span>}</div>
      <div className={`tree-deadline ${presentation.ownOverdue?'overdue':''}`}>{presentation.ownOverdue&&<span className="overdue-label">逾期</span>}{!presentation.ownOverdue&&presentation.descendantOverdue>0&&<span className="child-overdue" title={`${presentation.descendantOverdue} 个子事项已逾期`}>子项逾期 {presentation.descendantOverdue}</span>}{task&&!isInformation(task)?(!presentation.descendantOverdue||task.dueAt?<DeadlineEditor label={`截止时间 ${node.title}`} value={task.dueAt} compact onSelect={()=>actions.current.select(node.id)} onSave={value=>actions.current.patch(node,'dueAt',value)}/>:null):<span className="muted">—</span>}</div>
-     <div className="tree-row-actions">{!noExecution&&task.status==='open'&&!isInformation(task)&&<button className={`row-start ${timer?'active':''}`} disabled={busy||!!blocked} aria-label={`${timer?(timer==='paused'?'恢复':'暂停'):'开始'}${node.title}`} title={blocked??(timer?(timer==='paused'?'恢复计时':'暂停计时，保留已有投入'):'直接开始计时')} onClick={e=>{e.stopPropagation();quiet(withOperationEntry('items.row.timer',()=>actions.current.start(node)));}}>{timer&&timer!=='paused'?<Pause20Filled/>:<Play20Filled/>}<span>{timer?(timer==='paused'?'恢复':'暂停'):'开始'}</span></button>}</div></>}
+     <div className="tree-row-actions">{!noExecution&&task.id!=='inbox'&&task.status==='open'&&!isInformation(task)&&<TodayChoiceButton task={task} today={today} compact disabled={busy||!!blocked} onChange={selected=>actions.current.planToday(node.id,selected)}/>} {!noExecution&&task.status==='open'&&!isInformation(task)&&<button className={`row-start ${timer?'active':''}`} disabled={busy||!!blocked} aria-label={`${timer?(timer==='paused'?'恢复':'暂停'):'开始'}${node.title}`} title={blocked??(timer?(timer==='paused'?'恢复计时':'暂停计时，保留已有投入'):'直接开始计时')} onClick={e=>{e.stopPropagation();quiet(withOperationEntry('items.row.timer',()=>actions.current.start(node)));}}>{timer&&timer!=='paused'?<Pause20Filled/>:<Play20Filled/>}<span>{timer?(timer==='paused'?'恢复':'暂停'):'开始'}</span></button>}</div></>}
     </div>;
 });
 function RowTimer({id}:{id:string}){const {data}=useJournal(),timer=data.timers.find(t=>t.taskId===id);return <>{timer?.paused?'已暂停':timer?timerText(timer.durationMs):''}</>;}

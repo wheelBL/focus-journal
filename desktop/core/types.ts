@@ -3,7 +3,11 @@ export const JOURNAL_SCHEMA_VERSION=24;
 export interface Project { id: Id; name: string; description: string; archived: boolean; createdAt: string; parentId?: Id | null; order?: number }
 export type DependencyOffset={unit:'days'|'milliseconds';value:number};
 export type DependencyPlan={mode:'follow'|'fixed';predecessors:{id:Id;offset:DependencyOffset|null}[]};
+export type WorkRhythm={weekdays:number[];minutes:number;time:string|null;until:string|null};
+export type WorkRhythmChange={from:string;rule:WorkRhythm|null};
+export type WorkDayChoice={date:string;minutes:number|null};
 export interface Task {
+  workRhythm?:WorkRhythmChange[]; workDays?:WorkDayChoice[]; workDeadlines?:{from:string;at:string|null}[]; handEntryId?:Id;
   dependencyPlan?:DependencyPlan;
   focusActive?:boolean; focusStartedOn?:string;
   reminderHistory?:{reminderRecurrence?:Recurrence|null;estimateMinutes:number|null;plannedDate:string|null;dueAt:string|null;focusDate:string|null;reviewSchedule:ReviewSchedule|null;reminder:ItemReminder|null;recurrence:Recurrence|null;isProject:boolean};
@@ -16,6 +20,7 @@ export interface Task {
 }
 export interface Segment { start: string; end: string; durationMs: number }
 export interface Session {
+  handEntryId?:Id;
   id: Id; taskId: Id | null; date: string; start: string | null; end: string | null;
   status: 'running' | 'paused' | 'ended'; targetMinutes: number; /** Active effort already counted when the current reminder target began. */ targetOffsetMs?:number;
   segments: Segment[]; durationMs: number; manual: boolean; summary: string;
@@ -57,7 +62,7 @@ export interface JournalState {
   estimates: Estimate[]; reviews: Review[]; audit: Audit[]; settings: Settings;
 }
 export interface TimerView { sessionId: Id; taskId: Id | null; durationMs: number; targetMinutes: number; targetOffsetMs?:number; paused: boolean; recovered: boolean }
-export interface Snapshot { commandResult?:{createdItemIds:string[]}; revision?:number; stateUndoLabel?:string|null; undoLabel?: string|null; redoLabel?: string|null; state: JournalState; timers: TimerView[]; focusReminder?: string;itemNotice?:string; /** Legacy single-session projection. Commands must identify a session when several exist. */ timer: TimerView | null; now: string; dataPath: string; demo: boolean }
+export interface Snapshot { undoReceipt?:string; commandResult?:{createdItemIds:string[]}; revision?:number; stateUndoLabel?:string|null; undoLabel?: string|null; redoLabel?: string|null; state: JournalState; timers: TimerView[]; focusReminder?: string;itemNotice?:string; /** Legacy single-session projection. Commands must identify a session when several exist. */ timer: TimerView | null; now: string; dataPath: string; demo: boolean }
 export interface ClockSnapshot {revision:number;now:string;timers:TimerView[];sessions:Session[]}
 export interface CapturePreferences {shortcut:string;registered:boolean;error?:string}
 export interface WorkClock { now(): number; monotonic(): number }
@@ -66,7 +71,7 @@ export interface JournalStore {
   /** Atomically persist elapsed time for existing sessions; no domain or schema changes. */
   saveSessionCheckpoint?(sessions:readonly Session[]):void;
 }
-export interface Command { type: string; payload?: Record<string, unknown>;meta?:{source?:'user'|'ai'|'api'|'sync'|'system';entry?:string;version?:string;aiRunId?:string} }
+export interface Command { type: string; payload?: Record<string, unknown>;requestId?:string;meta?:{source?:'user'|'ai'|'api'|'sync'|'system';entry?:string;version?:string;aiRunId?:string} }
 export interface JournalApi {
   windowsUpdates?:import('./update-types').WindowsUpdateBridge;
   onEditAction?(callback:(action:import('./desktop-platform').DesktopEditAction)=>void):()=>void;
@@ -82,7 +87,8 @@ export interface JournalApi {
   exportData(format: 'json' | 'csv'): Promise<string | null>;
   importData(): Promise<Snapshot | null>;
   openDataFolder(): Promise<void>; windowAction(action: 'minimize' | 'maximize' | 'close' | 'quit'): Promise<void>;
-  onOpenSession?(callback:(id:string)=>void):()=>void;
+  onOpenSession?(callback:(id:string,intent?:'record')=>void):()=>void;
+  onTimerError?(callback:(command:Command,message:string)=>void):()=>void;
   onOpenInbox?(callback:()=>void):()=>void;
   onOpenItem?(callback:(id:string)=>void):()=>void;
   onChanged?(callback: () => void): () => void;

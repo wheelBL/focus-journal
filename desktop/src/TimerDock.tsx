@@ -9,9 +9,9 @@ export function FocusHint({count}:{count:number}){
  return count>1?<div className="parallel-hint"><strong>{count} 件事同时计时</strong><span>每次只做一件事情，更容易专注。</span><small>各项分别累计，投入合计包含重叠时段。</small></div>:null;
 }
 
-export function TimerDock({data,busy,run,onOpen,onSummary}:{data:Snapshot;busy:boolean;run:(command:Command)=>Promise<Snapshot>;onOpen:(taskId:string|null)=>void;onSummary:(sessionId:string)=>void}){
+export function TimerDock({data,busy,run,onOpen}:{data:Snapshot;busy:boolean;run:(command:Command)=>Promise<Snapshot>;onOpen:(taskId:string|null)=>void}){
  const running=data.timers.filter(t=>!t.paused).length;
- const stop=async(timer:TimerView)=>{await run({type:'focus.stop',payload:{sessionId:timer.sessionId}});onSummary(timer.sessionId);};
+ const stop=async(timer:TimerView)=>{await run({type:'focus.stop',payload:{sessionId:timer.sessionId}});};
  const row=(timer:TimerView)=>{
   const title=sessionTitle(data.state,timer.taskId);
   return <div className="dock-timer-row" key={timer.sessionId} aria-label={`${title}的计时器`}>

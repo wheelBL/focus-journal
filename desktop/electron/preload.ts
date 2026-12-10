@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {DesktopEditAction} from '../core/desktop-platform';
 import type {NowDoingChange} from '../core/now-doing';
+import type {Command} from '../core/types';
 async function invoke(channel:string,...args:unknown[]){
   try{return await ipcRenderer.invoke(channel,...args);}
   catch(error){const message=error instanceof Error?error.message:String(error);throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''));}
@@ -29,7 +30,8 @@ contextBridge.exposeInMainWorld('journal',{
   windowAction:(action:string)=>invoke('journal:window',action),
   onOpenItem:(callback:(id:string)=>void)=>{const listener=(_event:unknown,id:string)=>callback(id);ipcRenderer.on('journal:open-item',listener);return()=>ipcRenderer.removeListener('journal:open-item',listener);},
   onOpenInbox:(callback:()=>void)=>{const listener=()=>callback();ipcRenderer.on('journal:open-inbox',listener);return()=>ipcRenderer.removeListener('journal:open-inbox',listener);},
-  onOpenSession:(callback:(id:string)=>void)=>{const listener=(_event:unknown,id:string)=>callback(id);ipcRenderer.on('journal:open-session',listener);return()=>ipcRenderer.removeListener('journal:open-session',listener);},
+  onOpenSession:(callback:(id:string,intent?:'record')=>void)=>{const listener=(_event:unknown,id:string,intent?:'record')=>callback(id,intent);ipcRenderer.on('journal:open-session',listener);return()=>ipcRenderer.removeListener('journal:open-session',listener);},
+  onTimerError:(callback:(command:Command,message:string)=>void)=>{const listener=(_event:unknown,command:Command,message:string)=>callback(command,message);ipcRenderer.on('journal:timer-error',listener);return()=>ipcRenderer.removeListener('journal:timer-error',listener);},
   onChanged:(callback:()=>void)=>{const listener=()=>callback();ipcRenderer.on('journal:changed',listener);return()=>ipcRenderer.removeListener('journal:changed',listener);}
 });
 import {exposeAppearance} from './appearance-preload';

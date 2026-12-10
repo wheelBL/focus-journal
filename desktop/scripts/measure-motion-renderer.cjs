@@ -55,18 +55,23 @@ app.whenReady().then(async()=>{
   }
   await frame();return {frameMs:distribution(frames),toggleCommitMs:distribution(commitMs),maxMountedRows:maxRows,frameSamples:frames,commitSamples:commitMs};
  },kind);
- const counts=()=>run(async()=>{
+ const counts=(branch='qa-toggle')=>run(async branch=>{
   // Instrumentation is intentionally separate from frame samples.
   const scope=document.querySelector('.outline-scroll'),base=Node.prototype.cloneNode,style=window.getComputedStyle,animate=Element.prototype.animate;
-  let rowClones=0,treeStyles=0,treeAnimations=0;
+  let rowClones=0,treeStyles=0,treeAnimations=0,maxPerToggle=0;
   Node.prototype.cloneNode=function(...args){if(this.nodeType===1&&this.matches('[data-outline-id]'))rowClones++;return base.apply(this,args);};
   window.getComputedStyle=function(el,...args){if(scope.contains(el))treeStyles++;return style.call(this,el,...args);};
   Element.prototype.animate=function(...args){if(scope.contains(this))treeAnimations++;return animate.apply(this,args);};
   try{
-   for(let i=0;i<12;i++){scope.querySelector('[data-outline-id="qa-toggle"] button.tree-chevron').click();await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}
-   return {toggles:12,rowClones,treeStyles,treeAnimations};
+   for(let i=0;i<12;i++){
+    const before=treeAnimations;
+    scope.querySelector('[data-outline-id="'+branch+'"] button.tree-chevron').click();
+    await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+    maxPerToggle=Math.max(maxPerToggle,treeAnimations-before);
+   }
+   return {toggles:12,rowClones,treeStyles,treeAnimations,maxPerToggle};
   }finally{Node.prototype.cloneNode=base;window.getComputedStyle=style;Element.prototype.animate=animate;}
- });
+ },branch);
  const preference=async motion=>{await run(motion=>window.journalAppearance.set({theme:'light',motion}),motion);await until(()=>run(v=>document.documentElement.dataset.motion===v,motion),'Motion preference missing');};
  await preference('full');await delay(300);
  result.idle=await sample('idle');result.small=await sample('toggle');result.fullCounters=await counts();
@@ -83,7 +88,18 @@ app.whenReady().then(async()=>{
   }finally{toast.remove();}
  });
  result.toastFull=await toastGeometry();
- if(!baseline){assert.equal(result.fullCounters.rowClones,0);assert.ok(result.fullCounters.treeStyles<180);assert.ok(result.toastFull.maxCenterError<=1);assert.ok(result.fullCounters.treeAnimations>0);assert.equal(result.toastFull.animations,1);}
+ if(!baseline){
+  assert.equal(result.fullCounters.rowClones,0);assert.ok(result.fullCounters.treeStyles<180);assert.ok(result.toastFull.maxCenterError<=1);assert.equal(result.toastFull.animations,1);
+  if(process.argv.includes('--flip-limit')){
+   assert.ok(result.fullCounters.maxPerToggle<=12);
+   await run(()=>{const pane=document.querySelector('.outline-scroll');pane.scrollTop=pane.scrollHeight;});
+   await delay(90);
+   result.boundedCounters=await counts('qa-sibling-68');
+   assert.ok(result.boundedCounters.treeAnimations>0);assert.ok(result.boundedCounters.maxPerToggle<=12);
+   await run(()=>{document.querySelector('.outline-scroll').scrollTop=0;});
+   await delay(90);
+  }else assert.ok(result.fullCounters.treeAnimations>0);
+ }
  if(!baseline){
   result.popover=await run(async()=>{
    const trigger=document.querySelector('.filter-controls button[aria-label="视图选项"]'),panel=document.getElementById(trigger.getAttribute('aria-controls'));

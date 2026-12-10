@@ -1,17 +1,18 @@
-import {outlinePath,type OutlineIndex} from '../core/outline';
+import {outlineIndex,outlinePath,type OutlineIndex} from '../core/outline';
 import {blockedReason} from '../core/item-state';
 import {reviewQueue} from '../core/item-reviews';
-import {isCurrentFocus} from '../core/daily-focus';
+import {rhythmOn,workRows} from '../core/work-plan';
+import {useHandSession} from './hand-session';
+import {FocusFinish} from './FocusFinish';
+import {TodayChoice,TodayWorkPlan,Yesterday} from './WorkPlan';
 import React,{useMemo,useState} from 'react';
 import {Clock20Regular} from '@fluentui/react-icons';
-import {localDate,sessionMsOnDate,type Session} from '../core/types';
+import {latestEndedSession,localDate,sessionMsOnDate,type Session} from '../core/types';
 import {recurringEvents} from '../core/recurrence';
 import {isEvent,isNote,isTask} from '../core/item-kind';
 import {todayCandidates} from '../core/today';
-import {useJournal,useWorkspaceJournal,Button,Empty} from './ui';
+import {useJournal,useWorkspaceJournal,Button} from './ui';
 import {SemanticCapture} from './SemanticCapture';
-import {DailyFocusPanel} from './DailyFocusPanel';
-import {FocusToggle} from './FocusToggle';
 import {FocusHint} from './TimerDock';
 import {UnassignedTimerCard,UnassignedQueue} from './SessionAssignment';
 import {TaskCard} from './TaskCard';
@@ -24,38 +25,48 @@ import './today.css';
 export function Today(){
  const {data,date,run,dialog,navigate}=useWorkspaceJournal();
  const {state,timers}=data,isToday=date===localDate(data.now);
- const model=useMemo(()=>isToday?todayCandidates(data.state,data.now):null,[isToday,data.state,Math.floor(Date.parse(data.now)/60000)]);
- const [choosing,setChoosing]=useState(false),[query,setQuery]=useState('');
- const candidates=useMemo(()=>{
-  if(!choosing||!model)return [];
-  const term=query.trim().toLocaleLowerCase(),active=new Set(timers.map(timer=>timer.taskId)),found=[];
-  for(const task of term?model.eligible:model.available){
-   if(!active.has(task.id)&&!isCurrentFocus(task,date)&&(!term||task.title.toLocaleLowerCase().includes(term)))found.push(task);
-   if(found.length===9)break;
-  }
-  return found;
- },[choosing,model,query,timers,date]);
+ const index=useMemo(()=>outlineIndex(state),[state]);
+ const model=useMemo(()=>isToday?todayCandidates(state,data.now,index):null,[isToday,state,index,Math.floor(Date.parse(data.now)/60000)]);
+ const hand=useHandSession(data.dataPath);
+ const [showSuggestions,setSuggestions]=useState(false);
+ const rows=useMemo(()=>isToday?workRows(state,date,index,'today'):[],[isToday,state,date,index]);
+ const planIds=useMemo(()=>new Set(rows.map(row=>row.task.id)),[rows]);
+ const hiddenHandIds=useMemo(()=>{
+  const ids=new Set(state.tasks.filter(task=>task.handEntryId&&(planIds.has(task.id)||task.status==='done'||task.status==='handed-off'||task.status==='cancelled'||task.archived||task.deletedAt)).map(task=>task.handEntryId!));
+  for(const session of state.sessions)if(session.status!=='ended'&&session.handEntryId)ids.add(session.handEntryId);
+  return ids;
+ },[state.tasks,state.sessions,planIds]);
+ const activeIds=useMemo(()=>new Set(timers.flatMap(timer=>timer.taskId?[timer.taskId]:[])),[timers]);
+ const visiblePlan=rows.filter(({task})=>!activeIds.has(task.id));
+ const hasHand=hand.list?.entries.some(entry=>!hiddenHandIds.has(entry.id))??false;
+ const hasPlan=visiblePlan.some(({task})=>task.status!=='done'&&
+  !(task.plannedDate&&task.plannedDate>date)&&!task.dependencyPlan?.predecessors.some(edge=>state.tasks.find(t=>t.id===edge.id)?.status!=='done'));
+ const suggestions=useMemo(()=>{
+  if(!model||timers.length||hasPlan||hasHand&&!showSuggestions||!hand.list&& !hand.readFailed)return [];
+  const candidates=model.available.filter(task=>task.id!=='inbox'&&!planIds.has(task.id)&&!rhythmOn(task,date)&&!task.workDays?.some(choice=>choice.date===date&&choice.minutes===null));
+  const started=candidates.filter(task=>task.startedAt);
+  if(started.length)return started.slice(0,showSuggestions?2:1);
+  const next=model.next&&candidates.find(task=>task.id===model.next!.id);
+  return next?[next]:candidates.slice(0,1);
+ },[model,timers.length,hasPlan,hasHand,showSuggestions,hand.list,hand.readFailed,planIds,date]);
  const history=useMemo(()=>{const state=data.state;return [...[...state.notes,...[...state.tasks.filter(t=>isNote(t)&&!t.deletedAt&&!t.archived),...recurringEvents(state.tasks,date,date)].map(t=>({id:t.id,kind:isEvent(t)?'event' as const:'note' as const,text:t.title,taskId:t.id,createdAt:isEvent(t)?t.eventAt!.length===10?`${t.eventAt}T00:00:00`:t.eventAt!:t.createdAt}))].filter(n=>localDate(n.createdAt)===date).map(n=>({id:n.id,at:n.createdAt,note:n,session:null as Session|null})),...state.sessions.filter(s=>s.status==='ended'&&sessionMsOnDate(s,date)>0).map(s=>({id:s.id,at:s.start??`${s.date}T23:59:00`,note:null,session:s}))].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));},[data.state,date]);
- const next=!timers.length?model?.next:undefined,dueReviews=useMemo(()=>isToday?reviewQueue(data.state,date):[],[data.state,isToday,date]);
- // Stable keys preserve both capture drafts when a timer starts or ends.
- const checklist=<NowDoing key={data.dataPath} dataPath={data.dataPath}/>;
- const execution=model&&<div key="execution" className="today-execution-grid">
-    <section className="today-now" aria-label="当前执行"><div className="today-section-heading"><h2>{timers.length?(timers.every(t=>t.paused)?'已暂停的计时':'当前计时'):next?'建议接下来':'从一件事开始'}</h2>{next&&<span className="today-next-reason">{model.nextReason}</span>}</div>
-     {timers.length>0&&<LiveTimers index={model.index}/>}
-     <FocusHint count={timers.filter(t=>!t.paused).length}/>
-     {next&&<div className="today-next"><TaskCard task={next} index={model.index} previousSession={model.previousSession}/></div>}
-     {!next&&!timers.length&&<Empty title="选一件事，开始就好" text="从右侧选择当前重点，或先计时，结束后再补充事项。"><Button primary onClick={()=>void run({type:'focus.start-unassigned'}).catch(()=>{})}>先计时，稍后补充事项</Button><Button onClick={()=>setChoosing(true)}>选择当前重点</Button></Empty>}
-    </section>
-    <section className="today-plan" aria-label="安排当前重点"><div className="today-section-heading"><h2>当前重点</h2><Button subtle aria-expanded={choosing} onClick={()=>setChoosing(!choosing)}>{choosing?'收起选择':'选择重点'}</Button></div>
-     <DailyFocusPanel index={model.index} date={date}/>
-     {choosing&&<div className="today-focus-picker"><input aria-label="搜索要加入重点的事项" placeholder="搜索事项，加入当前重点" value={query} onChange={e=>setQuery(e.target.value)}/>{candidates.slice(0,8).map(task=><div className="today-candidate" key={task.id}><button className="task-link" onClick={()=>dialog({type:'detail',id:task.id})}>{task.title}</button><FocusToggle task={task}/></div>)}{!candidates.length&&<p className="muted">没有符合条件的待做事项。</p>}<Button subtle onClick={()=>navigate('projects')}>去事项中选择{candidates.length>8?'（查看全部）':''}</Button></div>}
-     <TodayCapture index={model.index}/>
-    </section>
-   </div>;
+ const dueReviews=useMemo(()=>isToday?reviewQueue(state,date):[],[state,isToday,date]);
  return <section className="page today-page execution-home">
   <header className="page-header"><div><DateNav/><h1>{isToday?'今天，推进什么？':'这一天的进展'}</h1></div><div className="header-actions">{state.deletedSessions.length>0&&<Button subtle onClick={()=>dialog({type:'deleted-effort'})}>已删除投入 ({state.deletedSessions.length})</Button>}<Button onClick={()=>dialog({type:'manual'})}><Clock20Regular/>补记时间</Button></div></header>
   {isToday&&<>
-   {timers.length?[execution,checklist]:[checklist,execution]}
+   {model&&<>
+    <div className={`today-execution${timers.length?' today-working':''}`}>
+     {timers.length>0&&<section className="today-now" aria-label="当前执行"><div className="today-section-heading"><h2>{timers.every(timer=>timer.paused)?'已暂停的计时':'当前计时'}</h2></div><LiveTimers index={model.index}/><FocusHint count={timers.filter(timer=>!timer.paused).length}/></section>}
+     <FocusFinish/>
+     <TodayWorkPlan rows={visiblePlan} index={model.index}/>
+     <NowDoing key={data.dataPath} dataPath={data.dataPath} hiddenIds={hiddenHandIds}/>
+     {!timers.length&&!hasPlan&&hasHand&&<Button subtle aria-expanded={showSuggestions} onClick={()=>setSuggestions(open=>!open)}>{showSuggestions?'收起其他任务':'看看其他可继续的任务'}</Button>}
+     {suggestions.length>0&&<section className="today-now today-next" aria-label="当前执行"><div className="today-section-heading"><h2>建议继续</h2></div>{suggestions.map(task=><TaskCard key={task.id} task={task} index={model.index} previousSession={latestEndedSession(state.sessions,session=>session.taskId===task.id&&session.durationMs>0)}/>)}</section>}
+     {!timers.length&&!visiblePlan.length&&!hasHand&&!suggestions.length&&hand.list&&<div className="actions"><Button primary onClick={()=>void run({type:'focus.start-unassigned'}).catch(()=>{})}>先计时</Button><Button subtle onClick={()=>navigate('projects')}>去任务列表</Button></div>}
+    </div>
+    <Yesterday index={model.index}/>
+    <TodayCapture index={model.index}/>
+   </>}
    <div className="today-planning-tools">
     <Button subtle data-operation-entry="today.ai-priorities" onClick={()=>dialog({type:'ai',purpose:'priorities'})}>AI 帮我理清优先级</Button>
    {dueReviews.length>0&&<div className="today-review-entry" aria-label="待回顾事项"><span>{dueReviews.length} 项需要重新判断</span><Button subtle aria-label="打开需要重新判断的事项" onClick={()=>{try{window.sessionStorage.setItem('review-tab','items');window.sessionStorage.setItem('review-queue-request','due');}catch{}navigate('review');}}>打开事项审视 →</Button></div>}
@@ -73,8 +84,11 @@ export function Today(){
 // Only running clock faces need the per-second overlay. The journal and capture retain their DOM.
 function LiveTimers({index}:{index:OutlineIndex}){
  const {data}=useJournal();
+ const hand=useHandSession(data.dataPath);
+ const titles=useMemo(()=>new Map([...(hand.list?.formerTitles??[]),...(hand.list?.entries??[])].map(entry=>[entry.id,entry.text])),[hand.list]);
+ const handIds=useMemo(()=>new Map(data.state.sessions.filter(item=>item.handEntryId).map(item=>[item.id,item.handEntryId!])),[data.state.sessions]);
  const ordered=[...data.timers].sort((a,b)=>Number(a.paused)-Number(b.paused));
- return <>{ordered.map(timer=>{const task=timer.taskId?index.nodes.get(timer.taskId)?.record:null;return <div className="today-timer" key={timer.sessionId}>{task&&'status' in task?<TaskCard task={task} index={index}/>:<UnassignedTimerCard timer={timer}/>}</div>;})}</>;
+ return <>{ordered.map(timer=>{const task=timer.taskId?index.nodes.get(timer.taskId)?.record:null;return <div className="today-timer" key={timer.sessionId}>{task&&'status' in task?<TaskCard task={task} index={index}/>:<UnassignedTimerCard timer={timer} title={titles.get(handIds.get(timer.sessionId)??'')}/>}</div>;})}</>;
 }
 
 function TodayCapture({index}:{index:OutlineIndex}){
@@ -93,7 +107,7 @@ function TodayCapture({index}:{index:OutlineIndex}){
   <SemanticCapture data={data} run={run} storageKey={`journal.today-capture.${data.dataPath}`} showDefaultDestination={!saved} onSaved={result=>setSavedId(result.commandResult?.createdItemIds[0])}/>
   {saved&&!saved.deletedAt&&<div className="capture-receipt">
    <p role="status">「{saved.title}」已保存到{parent}{isEvent(saved)&&' · 可在日历查看'}</p>
-   {available&&<div className="actions"><Button disabled={busy||!!timer} onClick={start}>{timer?(timer.paused?'已暂停':'正在计时'):'开始这项任务'}</Button><FocusToggle task={saved}/></div>}
+   {available&&<div className="actions"><Button disabled={busy||!!timer} onClick={start}>{timer?(timer.paused?'已暂停':'正在计时'):'开始这项任务'}</Button><TodayChoice task={saved}/></div>}
   </div>}
  </div>;
 }

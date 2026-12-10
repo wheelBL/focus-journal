@@ -25,5 +25,5 @@ export function calendarTimeSpan(start:string,end:string|null,style:DateStyle='t
 }
 export function entryTimes(entry:CalendarEntry,style:DateStyle='time'){
  if(entry.kind==='effort'){const seg=entry.session.segments[entry.index];return calendarTimeSpan(seg.start,seg.end,style);}
- return calendarTimeSpan(entry.at,entry.kind==='event'?entry.task.eventEnd??null:null,style);
+ return calendarTimeSpan(entry.at,entry.kind==='plan'?entry.end:entry.kind==='event'?entry.task.eventEnd??null:null,style);
 }

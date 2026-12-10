@@ -21,6 +21,47 @@ test('saved task views precede secondary views and a long group tree',async()=>{
  }finally{await h.close();}
 });
 
+test('a long group list can find a collapsed nested group by its full path',async()=>{
+ const h=await appDom();
+ const group=(title,parentId=null)=>h.service.execute({type:'outline.create',payload:{title,kind:'group',parentId}}).state.tasks.at(-1).id;
+ try{
+  for(let i=0;i<10;i++)group(`可见分组 ${i}`);
+  const engineering=group('研发'),operations=group('运营');
+  const parent=group('本年度重点工作',engineering),target=group('排期',parent);
+  group('排期',operations);
+  const task=h.add('组内验收任务',target);
+  await h.mount();await h.click(h.label('任务'));await h.click(h.label('折叠分组 研发'));
+  const navigation=h.label('共享分组'),list=h.query('.shared-group-list',navigation);
+  assert.equal(list.contains(h.button('全部分组',navigation)),false);
+  assert.equal(list.querySelector(`[data-content-group="${target}"]`),null);
+
+  await h.click(h.label('查找分组'));
+  const search=h.label('搜索分组');
+  assert.ok(document.activeElement===search);
+  await h.input(search,'排期');
+  const results=h.label('分组搜索结果');
+  assert.equal(results.querySelectorAll('button').length,2);
+  assert.match(results.textContent,/研发 \/ 本年度重点工作/);
+  assert.match(results.textContent,/运营/);
+  await h.input(search,'不存在的分组');
+  assert.equal(results.querySelector('[role="status"]').textContent,'没有匹配的分组');
+  await h.input(search,'研发 / 排期');
+  await h.key(search,'ArrowDown');
+  assert.ok(document.activeElement===results.querySelector('button'));
+  await h.action(()=>search.focus());
+  await h.key(search,'Enter',{isComposing:true});
+  assert.ok(document.querySelector('dialog[aria-label="查找分组"][open]'));
+  await h.key(search,'Enter');
+  assert.equal(document.querySelector('dialog[aria-label="查找分组"]'),null);
+  assert.equal(h.query('.view-scope-title').title,'研发 / 本年度重点工作 / 排期');
+  assert.equal(h.query(`[data-content-group="${target}"] button:last-child`).getAttribute('aria-pressed'),'true');
+  assert.ok(h.query(`[data-outline-id="${task}"]`));
+  await h.click(h.label('笔记'));assert.equal(h.query(`[data-content-group="${target}"] button:last-child`).getAttribute('aria-pressed'),'true');
+  await h.click(h.button('全部分组',h.label('共享分组')));
+  assert.equal(h.button('全部分组',h.label('共享分组')).getAttribute('aria-pressed'),'true');
+ }finally{await h.close();}
+});
+
 test('collapsing shared groups preserves scope, expanded branches and group drafts across modules',async()=>{
  const h=await appDom(),{add,service,mount,click,input,label,query,button,action}=h;
  const group=(title,parentId=null)=>service.execute({type:'outline.create',payload:{title,kind:'group',parentId}}).state.tasks.at(-1).id;

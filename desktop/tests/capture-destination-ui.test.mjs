@@ -67,7 +67,7 @@ test('today capture confirms the destination and binds both next actions to the 
   assert.notEqual(first,second);assert.equal(last(h).parentId,parent);
   assert.match(receipt().textContent,/「准备提纲」已保存到本周计划/);assert.equal(document.activeElement,input(h));
   assert.equal(h.service.snapshot().timers.length,0);
-  await h.click(h.button('加入当前重点',receipt()));assert.equal(h.get(second).focusActive,true);assert.ok(!h.get(first).focusActive);
+  await h.click(h.button('今天做',receipt()));assert.ok(h.get(second).workDays?.some(day=>day.minutes>0));assert.ok(!h.get(first).workDays?.length);
   await h.click(h.button('开始这项任务',receipt()));assert.deepEqual(h.service.snapshot().timers.map(t=>t.taskId),[second]);
   assert.equal(h.button('正在计时',receipt()).disabled,true);
   await h.input(input(h),'审阅文稿');await h.input(h.label('保存去向'),'unfiled');await h.key(input(h),'Enter');

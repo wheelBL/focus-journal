@@ -74,9 +74,9 @@ test('native target card ends work into rest and welcomes back with sound withou
  manager=new ReminderWindow(service,()=>manager.sync(),'test.png',()=>{},()=>{},id=>opened.push(id),()=>opened.push('workbench'));
  try{
   const id=service.execute({type:'focus.start-unassigned',payload:{targetMinutes:25}}).timer.sessionId;clock.advance(25*60000);service.tick();manager.sync();await flush();const win=harness.windows.at(-1);
-  assert.equal(invoke('reminder:snapshot',win).alerts[0].canRest,true);await invoke('reminder:action',win,'stop-rest',id);await flush();assert.equal(win.visible,false);assert.deepEqual(opened,['workbench']);assert.equal(service.snapshot().state.settings.rest.phase,'running');
+  assert.equal(invoke('reminder:snapshot',win).alerts[0].canRest,true);await invoke('reminder:action',win,'stop-rest',id);await flush();assert.equal(win.visible,false);assert.deepEqual(opened,[id]);assert.equal(service.snapshot().state.settings.rest.phase,'running');
   clock.advance(300000);service.tick();await new Promise(r=>setTimeout(r,3100));manager.sync();await flush();const state=invoke('reminder:snapshot',win);assert.equal(state.alerts[0].kind,'break');assert.ok(state.cue);assert.equal(win.visible,true);assert.equal(win.focused,false);assert.equal(win.top,true);assert.equal(service.snapshot().timers.length,0);
-  await invoke('reminder:action',win,'continue',state.alerts[0].sessionId);await flush();assert.equal(win.visible,false);assert.equal(service.snapshot().timer.taskId,null);assert.equal(service.snapshot().timer.durationMs,0);assert.equal(service.snapshot().state.sessions[0].durationMs,25*60000);assert.deepEqual(opened,['workbench','workbench']);
+  await invoke('reminder:action',win,'continue',state.alerts[0].sessionId);await flush();assert.equal(win.visible,false);assert.equal(service.snapshot().timer.taskId,null);assert.equal(service.snapshot().timer.durationMs,0);assert.equal(service.snapshot().state.sessions[0].durationMs,25*60000);assert.deepEqual(opened,[id,'workbench']);
  }finally{manager.dispose();}
 });
 test('native rest card can extend or dismiss while retaining the main welcome state',async()=>{

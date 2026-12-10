@@ -69,23 +69,23 @@ test('Today keeps the manual working list and single first choice separate from 
 test('Today prioritizes running, paused and unassigned timers, preserving an independent checklist across transitions',async()=>{
  const h=await appDom();try{
   const a=h.add('第一项任务'),b=h.add('另一项任务');
-  await h.mount();const panel=h.query('.now-doing'),execution=h.query('.today-execution-grid');
+  await h.mount();const panel=h.query('.now-doing'),execution=()=>h.query('.today-now');
   const before=(a,b)=>!!(a.compareDocumentPosition(b)&window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.equal(h.query('h2',panel).textContent,'手头清单');
-  assert.ok(before(panel,execution));
+  assert.equal(h.query('h2',panel).textContent,'手头在做');
+  assert.ok(before(panel,execution()));
   const input=h.label('现在正在做什么',panel);
   await h.input(input,'手头的等待');await h.click(h.button('添加',panel));await h.click(h.label('先做 手头的等待',panel));
   await h.input(input,'尚未提交的手记');
   const timer=(type,taskId)=>h.command({type,payload:{taskId,skipEstimate:true}});
-  await timer('focus.start',a);assert.ok(before(execution,panel));
-  assert.equal(h.query('.today-page header').nextElementSibling,execution);
-  await timer('focus.pause',a);assert.match(execution.querySelector('h2').textContent,/暂停/);
+  await timer('focus.start',a);assert.ok(before(execution(),panel));
+  assert.equal(h.query('.today-page header').nextElementSibling.firstElementChild,execution());
+  await timer('focus.pause',a);assert.match(execution().querySelector('h2').textContent,/暂停/);
   await timer('focus.start',b);assert.match(h.query('.today-timer').textContent,/另一项任务/);
-  assert.equal(execution.querySelectorAll('.today-timer').length,2);
+  assert.equal(execution().querySelectorAll('.today-timer').length,2);
   await timer('focus.stop',a);await timer('focus.stop',b);
-  assert.ok(before(panel,execution));assert.equal(h.query('.now-doing'),panel);
+  assert.equal(document.querySelector('.today-now'),null);assert.equal(h.query('.now-doing'),panel);
   assert.equal(input.value,'尚未提交的手记');assert.equal(h.label('先做 手头的等待',panel).getAttribute('aria-pressed'),'true');
-  await h.command({type:'focus.start-unassigned'});assert.ok(before(execution,panel));assert.ok(h.query('.today-timer .unassigned-timer'));assert.equal(input.value,'尚未提交的手记');
+  await h.command({type:'focus.start-unassigned'});assert.ok(before(execution(),panel));assert.ok(h.query('.today-timer .unassigned-timer'));assert.equal(input.value,'尚未提交的手记');
   assert.ok(!h.service.snapshot().state.tasks.some(t=>t.title==='手头的等待'));
  }finally{await h.close();}
 });
@@ -118,7 +118,7 @@ test('Today omits identical time totals but keeps distinct overlap and untimed t
   const first=h.add('第一件工作'),second=h.add('并行工作');effort(h,first,'09:00','09:30');
   await h.mount();assert.match(h.query('.today-progress-stats').textContent,/累计投入 30 分钟/);assert.doesNotMatch(h.query('.today-progress-stats').textContent,/去重覆盖/);
   await h.command({type:'calendar.save',payload:{mode:'effort',taskId:second,start:'2026-10-19T09:15',end:'2026-10-19T09:45'}});
-  let stats=h.query('.today-progress-stats');assert.match(stats.textContent,/累计投入 60 分钟/);assert.match(stats.textContent,/去重覆盖 45 分钟/);
+  let stats=h.query('.today-progress-stats');assert.match(stats.textContent,/累计投入 1 小时/);assert.match(stats.textContent,/去重覆盖 45 分钟/);
   assert.match([...stats.querySelectorAll('[title]')].find(el=>el.textContent.includes('累计投入')).title,/包含并行记录/);
   const overlap=h.service.snapshot().state.sessions.find(session=>session.taskId===second);await h.command({type:'session.delete',payload:{id:overlap.id}});
   assert.doesNotMatch(h.query('.today-progress-stats').textContent,/去重覆盖/);

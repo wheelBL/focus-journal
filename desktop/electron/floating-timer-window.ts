@@ -20,7 +20,7 @@ export class FloatingTimerWindow {
  private mainChanged=()=>{this.visibility.mainChanged();this.state.expanded=false;this.sync();};
  private displayChanged=()=>{this.place();this.sync();};
  constructor(private service:JournalService,private main:BrowserWindow,private changed:()=>void,private reminderVisible:()=>boolean,
-  private icon:string,private file:string,private openJournal:()=>void,private openSession:(id:string)=>void,private log:(event:string,details?:unknown)=>void){
+  private icon:string,private file:string,private openJournal:()=>void,private openSession:(id:string)=>void,private log:(event:string,details?:unknown)=>void,private finished?:(id:string)=>void){
   try{if(existsSync(file))this.position=parseTimerPosition(JSON.parse(readFileSync(file,'utf8')));}catch{/* A stale window position must never block starting the app. */}
   const trusted=(event:Electron.IpcMainInvokeEvent)=>{if(!this.win||event.sender!==this.win.webContents||event.senderFrame!==this.win.webContents.mainFrame)throw new Error('无效的计时签请求。');};
   ipcMain.handle('floating-timer:snapshot',event=>{trusted(event);this.read();return this.state;});
@@ -92,7 +92,9 @@ export class FloatingTimerWindow {
    const timer=this.state.timers.find(t=>t.sessionId===id);if(!timer)throw new Error('这个计时已经结束，请查看当前状态。');
    if((action==='pause'&&timer.paused)||(action==='resume'&&!timer.paused))throw new Error('计时状态已变化，请重试。');
    this.service.execute({meta:{source:'user',entry:'floating.timer'},type:`focus.${action==='stop-rest'?'stop':action}`,payload:{sessionId:id,rest:action==='stop-rest'}});
-   this.changed();this.sync();return;
+   this.changed();
+   if(action==='stop'||action==='stop-rest')this.finished?.(timer.sessionId);
+   this.sync();return;
   }
   const rest=this.state.rest;
   if(action==='review'){

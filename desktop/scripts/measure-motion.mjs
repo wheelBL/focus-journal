@@ -31,11 +31,13 @@ function add(id,parentId,order,itemType='task'){
 add('qa-small',null,0,'group');add('qa-large',null,1,'group');
 add('qa-toggle','qa-small',0);add('qa-start','qa-small',1);
 for(let i=0;i<8;i++)add('qa-child-'+i,'qa-toggle',i);
-for(let i=0;i<73;i++)add('qa-sibling-'+i,'qa-small',2+i);
+for(let i=0;i<72;i++)add('qa-sibling-'+i,'qa-small',2+i);
+add('qa-sibling-72','qa-sibling-68',0);
 for(let i=0;i<1200;i++)add('qa-long-'+i,'qa-large',i);
 state.settings.selectedTaskId='qa-start';
 const store=new SqliteJournalStore(path.join(profile,'journal.sqlite'));try{store.save(state);}finally{store.close();}
-const child=spawn(runtime,[path.join(root,'scripts/measure-motion-renderer.cjs'),version,profile,output,...(preview?['--preview']:[]),...(process.argv.includes('--baseline')?['--baseline']:[])],{stdio:'inherit',windowsHide:true,cwd:root});
+const flags=process.argv.slice(3).filter(argument=>['--preview','--baseline','--flip-limit'].includes(argument));
+const child=spawn(runtime,[path.join(root,'scripts/measure-motion-renderer.cjs'),version,profile,output,...flags],{stdio:'inherit',windowsHide:true,cwd:root});
 const code=await new Promise((resolve,reject)=>{child.once('exit',resolve);child.once('error',reject);});
 if(code!==0||!fs.existsSync(output))throw Error('The isolated Electron benchmark did not exit normally.');
 const result=JSON.parse(fs.readFileSync(output,'utf8'));

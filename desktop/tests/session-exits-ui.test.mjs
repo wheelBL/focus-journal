@@ -5,7 +5,7 @@ import {appDom} from './app-dom.mjs';
 async function freeSession(h){
  await h.mount();await h.click(h.button('先计时'));h.clock.advance(60000);
  await h.click(h.button('暂停'));h.clock.advance(120000);await h.click(h.button('恢复专注'));h.clock.advance(60000);
- await h.click(h.button('结束并补充事项'));return h.service.snapshot().state.sessions.at(-1);
+ await h.click(h.button('结束本次',h.query('.unassigned-timer')));await h.click(h.button('补充事项',h.label('刚结束的计时')));return h.service.snapshot().state.sessions.at(-1);
 }
 const escape=h=>h.action(()=>h.query('dialog').dispatchEvent(new Event('cancel',{cancelable:true})));
 
@@ -90,9 +90,9 @@ for(const flow of ['manual','calendar'])test(`${flow} saves keep the form open o
 
 test('named session summary retains edits on defer and survives external session deletion',async()=>{
  const h=await appDom();try{
-  const taskId=h.add('已关联事项');await h.mount();await h.command({type:'focus.start',payload:{taskId}});h.clock.advance(60000);await h.click(h.button('结束本次',h.query('.task-card')));
+  const taskId=h.add('已关联事项');await h.mount();await h.command({type:'focus.start',payload:{taskId}});h.clock.advance(60000);await h.click(h.button('结束本次',h.query('.task-card')));await h.click(h.button('查看小结',h.label('刚结束的计时')));
   await h.input(h.label('本次推进了什么'),'已完成验证');await escape(h);assert.equal(h.service.snapshot().state.sessions[0].summary,'已完成验证');
-  await h.command({type:'focus.start',payload:{taskId}});h.clock.advance(60000);await h.click(h.button('结束本次',h.query('.task-card')));
+  await h.command({type:'focus.start',payload:{taskId}});h.clock.advance(60000);await h.click(h.button('结束本次',h.query('.task-card')));await h.click(h.button('查看小结',h.label('刚结束的计时')));
   const id=h.service.snapshot().state.sessions.at(-1).id;await h.command({type:'session.delete',payload:{id}});assert.match(h.query('dialog').textContent,/已更新/);await h.click(h.button('返回'));
  }finally{await h.close();}
 });
@@ -103,13 +103,13 @@ test('a saved next step is visible the next day and one click continues the righ
   h.service.execute({type:'item.focus',payload:{id:quote}});
   await h.mount();
   await h.click(h.button('开始 25 分钟',h.query('.today-next')));h.clock.advance(120000);
-  await h.click(h.button('结束本次',h.query('.today-timer')));
+  await h.click(h.button('结束本次',h.query('.today-timer')));await h.click(h.button('查看小结',h.label('刚结束的计时')));
   await h.input(h.label('本次推进了什么'),'前两条报价已核对');
   await h.input(h.label('下次从哪开始'),'先核对第 3 条报价');
   await h.click(h.button('保存进展，稍后填写'));
   const lastQuote=h.service.snapshot().state.sessions.at(-1);
   await h.command({type:'focus.start',payload:{taskId:mail,skipEstimate:true}});h.clock.advance(60000);
-  await h.click(h.button('结束本次',h.query('.today-timer')));
+  await h.click(h.button('结束本次',h.query('.today-timer')));await h.click(h.button('查看小结',h.label('刚结束的计时')));
   await h.input(h.label('本次推进了什么'),'邮件已发');
   await h.click(h.button('保存并休息 5 分钟'));
   assert.equal(h.label('休息剩余时间').textContent,'05:00');
@@ -156,7 +156,7 @@ test('ordinary stop defaults to saving, then the receipt opens that exact sessio
   const task=h.add('审阅文稿');await h.mount();
   assert.equal(document.querySelector('[aria-label="今日完成归属"]'),null);
   const start=()=>h.command({type:'focus.start',payload:{taskId:task,skipEstimate:true}});
-  await start();h.clock.advance(120000);await h.click(h.button('结束本次',h.query('.today-timer')));
+  await start();h.clock.advance(120000);await h.click(h.button('结束本次',h.query('.today-timer')));await h.click(h.button('查看小结',h.label('刚结束的计时')));
   const write=h.label('本次推进了什么');assert.equal(document.activeElement,write);await h.input(write,'保留第一段审阅意见');
   const primary=h.query('dialog .primary');assert.equal(primary.textContent,'保存小结');assert.equal(primary.type,'submit');
   const original=window.journal.command;window.journal.command=async c=>{if(c.type==='session.summary')throw Error('写入失败');return original(c);};

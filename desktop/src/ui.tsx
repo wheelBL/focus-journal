@@ -8,7 +8,12 @@ import {localDate,type Command,type Snapshot,type Task} from '../core/types';
 import {outlineIndex,outlinePath} from '../core/outline';
 export const useWorkspaceJournal=()=>useContext(AppContext);
 export function useJournal(){const context=useContext(AppContext),live=useContext(LiveAppContext);return live??context;}
-export const minuteText=(ms:number)=>ms<60000?(ms<1000?'0 分钟':`${Math.floor(ms/1000)} 秒`):`${Math.round(ms/6000)/10} 分钟`;
+export const minuteText=(ms:number)=>{
+ if(ms<60000)return ms<1000?'0 分钟':`${Math.floor(ms/1000)} 秒`;
+ if(ms<3600000)return `${Math.round(ms/6000)/10} 分钟`;
+ const minutes=Math.round(ms/60000),hours=Math.floor(minutes/60),remainder=minutes%60;
+ return remainder?`${hours} 小时 ${remainder} 分钟`:`${hours} 小时`;
+};
 export const timerText=(ms:number)=>{const seconds=Math.floor(ms/1000);return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;};
 export const timeText=(iso:string|null)=>iso?new Date(iso).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'时间未指定';
 export const localDateTimeInput=(value:string|null|undefined)=>value?`${localDate(value)}T${timeText(value)}`:'';

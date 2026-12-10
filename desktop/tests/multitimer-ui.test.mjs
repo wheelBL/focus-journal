@@ -45,26 +45,26 @@ test('full app concurrent timers keep tree, Today, dock and summaries synchroniz
    assert.equal(service.snapshot().timers.find(t=>t.taskId===b).durationMs,before);assert.equal(service.snapshot().timers.find(t=>t.taskId===a).durationMs,20000);
    await click(label('恢复阅读'));assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);
    clock.advance(5000);await click(button('结束本次',query('.task-inspector')));assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);
-   assert.equal(button('保存并休息 5 分钟',label('结束本次后')).disabled,true);assert.match(label('结束本次后').textContent,/还有 1 个计时器在运行/);await click(button('稍后填写'));
+   await click(button('查看小结',label('刚结束的计时')));assert.equal(button('保存并休息 5 分钟',label('结束本次后')).disabled,true);assert.match(label('结束本次后').textContent,/还有 1 个计时器在运行/);await click(button('稍后填写'));
   });
   await t.test('Today preserves the timeline and controls each active card independently',async()=>{
    await click(label('开始阅读'));await click(label('今日'));
    assert.ok(card('写作'));assert.ok(card('阅读'));assert.equal(document.querySelectorAll('.parallel-hint').length,1);
    await click(button('暂停',card('写作')));assert.ok(service.snapshot().timers.find(t=>t.taskId===a).paused);assert.equal(document.querySelectorAll('.parallel-hint').length,0);
    clock.advance(5000);await click(button('结束并完成任务',card('阅读')));assert.equal(service.snapshot().state.tasks.find(t=>t.id===b).status,'done');assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);
-   await click(label('关闭',query('dialog')));assert.ok(card('写作'));assert.ok(document.querySelector('.session-entry'));
+   assert.equal(document.querySelector('dialog'),null);assert.ok(card('写作'));assert.ok(document.querySelector('.session-entry'));
    await click(button('恢复专注',card('写作')));
   });
   await t.test('an unestimated item can start another timer; the expandable dock controls its own entries',async()=>{
    // Selecting another pending task while a timer is running exposes the normal estimate flow.
-   await click(button('选择重点'));await click(label('加入当前重点 练习',query('.today-focus-picker')));
-   await click(label('开始计时 练习',query('.today-focus-list')));assert.equal(service.snapshot().state.tasks.find(t=>t.id===c).estimateMinutes,null);
+   await click(label('任务'));await click(label('今天做 练习'));await click(label('今日'));
+   await click(button('开始',label('今天做')));assert.equal(service.snapshot().state.tasks.find(t=>t.id===c).estimateMinutes,null);
    assert.equal(service.snapshot().timers.length,2);assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);
    await click(label('日历'));await click(label('管理所有计时器'));assert.equal(document.querySelectorAll('.dock-timer-row').length,2);
    await click(label('暂停练习计时'));assert.ok(service.snapshot().timers.find(t=>t.taskId===c).paused);assert.ok(!service.snapshot().timers.find(t=>t.taskId===a).paused);
-   await click(label('恢复练习计时'));clock.advance(5000);await click(label('结束练习计时'));await click(button('稍后填写'));
+   await click(label('恢复练习计时'));clock.advance(5000);await click(label('结束练习计时'));assert.equal(document.querySelector('dialog'),null);
    assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);const guide=query('.calendar-guide details');await click(query('summary',guide));assert.equal(guide.open,true);assert.match(guide.textContent,/仅真实重叠的时段并排显示，并行投入分别累计/);
-   await click(label('结束写作计时'));await click(button('稍后填写'));assert.equal(service.snapshot().timers.length,0);assert.equal(document.querySelectorAll('.timer-dock').length,0);
+   await click(label('结束写作计时'));assert.equal(document.querySelector('dialog'),null);assert.equal(service.snapshot().timers.length,0);assert.equal(document.querySelectorAll('.timer-dock').length,0);
   });
   await t.test('recovered sessions are visible individually and preserving records across page switches',async()=>{
    service.execute({type:'focus.start',payload:{taskId:a}});service.execute({type:'focus.start',payload:{taskId:c}});clock.advance(5000);service.suspend();await action(()=>changed());
