@@ -68,7 +68,15 @@ export class FloatingTimerWindow {
    if(this.disposed)return;this.read();const win=this.win;if(!win||win.isDestroyed())return;
    if(!this.visible()){win.hide();return;}
    this.place();win.webContents.send('floating-timer:changed',this.state);
-   if(!win.isVisible()){win.showInactive();win.setAlwaysOnTop(true,'floating');}
+   if(!win.isVisible()){
+    // Electron places "floating" below the Windows taskbar, which can drop the native
+    // topmost flag. Keep the strip inside the monitor work area and off the taskbar.
+    const level=process.platform==='win32'?'pop-up-menu':'floating';
+    win.setAlwaysOnTop(true,level);
+    win.showInactive();
+    // Windows can reset the topmost flag as a transparent tool window becomes visible.
+    if(!win.isAlwaysOnTop())win.setAlwaysOnTop(true,level);
+   }
   }).catch(e=>this.log('floating-window-error',String(e)));
  }
  private perform(action:FloatingTimerAction,id?:string){

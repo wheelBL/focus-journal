@@ -81,10 +81,21 @@ module.exports=(dataDir,output,expectedVersion)=>{
   const started=await run(main,`window.journal.command({type:'focus.start-unassigned'})`),id=started.timers.find(t=>!t.paused).sessionId;
   const backdated=await run(main,`window.journal.command({type:'focus.set-start',payload:{sessionId:${JSON.stringify(id)},startedAt:new Date(Date.now()-2400000).toISOString()}})`),adjusted=backdated.timers.find(t=>t.sessionId===id);
   check(Math.abs(adjusted.durationMs-2400000)<2000&&adjusted.durationMs>=adjusted.targetOffsetMs&&adjusted.durationMs-adjusted.targetOffsetMs<2000,'Packaged backfill retains total effort and restarts reminder target');
+  // Give Windows a real keyboard destination while the journal minimizes.
+  // This distinguishes automatic activation from the OS looking for its next window.
+  const typing=new BrowserWindow({width:240,height:120,show:false,title:'QA keyboard target',webPreferences:{sandbox:true,contextIsolation:true}});
+  await typing.loadURL('data:text/html;charset=UTF-8,'+encodeURIComponent('<title>QA keyboard target</title><input aria-label="Draft" autofocus>'));
+  typing.show();typing.focus();
+  await until(()=>typing.isFocused(),'QA keyboard target could not acquire focus before minimizing');
+  let focusLost=false;typing.on('blur',()=>{focusLost=true;});
   await run(main,`window.journal.windowAction('minimize')`);
   await until(()=>BrowserWindow.getAllWindows().some(w=>w.getTitle()==='专注记 · 屏边计时签'&&w.isVisible()),'Packaged strip missing');
   const strip=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='专注记 · 屏边计时签');
-  check(strip.isAlwaysOnTop()&&!strip.isFocused(),'Packaged strip shows inactive on top');
+  await until(()=>strip.isAlwaysOnTop(),'The visible strip never acquired its native topmost level');
+  check(strip.isAlwaysOnTop(),'Packaged strip retains its topmost level');
+  check(!focusLost&&!strip.isFocused()&&typing.isFocused(),'Automatically showing the packaged strip preserves keyboard focus');
+  check(await run(typing,`document.activeElement?.tagName==='INPUT'`),'Draft editor keeps its insertion point while the strip appears');
+  typing.destroy();
   await until(()=>run(strip,`!!window.floatingTimer&&!!document.querySelector('.floating-toggle')`),'Packaged preload missing');
   check(await run(strip,`document.documentElement.dataset.theme==='dark'&&document.documentElement.scrollWidth<=innerWidth`),'Floating timer inherits dark mode without horizontal overflow');
   fs.writeFileSync(path.join(output,'dark-floating.png'),(await strip.webContents.capturePage()).toPNG());
