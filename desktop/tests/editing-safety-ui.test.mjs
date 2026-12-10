@@ -18,7 +18,7 @@ test('rapid capture protects the submitted title and corrected preview until a p
   const savedTitle=h.query('.capture-editor input');await h.input(savedTitle,'修正后的名称');const gate=holdCommand('capture.create');
   await h.key(input,'Enter');assert.equal(input.readOnly,true);assert.equal(h.query('.capture-preview').disabled,true);assert.equal(h.label('快速添加事项').getAttribute('aria-busy'),'true');assert.match(h.query('.capture-toolbar [role=status]').textContent,/正在保存/);
   await h.input(input,'等待时不应接受的新文字');await h.key(input,'Enter');await h.action(()=>input.form.requestSubmit());assert.equal(input.value,'提交的事项 明天截止');assert.equal(gate.calls,1);
-  await h.action(gate.finish);assert.equal(h.service.snapshot().state.tasks.at(-1).title,'修正后的名称');assert.equal(input.value,'');assert.equal(input.readOnly,false);assert.equal(document.activeElement,input);
+  await h.action(gate.finish);assert.equal(h.service.snapshot().state.tasks.at(-1).title,'修正后的名称');assert.equal(input.value,'');assert.equal(input.readOnly,false);assert.ok(document.activeElement===input,'Expected the capture editor to retain keyboard focus');
   gate.restore();await h.input(input,'下一条记录');await h.key(input,'Enter');assert.equal(h.service.snapshot().state.tasks.at(-1).title,'下一条记录');
  }finally{await h.close();}
 });
@@ -27,7 +27,7 @@ test('failed rapid capture keeps text and semantic corrections and permits a sin
  const h=await appDom();try{
   await h.mount();const input=h.label('快速添加事项名称');await h.input(input,'待保存的资料 %参考');await h.click(h.button('修改预览'));await h.input(h.query('.capture-editor input'),'保留的预览修正');
   const gate=holdCommand('capture.create');await h.key(input,'Enter');await h.action(()=>gate.fail('无法写入，请重试'));
-  assert.equal(input.readOnly,false);assert.equal(input.value,'待保存的资料 %参考');assert.equal(h.query('.capture-editor input').value,'保留的预览修正');assert.match(h.query('.semantic-capture [role=alert]').textContent,/无法写入/);assert.equal(document.activeElement,input);
+  assert.equal(input.readOnly,false);assert.equal(input.value,'待保存的资料 %参考');assert.equal(h.query('.capture-editor input').value,'保留的预览修正');assert.match(h.query('.semantic-capture [role=alert]').textContent,/无法写入/);assert.ok(document.activeElement===input,'Expected the capture editor to retain keyboard focus');
   gate.restore();await h.key(input,'Enter');assert.equal(h.service.snapshot().state.tasks.at(-1).title,'保留的预览修正');assert.equal(h.service.snapshot().state.tasks.length,2);
  }finally{await h.close();}
 });

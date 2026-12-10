@@ -1,5 +1,5 @@
 import {shiftDate} from '../core/types';
-import {minuteInput} from './calendar-selection';
+import {minuteInput,selectionRange} from './calendar-selection';
 import {calendarTimeSpan} from './calendar-time';
 
 const minute=60_000;
@@ -26,6 +26,7 @@ export type CalendarDayAxis=ReturnType<typeof calendarDayAxis>;
 export function axisTime(axis:CalendarDayAxis,elapsed:number){return axis.special?new Date(axis.start+elapsed*minute).toISOString():minuteInput(axis.day,elapsed);}
 export function axisLabel(axis:CalendarDayAxis,time:string){return axis.special?calendarTimeSpan(time,null):time.slice(11);}
 export function axisRange(axis:CalendarDayAxis,anchor:number,edge:number){
+ if(!axis.special)return selectionRange(axis.day,anchor,edge);
  const from=Math.min(anchor,edge),to=Math.min(axis.length,Math.max(anchor,edge)+(anchor===edge?15:0));
  return {from,to,start:axisTime(axis,from),end:axisTime(axis,to)};
 }

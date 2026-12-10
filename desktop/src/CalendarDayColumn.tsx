@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {axisRange,axisTime,axisLabel,type CalendarDayAxis} from './calendar-axis';
+import {slotMinute} from './calendar-selection';
 
 interface Props {axis:CalendarDayAxis;inlineTicks:boolean;hourHeight:number;now:string;onRange:(start:string,end:string)=>void;onReminder:(at:string)=>void;children:React.ReactNode}
 export function CalendarDayColumn({axis,inlineTicks,hourHeight,now,onRange,onReminder,children}:Props){
  const {day,length}=axis;const pixels=(elapsed:number)=>elapsed/length*24*hourHeight;
- const pointerMinute=(y:number,h:number,end=false)=>Math.max(0,Math.min(length-(end?0:15),Math.round(y/Math.max(h,1)*length/15)*15));
+ const pointerMinute=(y:number,h:number,end=false)=>slotMinute(y,h,length,end);
  const ref=useRef<HTMLDivElement>(null),drag=useRef<{id:number;anchor:number;edge:number;y:number;startY:number;moved:boolean}|null>(null);
  const [range,setRange]=useState<ReturnType<typeof axisRange>|null>(null);
  const lastMinute=useRef<number|null>(null),[keyboard,setKeyboard]=useState<{anchor:number;edge:number}|null>(null);

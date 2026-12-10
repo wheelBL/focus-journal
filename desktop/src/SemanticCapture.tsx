@@ -56,13 +56,15 @@ export function SemanticCapture({data,run,parentId,onSaved,onSavingChange,allowS
   setValidation('');onSavingChange?.(true);
   const host=window;
   try{
-   await perform(async()=>{
+   const refocus=()=>{if(mounted.current&&live.current.signature===signature&&(document.activeElement===document.body||ref.current?.closest('form')?.contains(document.activeElement)))ref.current?.focus();};
+   const ok=await perform(async()=>{
     const result=await run({type:'capture.create',payload:{destination:model.destination,...parentId!==undefined?{parentId}:{},draft:{...model.draft,...initialReminder&&!model.draft.remindAt?{remindAt:new Date(initialReminder).toISOString()}:{}},start}});
     if(storageKey)try{if(host.localStorage.getItem(storageKey)===signature)host.localStorage.removeItem(storageKey);}catch{/* A successful journal write does not need web storage. */}
     // Re-focus only the originating editor when the user is still in it or the document body.
-    if(mounted.current&&live.current.signature===signature&&(document.activeElement===document.body||ref.current?.closest('form')?.contains(document.activeElement)))ref.current?.focus();
+    refocus();
     host.dispatchEvent(new CustomEvent('journal:capture-committed',{detail:{key,signature,result}}));
    });
+   if(!ok)refocus();
   }finally{if(mounted.current)live.current.onSavingChange?.(false);}
  };
  useEffect(()=>{if(storageKey)try{if(raw)window.localStorage.setItem(storageKey,encodeCaptureDraft(model.persistent));else window.localStorage.removeItem(storageKey);}catch{/* A full or unavailable UI cache must not prevent saving the actual record. */}},[model.persistent,raw,storageKey]);

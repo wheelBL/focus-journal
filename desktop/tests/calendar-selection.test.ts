@@ -4,6 +4,7 @@ import {JournalService} from '../core/service';
 import {emptyState,taskMs,sessionMsOnDate,type JournalState} from '../core/types';
 import {calendarEntries} from '../src/calendar-layout';
 import {calendarTimeSpan} from '../src/calendar-time';
+import {calendarDayAxis,axisRange} from '../src/calendar-axis';
 import {calendarInputTime,calendarOffsetLabel,defaultCalendarInstants,defaultCalendarRange,selectionRange,slotMinute} from '../src/calendar-selection';
 process.env.TZ='Asia/Shanghai';
 class Store{path='calendar test';state=emptyState();fail=false;load(){return structuredClone(this.state);}save(s:JournalState){if(this.fail)throw Error('disk full');this.state=structuredClone(s);}close(){}}
@@ -75,8 +76,11 @@ test('toolbar and edited local times retain the right occurrence through a DST t
   assert.equal(calendarTimeSpan(at(day+'T10:00-05:00'),null),'10:00');
   assert.deepEqual(defaultCalendarInstants(day,day+'T01:10:42-05:00','effort'),{start:at(day+'T01:40-04:00'),end:at(day+'T01:10-05:00')});
   assert.equal(calendarInputTime('2026-03-08T02:15').iso,null);
+  const spring=calendarDayAxis('2026-03-08');assert.equal(spring.length,1380);assert.ok(!spring.ticks.some(t=>t.label==='02:00'));
+  assert.equal(spring.ticks.find(t=>t.label==='10:00')?.minute,540);assert.equal(axisRange(spring,105,135).end,at('2026-03-08T03:15-04:00'));
   process.env.TZ='Australia/Lord_Howe';
   const halfHour=calendarInputTime('2026-04-05T01:45').choices;
   assert.equal(halfHour.length,2);assert.equal(Date.parse(halfHour[1])-Date.parse(halfHour[0]),30*60_000);
+  const halfAxis=calendarDayAxis('2026-04-05');assert.equal(halfAxis.length,1470);assert.equal(axisRange(halfAxis,135,150).start,halfHour[1]);
  }finally{if(zone)process.env.TZ=zone;else delete process.env.TZ;}
 });
