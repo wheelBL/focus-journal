@@ -2,17 +2,31 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {appDom} from './app-dom.mjs';
 
-test('a late quick-capture receipt preserves the next draft and its keyboard focus after navigation',async()=>{
+test('quick capture keeps a pending write and its receipt across navigation without moving focus',async()=>{
  const h=await appDom(),command=window.journal.command;let finish;
  const gate=new Promise(resolve=>{finish=resolve;});
  window.journal.command=async c=>{if(c.type==='capture.create')await gate;return command(c);};
  try{
   await h.mount();await h.input(h.label('快速添加事项名称'),'提交的第一条');await h.key(h.label('快速添加事项名称'),'Enter');
   await h.click(h.label('任务'));await h.click(h.label('今日'));
-  const next=h.label('快速添加事项名称');await h.input(next,'继续写的第二条');await h.action(()=>next.focus());
-  await h.action(()=>finish());assert.equal(document.activeElement,next);assert.equal(next.value,'继续写的第二条');
+  const next=h.label('快速添加事项名称');assert.equal(next.readOnly,true);assert.equal(next.value,'提交的第一条');
+  const other=h.label('现在正在做什么');await h.action(()=>other.focus());await h.action(()=>finish());
+  assert.ok(document.activeElement===other);assert.equal(next.value,'');assert.match(h.query('.capture-receipt').textContent,/提交的第一条/);
   assert.equal(h.service.snapshot().state.tasks.filter(item=>item.title==='提交的第一条').length,1);
-  await h.click(h.label('任务'));await h.click(h.label('今日'));assert.equal(h.label('快速添加事项名称').value,'继续写的第二条');
+  await h.input(next,'继续写的第二条');await h.click(h.label('任务'));await h.click(h.label('今日'));assert.equal(h.label('快速添加事项名称').value,'继续写的第二条');
+ }finally{finish();await h.close();}
+});
+
+test('a failed quick capture can be retried from the same draft after leaving and returning',async()=>{
+ const h=await appDom(),command=window.journal.command;let finish,fail=true;
+ const gate=new Promise(resolve=>{finish=resolve;});
+ window.journal.command=async c=>{if(c.type==='capture.create'&&fail){await gate;throw Error('模拟写入失败');}return command(c);};
+ try{
+  await h.mount();await h.input(h.label('快速添加事项名称'),'不能丢的记录');await h.key(h.label('快速添加事项名称'),'Enter');
+  await h.click(h.label('任务'));await h.action(()=>finish());await h.click(h.label('今日'));
+  assert.equal(h.label('快速添加事项名称').value,'不能丢的记录');assert.match(h.query('.semantic-capture').textContent,/模拟写入失败/);
+  fail=false;await h.key(h.label('快速添加事项名称'),'Enter');assert.equal(h.label('快速添加事项名称').value,'');
+  assert.equal(h.service.snapshot().state.tasks.filter(i=>i.title==='不能丢的记录').length,1);
  }finally{finish();await h.close();}
 });
 

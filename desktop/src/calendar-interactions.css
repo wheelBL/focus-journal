@@ -38,3 +38,7 @@
 .calendar-compact-entry{display:flex;gap:8px;align-items:center;padding:5px 8px;border:1px solid var(--calendar-color);border-left:3px solid var(--calendar-color);border-radius:4px;max-width:100%;min-height:32px}
 .calendar-compact-entry strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}.calendar-compact-entry span{font-size:11px;white-space:nowrap}
 .calendar-delete-confirm{padding:12px;border:1px solid color-mix(in srgb,var(--danger) 40%,var(--line));background:color-mix(in srgb,var(--danger) 6%,var(--surface));border-radius:6px}
+.calendar-dst-tick{position:absolute;inset:2px auto auto 2px;white-space:nowrap;font-size:9px;line-height:1.1;color:var(--muted);font-variant-numeric:tabular-nums;pointer-events:none}
+.calendar-dst-records{position:absolute;inset:0 0 0 min(36%,36px);pointer-events:none}
+.calendar-dst-records>button{pointer-events:auto}
+.calendar-dst-day{font-size:inherit;font-weight:normal;white-space:nowrap}

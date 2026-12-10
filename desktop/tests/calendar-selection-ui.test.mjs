@@ -2,6 +2,26 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {appDom} from './app-dom.mjs';
 const pointer=(h,el,type,y)=>h.action(()=>{const e=new MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientY:y});Object.defineProperty(e,'pointerId',{value:1});el.dispatchEvent(e);});
+test('the repeated day uses the same local ticks for records, now, double-clicks, keyboard and month labels',async()=>{
+ const original=process.env.TZ;process.env.TZ='America/New_York';let h;
+ try{
+  h=await appDom();const iso=s=>new Date('2026-11-01T'+s).toISOString();h.clock.time=Date.parse(iso('01:10-05:00'));
+  for(const [title,at] of [['第一轮提醒','01:15-04:00'],['第二轮提醒','01:15-05:00']])h.service.execute({type:'reminder.create',payload:{title,at:iso(at),rule:null}});
+  h.service.execute({type:'calendar.save',payload:{mode:'event',title:'十点例会',start:iso('10:00-05:00'),end:iso('10:30-05:00')}});
+  await h.mount();await h.click(h.label('日历'));
+  const column=h.query('.day-column[data-dst-axis]'),px=m=>m/1500*1152,tick=[...column.querySelectorAll('.hour-line')].find(el=>el.textContent==='10:00');
+  assert.ok(Math.abs(parseFloat(tick.style.top)-parseFloat(h.query('.calendar-event[aria-label^="十点例会"]',column).style.top))<0.001);
+  assert.equal(column.querySelectorAll('.calendar-dst-tick[title*="01:00 (UTC"]').length,2);
+  assert.ok(Math.abs(parseFloat(h.query('.calendar-now-line',column).style.top)-px(130))<0.001);
+  column.getBoundingClientRect=()=>({top:0,height:1152});
+  await h.action(()=>column.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientY:px(135)})));
+  assert.equal(h.label('提醒时间的重复时刻').value,iso('01:15-05:00'));await h.click(h.button('取消'));
+  await h.key(column,'Home');for(let i=0;i<9;i++)await h.key(column,'ArrowDown');await h.key(column,'Enter');
+  assert.equal(h.label('提醒时间的重复时刻').value,iso('01:15-05:00'));await h.click(h.button('取消'));
+  await h.click(h.button('月'));const items=[...document.querySelectorAll('.month-reminder')].map(el=>el.textContent);
+  assert.ok(items.some(v=>v.includes('01:15 (UTC-04:00)')&&v.includes('第一轮提醒')));assert.ok(items.some(v=>v.includes('01:15 (UTC-05:00)')&&v.includes('第二轮提醒')));
+ }finally{if(h)await h.close();if(original===undefined)delete process.env.TZ;else process.env.TZ=original;}
+});
 test('DST toolbar saves exact effort, reminder and event instants and permits choosing a repeated hour',async()=>{
  const zone=process.env.TZ;process.env.TZ='America/New_York';let h;
  try{

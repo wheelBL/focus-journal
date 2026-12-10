@@ -141,13 +141,34 @@ test('organize locks, errors and drafts are scoped to one journal even when ids 
  }finally{await h.close();}
 });
 
-test('late Inbox capture receipts keep a newer capture draft entered after returning',async()=>{
+test('Inbox capture shows the same in-flight draft and opens the committed item after remount',async()=>{
  const h=await harness();let release;h.intercept(c=>c.type==='capture.create'?new Promise(ok=>release=ok):undefined);
  try{
   await h.mount('Inbox');await h.click(h.button('记录到收件箱'));await h.input(h.label('捕获内容名称'),'捕获 A');await h.click(h.button('保存到收件箱'));
-  await h.show('Notes');await h.show('Inbox');await h.input(h.label('捕获内容名称'),'新草稿 B');await h.action(()=>release());
-  assert.equal(h.label('捕获内容名称').value,'新草稿 B');
-  assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='捕获 A').length,1);assert.equal(h.service.snapshot().state.tasks.some(t=>t.title==='新草稿 B'),false);
+  await h.show('Notes');await h.show('Inbox');assert.equal(h.label('捕获内容名称').matches(':disabled'),true);
+  await h.action(()=>release());assert.equal(h.label('收件箱条目名称').value,'捕获 A');
+  await h.click(h.button('记录到收件箱'));await h.input(h.label('捕获内容名称'),'新草稿 B');await h.show('Notes');await h.show('Inbox');assert.equal(h.label('捕获内容名称').value,'新草稿 B');
+  assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='捕获 A').length,1);
+ }finally{await h.close();}
+});
+
+for(const [module,open,field,save,command] of [
+ ['Inbox','记录到收件箱','捕获内容名称','保存到收件箱','capture.create'],
+ ['Notes','新增笔记','笔记名称','保存笔记','capture.create'],
+ ['Reminders','新增提醒','提醒名称','保存提醒','reminder.create']
+])test(module+' creation keeps its submitted draft and retry after navigating away during a failed write',async()=>{
+ const h=await harness();let reject;h.intercept(c=>c.type===command?new Promise((_,fail)=>reject=fail):undefined);
+ const away=module==='Notes'?'Inbox':'Notes';
+ try{
+  await h.mount(module);await h.click(h.button(open));await h.input(h.label(field),'第一份输入');
+  if(module==='Reminders')await h.input(h.label('提醒时间'),'2026-11-04T09:00');
+  await h.click(h.button(save));await h.show(away);await h.show(module);assert.equal(h.label(field).matches(':disabled'),true);
+  await h.input(h.label(field),'覆盖不了先前的草稿');assert.equal(h.label(field).value,'第一份输入');
+  await h.action(()=>reject(Error('虚构的存储错误')));await h.show(away);await h.show(module);
+  assert.equal(h.label(field).value,'第一份输入');assert.equal(h.label(field).matches(':disabled'),false);
+  assert.match(h.query('form[aria-busy] [role=alert]').textContent,/虚构的存储错误/);
+  h.intercept(null);await h.click(h.button(save));assert.equal(h.service.snapshot().state.tasks.filter(x=>x.title==='第一份输入').length,1);
+  assert.equal(h.commands.filter(c=>c.type===command).length,2);
  }finally{await h.close();}
 });
 
@@ -232,10 +253,12 @@ test('each module restores its unfinished creation form and scope when returning
  }finally{await h.close();}
 });
 
-test('a late creation result clears its saved form but preserves a newer creation draft',async()=>{
- const h=await harness();let release;h.intercept(command=>command.type==='capture.create'?new Promise(resolve=>{release=resolve;}):undefined);
- try{await h.mount('Notes');await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'后台完成笔记');await h.click(h.button('保存笔记'));await h.show('Inbox');await h.action(()=>release());await h.show('Notes');assert.equal(document.querySelector('form[aria-label="新增笔记"]'),null);assert.equal(h.label('笔记名称').value,'后台完成笔记');
- await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'第二次提交');await h.click(h.button('保存笔记'));await h.show('Inbox');await h.show('Notes');await h.input(h.label('笔记名称'),'更晚的新草稿');await h.action(()=>release());assert.ok(document.querySelector('form[aria-label="新增笔记"]'));assert.equal(h.label('笔记名称').value,'更晚的新草稿');assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='第二次提交').length,1);
+test('a late Note creation clears its saved form and preserves a draft created in a different scope',async()=>{
+ const h=await harness(),group=h.group('另外分组');let release;h.intercept(command=>command.type==='capture.create'?new Promise(resolve=>{release=resolve;}):undefined);
+ try{
+  await h.mount('Notes');await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'后台完成笔记');await h.click(h.button('保存笔记'));await h.show('Inbox');await h.action(()=>release());await h.show('Notes');assert.equal(document.querySelector('form[aria-label="新增笔记"]'),null);assert.equal(h.label('笔记名称').value,'后台完成笔记');
+  await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'第二次提交');await h.click(h.button('保存笔记'));await h.scope(group);await h.click(h.button('新增笔记'));await h.input(h.label('笔记名称'),'另一个范围的草稿');
+  await h.action(()=>release());assert.ok(document.querySelector('form[aria-label="新增笔记"]'));assert.equal(h.label('笔记名称').value,'另一个范围的草稿');assert.equal(h.service.snapshot().state.tasks.filter(t=>t.title==='第二次提交').length,1);
  }finally{await h.close();}
 });
 

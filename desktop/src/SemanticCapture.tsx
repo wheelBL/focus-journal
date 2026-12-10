@@ -1,6 +1,7 @@
 import {resolveCaptureParent,type CaptureDestination} from '../core/capture-destination';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {useCaptureDraft} from './useCaptureDraft';
+import {useCaptureWrite} from './useCaptureWrite';
 import {decodeCaptureDraft,encodeCaptureDraft} from './capture-draft-storage';
 import {itemTypeLabels,type ItemType} from '../core/item-kind';
 import {outlineIndex,outlinePath} from '../core/outline';
@@ -31,42 +32,39 @@ export function CapturePreview({model,data,parentId,destination=model.destinatio
  {problems.map(error=><p className="capture-error" role="alert" key={error}>{error}</p>)}{model.hints.map(h=><small className="capture-hint" key={h}>{h}</small>)}
  </fieldset>;
 }
-const captureWrites=new WeakMap<Window,Set<string>>();
 export function SemanticCapture({data,run,parentId,onSaved,onSavingChange,allowStart=false,initialReminder,storageKey,showDefaultDestination=false,autoFocus=false}:{data:Snapshot;run:(c:Command)=>Promise<Snapshot>;parentId?:string|null;onSaved?:(s:Snapshot)=>void;onSavingChange?:(saving:boolean)=>void;allowStart?:boolean;initialReminder?:string;storageKey?:string;showDefaultDestination?:boolean;autoFocus?:boolean}){
  const [restored]=useState(()=>{try{return decodeCaptureDraft(storageKey?window.localStorage.getItem(storageKey):null,data.now);}catch{return decodeCaptureDraft(null,data.now);}});
- const [raw,setRaw]=useState(restored.raw),[error,setError]=useState(''),[saving,setSaving]=useState(false),pending=useRef(false),ref=useRef<HTMLTextAreaElement>(null);
- const model=useCaptureDraft(raw,data.now,'task',restored);
- const signature=useMemo(()=>encodeCaptureDraft(model.persistent),[model.persistent]);
- const live=useRef({signature,model,onSaved});live.current={signature,model,onSaved};
+ const [raw,setRaw]=useState(restored.raw),[validation,setValidation]=useState(''),ref=useRef<HTMLTextAreaElement>(null);
+ const key=storageKey??JSON.stringify(['semantic',data.dataPath,parentId??null]);
+ const {saving,error:saveError,locked,perform,clearError}=useCaptureWrite(key),error=validation||saveError;
+ const model=useCaptureDraft(raw,data.now,'task',restored),signature=useMemo(()=>encodeCaptureDraft(model.persistent),[model.persistent]);
+ const live=useRef({signature,model,onSaved,onSavingChange});live.current={signature,model,onSaved,onSavingChange};
  const mounted=useRef(false);
  useEffect(()=>{
   mounted.current=true;
   const consume=(event:Event)=>{
-   const receipt=(event as CustomEvent<{key:string;signature:string}>).detail;
-   if(storageKey&&receipt?.key===storageKey&&live.current.signature===receipt.signature){setRaw('');live.current.model.reset();}
+   const receipt=(event as CustomEvent<{key:string;signature:string;result:Snapshot}>).detail;
+   if(receipt?.key!==key||live.current.signature!==receipt.signature)return;
+   setRaw('');live.current.model.reset();setValidation('');live.current.onSaved?.(receipt.result);
   };
   window.addEventListener('journal:capture-committed',consume);
   return ()=>{mounted.current=false;window.removeEventListener('journal:capture-committed',consume);};
- },[storageKey]);
+ },[key]);
  const save=async(start=false)=>{
-  if(pending.current||!raw.trim())return;
-  if(model.errors.length){setError(model.errors.join(' '));return;}
-  // A remounted editor may continue with a different draft while the original write finishes.
-  const key=JSON.stringify([storageKey??null,signature]),host=window;
-  let writes=captureWrites.get(host);if(!writes){writes=new Set();captureWrites.set(host,writes);}
-  if(writes.has(key))return;
-  writes.add(key);pending.current=true;setSaving(true);onSavingChange?.(true);setError('');
+  if(locked()||!raw.trim())return;
+  if(model.errors.length){setValidation(model.errors.join(' '));return;}
+  setValidation('');onSavingChange?.(true);
+  const host=window;
   try{
-   const result=await run({type:'capture.create',payload:{destination:model.destination,...parentId!==undefined?{parentId}:{},draft:{...model.draft,...initialReminder&&!model.draft.remindAt?{remindAt:new Date(initialReminder).toISOString()}:{}},start}});
-   const isCurrent=mounted.current&&live.current.signature===signature;
-   if(storageKey){
-    try{if(host.localStorage.getItem(storageKey)===signature)host.localStorage.removeItem(storageKey);}catch{/* Storage can be unavailable. */}
-    host.dispatchEvent(new CustomEvent('journal:capture-committed',{detail:{key:storageKey,signature}}));
-   }else if(isCurrent){setRaw('');live.current.model.reset();}
-   if(isCurrent){if(ref.current?.closest('form')?.contains(document.activeElement))ref.current?.focus();live.current.onSaved?.(result);}
-  }catch(e){if(mounted.current)setError((e as Error).message);}
-  finally{writes.delete(key);pending.current=false;if(mounted.current){setSaving(false);onSavingChange?.(false);}}
+   await perform(async()=>{
+    const result=await run({type:'capture.create',payload:{destination:model.destination,...parentId!==undefined?{parentId}:{},draft:{...model.draft,...initialReminder&&!model.draft.remindAt?{remindAt:new Date(initialReminder).toISOString()}:{}},start}});
+    if(storageKey)try{if(host.localStorage.getItem(storageKey)===signature)host.localStorage.removeItem(storageKey);}catch{/* A successful journal write does not need web storage. */}
+    // Re-focus only the originating editor when the user is still in it or the document body.
+    if(mounted.current&&live.current.signature===signature&&(document.activeElement===document.body||ref.current?.closest('form')?.contains(document.activeElement)))ref.current?.focus();
+    host.dispatchEvent(new CustomEvent('journal:capture-committed',{detail:{key,signature,result}}));
+   });
+  }finally{if(mounted.current)live.current.onSavingChange?.(false);}
  };
  useEffect(()=>{if(storageKey)try{if(raw)window.localStorage.setItem(storageKey,encodeCaptureDraft(model.persistent));else window.localStorage.removeItem(storageKey);}catch{/* A full or unavailable UI cache must not prevent saving the actual record. */}},[model.persistent,raw,storageKey]);
- return <form className="semantic-capture" aria-label="快速添加事项" aria-busy={saving} onSubmit={e=>{e.preventDefault();void save();}}><textarea ref={ref} rows={Math.max(2,Math.min(6,raw.split(/\r?\n/).length))} autoFocus={autoFocus} maxLength={2000} value={raw} readOnly={saving} autoComplete="off" aria-label="快速添加事项名称" placeholder="写下一件事；- 笔记，o 事件…" onChange={e=>{if(!pending.current){setRaw(e.target.value);setError('');}}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void save();}}}/><CapturePreview model={model} data={data} parentId={parentId} onDestinationChange={model.setDestination} show={!!raw.trim()} showDefaultDestination={showDefaultDestination} disabled={saving}/>{initialReminder&&!model.draft.remindAt&&<p className="info-line">提醒 · {initialReminder.replace('T',' ')}</p>}{error&&<p role="alert" className="capture-error">{error}</p>}<div className="capture-toolbar"><small role="status">{saving?'正在保存…':'Enter 保存 · Shift+Enter 记正文'}</small><div className="actions"><Button type="submit" disabled={saving||!raw.trim()}>{saving?'正在保存…':'保存记录'}</Button>{allowStart&&model.draft.itemType==='task'&&<Button primary type="button" disabled={saving||!raw.trim()} onClick={()=>void save(true)}>保存并开始</Button>}</div></div><details className="capture-syntax"><summary>快速记录语法</summary><p>. 事项　- 笔记　o 事件</p><p>#项目/子项　%自定义标签</p><p>明天开始　周五17:00截止　周五16:00提醒　估计50分钟</p><p>o 明天14:00-15:00 团队交流</p><p>首行识别名称与属性，换行后的正文原样保留。日期截止不包含当天；引号中的内容保持原文。</p></details></form>;
+ return <form className="semantic-capture" aria-label="快速添加事项" aria-busy={saving} onSubmit={e=>{e.preventDefault();void save();}}><textarea ref={ref} rows={Math.max(2,Math.min(6,raw.split(/\r?\n/).length))} autoFocus={autoFocus} maxLength={2000} value={raw} readOnly={saving} autoComplete="off" aria-label="快速添加事项名称" placeholder="写下一件事；- 笔记，o 事件…" onChange={e=>{if(!locked()){setRaw(e.target.value);setValidation('');clearError();}}} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void save();}}}/><CapturePreview model={model} data={data} parentId={parentId} onDestinationChange={model.setDestination} show={!!raw.trim()} showDefaultDestination={showDefaultDestination} disabled={saving}/>{initialReminder&&!model.draft.remindAt&&<p className="info-line">提醒 · {initialReminder.replace('T',' ')}</p>}{error&&<p role="alert" className="capture-error">{error}</p>}<div className="capture-toolbar"><small role="status">{saving?'正在保存…':'Enter 保存 · Shift+Enter 记正文'}</small><div className="actions"><Button type="submit" disabled={saving||!raw.trim()}>{saving?'正在保存…':'保存记录'}</Button>{allowStart&&model.draft.itemType==='task'&&<Button primary type="button" disabled={saving||!raw.trim()} onClick={()=>void save(true)}>保存并开始</Button>}</div></div><details className="capture-syntax"><summary>快速记录语法</summary><p>. 事项　- 笔记　o 事件</p><p>#项目/子项　%自定义标签</p><p>明天开始　周五17:00截止　周五16:00提醒　估计50分钟</p><p>o 明天14:00-15:00 团队交流</p><p>首行识别名称与属性，换行后的正文原样保留。日期截止不包含当天；引号中的内容保持原文。</p></details></form>;
 }

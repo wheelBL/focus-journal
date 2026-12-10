@@ -1,3 +1,4 @@
+import {useCaptureWrite,useCaptureReceipt} from './useCaptureWrite';
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import type {JournalState,Recurrence,Snapshot,Task} from '../core/types';
 import {inboxItems} from '../core/inbox-review';
@@ -182,10 +183,11 @@ function InboxBody({label,value,onChange}:{label:string;value:string;onChange:(n
  </details>;
 }
 function InboxCapture({onClose,onSaved}:{onClose:()=>void;onSaved:(id:string)=>void}){
- const {data,run,busy}=useWorkspaceJournal(),[draft,setDraft]=useContentMemory(`journal.inbox-capture.${data.dataPath}`,{title:'',description:'',itemType:'task' as 'task'|'note'}),[saving,setSaving]=useState(false),[error,setError]=useState(''),pending=useRef(false),mounted=useRef(true);
- useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
- const save=async()=>{if(pending.current||busy||!draft.title.trim())return;pending.current=true;setSaving(true);setError('');try{const result=await run({type:'capture.create',payload:{destination:'inbox',draft:{...draft,parentQuery:null,tagNames:[],plannedDate:null,dueAt:null,estimateMinutes:null,remindAt:null,eventAt:null,eventEnd:null}}}),added=result.commandResult?.createdItemIds[0];let unchanged=false;setDraft(previous=>{unchanged=JSON.stringify(previous)===JSON.stringify(draft);return unchanged?{title:'',description:'',itemType:'task'}:previous;});if(unchanged&&added)onSaved(added);}catch(e){if(mounted.current)setError((e as Error).message);}finally{pending.current=false;if(mounted.current)setSaving(false);}};
- const formKeys=useInboxFormKeys(save,()=>{if(!pending.current)onClose();});
+ const {data,run,busy}=useWorkspaceJournal(),key=`journal.inbox-capture.${data.dataPath}`,[draft,updateDraft]=useContentMemory(key,{title:'',description:'',itemType:'task' as 'task'|'note'});
+ const {saving,error,locked,perform,clearError}=useCaptureWrite(key),deliver=useCaptureReceipt(key,onSaved);
+ const setDraft=(value:typeof draft)=>{if(!locked()){clearError();updateDraft(value);}};
+ const save=async()=>{if(busy||!draft.title.trim())return;await perform(async()=>{const result=await run({type:'capture.create',payload:{destination:'inbox',draft:{...draft,parentQuery:null,tagNames:[],plannedDate:null,dueAt:null,estimateMinutes:null,remindAt:null,eventAt:null,eventEnd:null}}}),added=result.commandResult?.createdItemIds[0];let unchanged=false;updateDraft(previous=>{unchanged=JSON.stringify(previous)===JSON.stringify(draft);return unchanged?{title:'',description:'',itemType:'task'}:previous;});if(unchanged&&added)deliver(added);});};
+ const formKeys=useInboxFormKeys(save,()=>{if(!locked())onClose();});
  return <form className="content-new-form" aria-label="记录到收件箱" aria-busy={saving} {...formKeys}><h2>记录到收件箱</h2><fieldset disabled={saving}><Field label="名称"><input autoFocus required maxLength={120} aria-label="捕获内容名称" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></Field><Field label="内容类型"><select aria-label="捕获内容类型" value={draft.itemType} onChange={e=>setDraft({...draft,itemType:e.target.value as 'task'|'note'})}><option value="task">任务</option><option value="note">笔记</option></select></Field><InboxBody label="捕获内容正文" value={draft.description} onChange={description=>setDraft({...draft,description})}/>{error&&<p role="alert" className="form-error">{error}</p>}<div className="actions"><Button type="submit" primary disabled={busy||saving||!draft.title.trim()}>{saving?'正在保存…':'保存到收件箱'}</Button><Button type="button" subtle disabled={saving} onClick={onClose}>返回整理</Button></div></fieldset></form>;
 }
 export default Inbox;

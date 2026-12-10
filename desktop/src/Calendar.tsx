@@ -2,13 +2,14 @@ import {useCalendarActions} from './CalendarActions';
 import {CalendarTimeEntry,type CalendarEntryPresentation} from './CalendarEntry';
 import {CalendarShortRecords} from './CalendarShortRecords';
 import {defaultCalendarInstants} from './calendar-selection';
-import {calendarEntryKey} from './calendar-time';
+import {calendarEntryKey,calendarTimeSpan} from './calendar-time';
+import {calendarDayAxis,regularCalendarTicks} from './calendar-axis';
 import {sessionTitle} from '../core/session-label';
 import React,{useState,useRef,useEffect,useMemo,useCallback,useContext} from 'react';
 import {ClockContext} from './JournalClock';
 import {WorkspaceContext} from './WorkspaceContext';
 import {Add20Regular,Clock20Regular,ChevronLeft20Regular,ChevronRight20Regular,CalendarDay20Regular,CalendarWeekStart20Regular,CalendarMonth20Regular} from '@fluentui/react-icons';
-import {useWorkspaceJournal,Button,minuteText,timeText,dateLabel} from './ui';
+import {useWorkspaceJournal,Button,minuteText,dateLabel} from './ui';
 import {localDate,shiftDate,type Session} from '../core/types';
 import {reminderTime} from '../core/item-reminders';
 import {calendarRange,calendarSessionDays,partition,type CalendarEntry} from './calendar-layout';
@@ -39,6 +40,7 @@ export function Calendar(){
   titleFor:entry=>entry.kind==='effort'?(entry.session.taskId===null?'未关联事项':titles.get(entry.session.taskId)??'事项'):entry.task.title
  }),[actions,colorStyle,dialog,titles]);
  const dates=useMemo(()=>{const weekday=(new Date(`${date}T12:00:00`).getDay()+6)%7,weekStart=shiftDate(date,-weekday);return mode==='day'?[date]:Array.from({length:7},(_,i)=>shiftDate(weekStart,i));},[date,mode]);
+ const axes=useMemo(()=>new Map(dates.map(d=>[d,calendarDayAxis(d)])),[dates]);
  const monthDates=useMemo(()=>{const start=date.slice(0,8)+'01',weekday=(new Date(`${start}T12:00:00`).getDay()+6)%7;return Array.from({length:42},(_,i)=>shiftDate(start,i-weekday));},[date]);
  const rangeDates=mode==='month'?monthDates:dates;
  const today=localDate(data.now);
@@ -62,9 +64,10 @@ export function Calendar(){
   }
   return [day,{...past,totalMs:past.totalMs+live.totalMs,unknown:[...past.unknown,...live.unknown],entries}] as const;
  })),[historical,active,rangeDates,mode]);
+ const nowHour=(timestamp:string)=>{const t=new Date(timestamp),axis=axes.get(localDate(t))??calendarDayAxis(localDate(t));return axis.special?(t.getTime()-axis.start)/60000/axis.length*24:t.getHours()+t.getMinutes()/60;};
  const defaultHour=useMemo(()=>{
   const today=localDate(data.now);
-  if(dates.includes(today)){const time=new Date(data.now);return Math.max(0,time.getHours()+time.getMinutes()/60-1);}
+  if(dates.includes(today))return Math.max(0,nowHour(data.now)-1);
   for(const day of dates){const first=days.get(day)?.entries.find(entry=>entry.kind==='effort');if(first)return Math.max(0,first.top/48-0.5);}
   for(const day of dates){const first=days.get(day)?.entries[0];if(first)return Math.max(0,first.top/48-0.5);}
   return 7;
@@ -75,10 +78,10 @@ export function Calendar(){
  useEffect(()=>writeLocal('journal.calendar.mode',mode),[mode]);
  useEffect(()=>writeLocal('journal.calendar.scale',hourHeight),[hourHeight]);
  useEffect(()=>writeLocal('journal.calendar.layers',layers),[layers]);
- const add=(day=date,time?:string)=>{const start=time?`${day}T${time}`:null,span=start?{start,end:new Date(Date.parse(start)+30*60_000).toISOString()}:defaultCalendarInstants(day,data.now,'reminder');dialog({type:'calendar',...span,calendarMode:'reminder'});};
+ const add=(day=date,start?:string)=>{const span=start?{start,end:new Date(Date.parse(start)+30*60_000).toISOString()}:defaultCalendarInstants(day,data.now,'reminder');dialog({type:'calendar',...span,calendarMode:'reminder'});};
  const range=(start:string,end:string,calendarMode?:'reminder'|'event'|'effort')=>dialog({type:'calendar',start,end,calendarMode});
  const navigate=(direction:number)=>{if(mode==='month'){const d=new Date(`${date}T12:00:00`);d.setDate(1);d.setMonth(d.getMonth()+direction);setDate(localDate(d));}else setDate(shiftDate(date,direction*(mode==='week'?7:1)));};
- const showNow=()=>{const now=new Date(data.now);setDate(localDate(now));if(mode==='month')setMode('day');viewport.jumpToHour(Math.max(0,now.getHours()+now.getMinutes()/60-1),mode==='month'?'day':mode);};
+ const showNow=()=>{const now=new Date(data.now);setDate(localDate(now));if(mode==='month')setMode('day');viewport.jumpToHour(Math.max(0,nowHour(data.now)-1),mode==='month'?'day':mode);};
  const slots={gridTemplateColumns:`52px repeat(${dates.length},minmax(0,1fr))`};
  const compact=useMemo(()=>{
   const list=new Map<string,CalendarEntry>();
@@ -95,12 +98,12 @@ export function Calendar(){
    const {totalMs:ms,done,reminders:items,events:dayEvents}=days.get(d)!;
    return <div key={d} className={`month-cell ${d.slice(0,7)!==date.slice(0,7)?'other-month':''} ${d===localDate(data.now)?'today-cell':''}`} tabIndex={0} aria-label={`${d}，双击添加提醒`} onDoubleClick={e=>{if(!(e.target as HTMLElement).closest('button'))add(d);}} onContextMenu={e=>{if((e.target as HTMLElement).closest('button'))return;e.preventDefault();range(`${d}T09:00`,`${d}T09:30`);}} onKeyDown={e=>{if(e.target===e.currentTarget&&e.key==='Enter'){e.preventDefault();add(d);}}}>
     <button className="month-day" aria-label={`查看 ${d} 的投入`} onClick={()=>{setDate(d);setMode('day');}}>{Number(d.slice(8))}</button>{layers.effort&&ms>0&&<strong>{minuteText(ms)}</strong>}{done>0&&<small>完成 {done} 件事</small>}
-    {dayEvents.map(t=><button className="month-reminder calendar-scheduled-event calendar-item-color" style={colorStyle(t.id)} data-item-id={t.id} key={`${t.id}-${t.eventAt}`} {...actions.entryProps('event',t.id)} onClick={()=>dialog({type:'detail',id:t.id})}>{t.recurrence?'↻ ':''}{t.eventAt!.length===10?'事件':timeText(t.eventAt!)} · {t.title}</button>)}{items.map(t=><button className="month-reminder calendar-item-color" style={colorStyle(t.id)} data-item-id={t.id} key={t.id} {...actions.entryProps('reminder',t.id)} title={`${timeText(reminderTime(t)!)} 提醒 ${t.title}`} onClick={()=>dialog({type:'detail',id:t.id})}>{timeText(reminderTime(t)!)} · {t.title}</button>)}</div>;
+    {dayEvents.map(t=><button className="month-reminder calendar-scheduled-event calendar-item-color" style={colorStyle(t.id)} data-item-id={t.id} key={`${t.id}-${t.eventAt}`} {...actions.entryProps('event',t.id)} onClick={()=>dialog({type:'detail',id:t.id})}>{t.recurrence?'↻ ':''}{t.eventAt!.length===10?'事件':calendarTimeSpan(t.eventAt!,null)} · {t.title}</button>)}{items.map(t=><button className="month-reminder calendar-item-color" style={colorStyle(t.id)} data-item-id={t.id} key={t.id} {...actions.entryProps('reminder',t.id)} title={`${calendarTimeSpan(reminderTime(t)!,null)} 提醒 ${t.title}`} onClick={()=>dialog({type:'detail',id:t.id})}>{calendarTimeSpan(reminderTime(t)!,null)} · {t.title}</button>)}</div>;
   })}</div></div>:<>
-   <div className="calendar-head" style={slots}><span/>{dates.map(d=><button key={d} className={d===localDate(data.now)?'today':''} onClick={()=>{setDate(d);setMode('day');}}><span>{dateLabel(d)}</span><strong>{minuteText(days.get(d)!.totalMs)}</strong></button>)}</div>
+   <div className="calendar-head" style={slots}><span/>{dates.map(d=><button key={d} className={d===localDate(data.now)?'today':''} onClick={()=>{setDate(d);setMode('day');}}><span>{dateLabel(d)}{axes.get(d)?.special&&<small className="calendar-dst-day"> · {axes.get(d)!.length/60} 小时</small>}</span><strong>{minuteText(days.get(d)!.totalMs)}</strong></button>)}</div>
    <div className="calendar-all-day">{events.filter(t=>t.eventAt?.length===10&&dates.includes(t.eventAt)).map(t=><button key={`${t.id}-${t.eventAt}`} className="calendar-item-color calendar-scheduled-event" style={colorStyle(t.id)} data-item-id={t.id} {...actions.entryProps('event',t.id)} onClick={()=>dialog({type:'detail',id:t.id})}>{t.recurrence?'↻ ':''}{t.eventAt} · {t.title}</button>)}</div>
    {compact.length>0&&<CalendarShortRecords records={compact} grid={scrollRef} hourHeight={hourHeight} presentation={presentation}/>}
-   <div ref={scrollRef} className="calendar-scroll" onScroll={viewport.onScroll}><div className="calendar-hours" style={slots}><div className="hour-labels" style={{height:24*hourHeight}}>{Array.from({length:24},(_,i)=><span key={i} style={{top:i*hourHeight}}>{String(i).padStart(2,'0')}:00</span>)}</div>{dates.map(d=><CalendarDayColumn key={d} day={d} hourHeight={hourHeight} now={data.now} onRange={range} onReminder={remindAt=>add(remindAt.slice(0,10),remindAt.slice(11))}>
+   <div ref={scrollRef} className="calendar-scroll" onScroll={viewport.onScroll}><div className="calendar-hours" style={slots}><div className="hour-labels" style={{height:24*hourHeight}}>{(mode==='day'?axes.get(date)!.ticks:regularCalendarTicks).map(t=><span key={t.minute} title={t.full} style={{top:t.minute/(mode==='day'?axes.get(date)!.length:1440)*24*hourHeight}}>{t.label}</span>)}</div>{dates.map(d=><CalendarDayColumn key={d} axis={axes.get(d)!} inlineTicks={mode!=="day"} hourHeight={hourHeight} now={data.now} onRange={range} onReminder={remindAt=>add(d,remindAt)}>
     {days.get(d)!.entries.map(entry=><CalendarTimeEntry key={calendarEntryKey(entry)} entry={entry} hourHeight={hourHeight} presentation={presentation}/>)}</CalendarDayColumn>)}</div></div>
    {unknown.length>0&&<div className="untimed"><strong>时间未指定</strong>{unknown.map(s=><button key={s.id} className="calendar-item-color" data-item-id={s.taskId??undefined} style={colorStyle(s.taskId)} {...actions.entryProps('effort',s.id)} onClick={()=>actions.showRecord(s.id)}>{s.date.slice(5)} · {sessionTitle(data.state,s.taskId)} · {minuteText(s.durationMs)}</button>)}</div>}
   </>}
