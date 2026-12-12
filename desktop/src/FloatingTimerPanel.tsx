@@ -45,7 +45,7 @@ export default function FloatingTimerPanel(){
      {rest.phase==='offered'?<><button className="is-primary" disabled={busy} onClick={act('rest-start')}>休息 {data.breakMinutes} 分钟</button><button disabled={busy} onClick={act('rest-stop')}>暂不休息</button></>:rest.phase==='running'?<button disabled={busy} onClick={act('rest-finish')}>提前结束休息</button>:<><button className="is-primary" disabled={busy} onClick={act('rest-continue')}>继续专注</button><button disabled={busy} onClick={act('rest-stop')}>暂不开始</button></>}
     </div>
     {rest.phase==='ready'&&<button className="floating-text" disabled={busy} onClick={act('rest-start')}>再休息 {data.breakMinutes} 分钟</button>}
-    {rest.sessionId&&<button className="floating-text" disabled={busy} onClick={act('review')}>补充事项 / 本次小结</button>}
+    {rest.sessionId&&<button className="floating-text" disabled={busy} onClick={act('review')}>查看本次记录</button>}
    </>:null}
    {count>1&&<section className="floating-switcher" aria-label="选择显示的计时">
     <p>{data.timers.length} 项计时{data.timers.filter(t=>!t.paused).length>1?' · 一次专注一件事':''}</p>

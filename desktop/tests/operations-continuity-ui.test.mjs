@@ -5,6 +5,26 @@ import {appDom} from './app-dom.mjs';
 const category=(h,name)=>h.click(h.button(name,h.label('设置分区')));
 const syncStatus=(repository='https://gitcode.com/test/confirmed.git')=>({phase:'idle',config:{repository,username:'tester',branch:'focus-journal',hasToken:true},lastSuccess:null,message:'已读取连接'});
 
+test('compact sync tool keeps the last success time and provides recovery from conflicts',async()=>{
+ const h=await appDom();
+ try{
+  let change,actions=0;
+  const connected={...syncStatus(),lastSuccess:'2026-10-19T08:00:00.000Z'};
+  window.journal.sync={status:async()=>connected,onChanged:fn=>{change=fn;return()=>{};},run:async()=>{actions++;return connected;}};
+  await h.mount();
+  const sync=h.label('一键同步');
+  assert.match(sync.title,/上次同步.*2026/);
+  await h.click(sync);assert.equal(actions,1);
+  await h.action(()=>change({...connected,phase:'working'}));
+  assert.equal(sync.disabled,true);assert.match(sync.textContent,/同步中/);
+  await h.action(()=>change({...connected,phase:'conflict'}));
+  assert.match(sync.textContent,/冲突/);assert.equal(sync.disabled,false);
+  await h.click(sync);
+  assert.equal(actions,1);
+  assert.equal(h.query('#settings-nav-sync').getAttribute('aria-current'),'page');
+ }finally{await h.close();}
+});
+
 test('search preserves settings draft identity, scroll, focus and a pending save completion',async()=>{
  const h=await appDom();let finish;try{
   await h.mount();await h.click(h.label('设置'));await category(h,'专注与休息');const focus=h.query('#settings-focus input');await h.input(focus,'45');await category(h,'到时提醒');const volume=h.label('提醒音量');await h.input(volume,'65');

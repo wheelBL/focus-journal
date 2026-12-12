@@ -42,11 +42,11 @@ test('settings and sidebar cover configuration, one-click sync, conflict confirm
    assert.equal(remote.testCount,1);assert.equal(label('GitCode 访问令牌').value,'');assert.equal(button('立即同步').disabled,false);assert.doesNotMatch(service.exportJson(),/fake-token/);assert.match(query('.sync-status').textContent,/未上传日志/);
   });
   await t.test('sync from the sidebar uploads, keeps Today available and shows last successful time',async()=>{
-   await click(label('今日'));assert.equal(query('h1').textContent.includes('设置'),false);await click(label('一键同步'));assert.equal(remote.writes,1);assert.match(query('.sync-shortcut').textContent,/上次/);
+   await click(label('今日'));assert.equal(query('h1').textContent.includes('设置'),false);await click(label('一键同步'));assert.equal(remote.writes,1);assert.match(label('一键同步').getAttribute('aria-description'),/上次同步/);assert.match(label('一键同步').title,/上次同步/);
    await click(label('设置'));assert.match(query('.sync-status').textContent,/已将本机日志上传/);
   });
   await t.test('unsaved configuration draft is preserved by status updates and cannot start sync',async()=>{
-   await input(label('GitCode 仓库地址'),'https://gitcode.com/test/draft.git');assert.equal(button('立即同步').disabled,true);await action(()=>sync.test());assert.equal(label('GitCode 仓库地址').value,'https://gitcode.com/test/draft.git');await input(label('GitCode 仓库地址'),config.repository);
+   await input(label('GitCode 仓库地址'),'https://gitcode.com/test/draft.git');assert.equal(button('立即同步').disabled,true);const writes=remote.writes;assert.match(label('一键同步').textContent,/待保存/);await click(label('一键同步'));assert.equal(remote.writes,writes);await action(()=>sync.test());assert.equal(label('GitCode 仓库地址').value,'https://gitcode.com/test/draft.git');await click(button('撤销修改'));assert.equal(label('GitCode 仓库地址').value,config.repository);assert.equal(button('立即同步').disabled,false);
   });
   await t.test('divergent edits show counts; remote overwrite needs an explicit second confirmation and backs up local',async()=>{
    other.configure(config);await other.run();remoteService.execute({type:'outline.patch',payload:{id:taskId,field:'title',value:'另一台电脑修改'}});await other.run();service.execute({type:'outline.patch',payload:{id:taskId,field:'title',value:'本机尚未同步的修改'}});

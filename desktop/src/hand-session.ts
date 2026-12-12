@@ -1,5 +1,6 @@
-import {createContext, useContext, useState, useSyncExternalStore} from 'react';
-import {handRemoval, type HandRemoval, type NowDoingBridge, type NowDoingChange, type NowDoingList} from '../core/now-doing';
+import {createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore} from 'react';
+import {api} from './api';
+import {changeNowDoing, emptyNowDoing, parseNowDoing, handRemoval, type HandRemoval, type NowDoingBridge, type NowDoingChange, type NowDoingList} from '../core/now-doing';
 
 /** One window-scoped controller per journal. Navigation does not cancel a pending save. */
 class HandSession {
@@ -58,3 +59,15 @@ export function useHandSession(path: string) {
   useSyncExternalStore(session.subscribe, session.snapshot);
   return session;
 }
+
+/** Device-only titles are read here, never copied into the journal snapshot. */
+export function useHandStore(path:string) {
+  const session=useHandSession(path);
+  const store=useMemo<NowDoingBridge>(()=>api.nowDoing??{
+    read:async()=>{const saved=window.localStorage.getItem(`journal.now-doing.${path}`);return saved===null?emptyNowDoing():parseNowDoing(saved);},
+    change:async action=>{const key=`journal.now-doing.${path}`,saved=window.localStorage.getItem(key),next=changeNowDoing(saved===null?emptyNowDoing():parseNowDoing(saved),action,()=>window.crypto.randomUUID());window.localStorage.setItem(key,JSON.stringify(next));return next;}
+  },[path]);
+  useEffect(()=>{if(!session.list)void session.read(store);},[session,store]);
+  return {session,store};
+}
+export function HandSessionLoader({path}:{path:string}){useHandStore(path);return null;}

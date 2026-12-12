@@ -1,7 +1,23 @@
 import {isGroup,isTask} from '../core/item-kind';
+import type {ItemPresentation} from '../core/item-presentation';
 import type {Task} from '../core/types';
 import type {OutlineIndex,OutlineNode} from '../core/outline';
+/** Indent follows visible ancestors. The visual gutter is capped, the hierarchy is not. */
+export function rowIndent(depth:number){return {paddingLeft:8+Math.min(depth,7)*18};}
 export interface OutlineRow {node:OutlineNode;depth:number;position:number;size:number}
+
+/** Only a closed branch needs a substitute for deadlines the user can't see.
+ * Count matches, never context rows or tasks excluded by a filter. */
+export function foldedDeadlines(index:OutlineIndex,matches:ReadonlySet<string>,states:ReadonlyMap<string,ItemPresentation>){
+ const totals=new Map<string,number>();
+ for(let i=index.ordered.length-1;i>=0;i--){
+  const {id,parentId}=index.ordered[i];
+  if(!parentId)continue;
+  const count=(totals.get(id)??0)+(matches.has(id)&&states.get(id)?.ownOverdue?1:0);
+  if(count)totals.set(parentId,(totals.get(parentId)??0)+count);
+ }
+ return totals;
+}
 
 /** Keep each requested row and the path connecting it to its root. */
 export function outlinePaths(index:OutlineIndex,ids:Iterable<string>):Set<string>{

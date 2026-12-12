@@ -1,0 +1,207 @@
+/* One column of work. Secondary actions retain their hit boxes and tab order. */
+.journal-style .workbench .execution-home {
+  --hairline:color-mix(in srgb,var(--line),transparent 28%);
+  --quiet:color-mix(in srgb,var(--muted) 90%,var(--ink));
+  container:day / inline-size;
+  max-width:1120px;
+  margin-inline:auto;
+  padding:clamp(18px,2vw,32px) clamp(18px,4vw,64px) 80px;
+  color:var(--ink);
+}
+.journal-style .execution-home .page-header {min-height:38px;margin-bottom:22px;gap:8px;flex-wrap:wrap}
+.today-day,.journal-style .execution-home h1,.secondary-session {display:flex;align-items:center}
+.today-day {gap:20px;flex-wrap:wrap;row-gap:4px}
+.journal-style .execution-home h1 {margin:0;gap:9px;font-size:26px;letter-spacing:0;font-weight:680}
+.today-day h1 svg {font-size:29px;color:var(--accent)}
+.today-day h1 svg.fui-Icon:first-child {flex:none}
+.today-day h1 .today-sun {color:#f4af25}
+.journal-style .execution-home .date-nav {margin:0;color:var(--muted)}
+.journal-style .execution-home .date-nav input {color:inherit;font-size:13px}
+.journal-style .execution-home .header-actions .subtle {font-size:13px;color:var(--quiet)}
+.journal-style .execution-home :is(.today-section-heading,.work-plan-panel) h2 {font-size:15px;line-height:1.5;color:var(--ink);font-weight:630;margin:0}
+.journal-style .execution-home .today-section-heading {margin:0 0 5px}
+.journal-style .execution-home :is(.today-now,.work-plan-panel,.now-doing) {background:transparent;border:0;padding:0;margin:0 0 20px;border-radius:0}
+.journal-style .execution-home :is(.work-plan-panel,.now-doing:not(.now-empty),.today-next) h2 {padding-bottom:7px;border-bottom:1px solid var(--hairline);flex:1}
+.journal-style .execution-home .today-plan-row,.journal-style .execution-home .now-doing-list li {margin:0;border:0;padding:5px 2px;gap:9px;min-height:39px;border-radius:8px;transition:background-color var(--motion-feedback) var(--motion-ease)}
+.journal-style .execution-home :is(.today-plan-row,.now-doing-list li):is(:hover,:focus-within) {background:color-mix(in srgb,var(--surface-hover) 75%,transparent)}
+.journal-style .execution-home .work-plan-title .task-link,.journal-style .execution-home .now-doing-title {font-weight:500;font-size:14px;color:var(--ink);padding:0;line-height:1.55}
+.journal-style .execution-home .today-plan-row.is-complete .task-link {color:var(--muted)}
+.journal-style .execution-home .work-next-step,.work-wait {display:block;max-width:100%;font-size:12px;line-height:1.6;color:var(--quiet);margin:0}
+.work-next-step>span {font-weight:400;margin-inline-end:3px}
+.day-slot-link {background:none;border:0;text-align:right;border-radius:6px;font-size:12px;padding:4px 7px;line-height:1.5;font-variant-numeric:tabular-nums}
+.day-slot-link:not(:disabled):is(:hover,:focus-visible) {color:var(--accent);background:var(--accent-soft)}
+.day-slot-link small {display:block;font-size:11px}
+.work-day-ring {display:grid;place-items:center;width:17px;height:17px;flex:none;border-radius:50%;margin:0 2px;background:conic-gradient(var(--accent) var(--portion),var(--line-strong) 0)}
+.work-day-ring span {display:grid;place-items:center;width:13px;height:13px;line-height:1;font-size:11px;color:var(--success);border-radius:50%;background:var(--surface)}
+.work-day-ring.achieved {background:var(--success)}
+.journal-style .execution-home .today-plan-row>input {width:17px;height:17px}
+.journal-style .execution-home .work-plan-actions {min-width:0;gap:2px}
+@container day (min-width:591px){
+  .execution-home .work-plan-actions .today-choice {order:-1}
+  .execution-home .work-plan-actions .day-wrap {order:-1}
+  .execution-home .now-doing-list .hand-start {order:2}
+  .execution-home .now-doing-list .now-doing-title {margin-right:auto}
+}
+.journal-style .execution-home .today-timer .focus-actions {max-width:420px}
+.journal-style .execution-home .today-timer .focus-actions .subtle {text-decoration:none}
+.journal-style .execution-home .secondary-session .task-link {color:var(--muted);font-weight:500}
+.journal-style .execution-home .focus-actions button:disabled {cursor:default}
+.schedule-preview small {display:block;color:var(--muted);font-size:12px}
+.journal-style .execution-home :is(.work-plan-actions,.now-doing-list) button.subtle:not(.now-doing-title) {font-size:12px;padding:4px 7px;white-space:nowrap}
+.journal-style .execution-home .work-plan-actions>button:first-child:not(.day-wrap),.journal-style .execution-home .hand-start {color:var(--accent)}
+.journal-style .execution-home :is(.work-plan-actions button,.hand-start) svg {font-size:15px}
+.journal-style .execution-home .work-plan-actions .today-choice {background:transparent}
+.journal-style .execution-home .now-doing-list {gap:0;margin:0}
+.journal-style .execution-home .now-doing-list li.now-doing-first {background:color-mix(in srgb,var(--accent-soft) 65%,transparent)}
+.journal-style .execution-home .now-doing-title:before {content:"";width:6px;height:6px;flex:none;margin-inline:7px 9px;border-radius:50%;background:var(--line-strong)}
+.journal-style .execution-home .now-doing-first .now-doing-title:before {background:var(--accent)}
+.journal-style .execution-home .now-doing>.now-doing-form {margin:3px 0;position:relative}
+.now-doing>.now-doing-form:before {content:"+";position:absolute;inset-inline-start:4px;font-size:18px;color:var(--accent);pointer-events:none}
+.journal-style .execution-home .now-doing>.now-doing-form input {background:none;border:1px solid transparent;padding-left:29px;font-size:13px}
+.journal-style .execution-home .now-doing>.now-doing-form input:hover {background:var(--surface-hover)}
+.now-doing>.now-doing-form:not(:focus-within) button:disabled {visibility:hidden}
+.journal-style .execution-home .now-empty {margin-bottom:9px}
+.now-empty>.today-section-heading,.execution-home .today-now:not(.today-next)>.today-section-heading,.execution-home .focus-area .field-caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(hover:hover){
+  .execution-home .now-doing-list li:not(:hover,:focus-within) button:not(.now-doing-title,.hand-start,[aria-pressed=true]),.execution-home .work-plan-row:not(:hover,:focus-within) .today-choice {opacity:0}
+  .execution-home .today-plan-row:not(:hover,:focus-within,.is-complete) .work-plan-actions :is(.day-wrap,[aria-label^="并行计时"]),
+  .execution-home .secondary-session:not(:hover,:focus-within) [aria-label^="并行恢复"] {opacity:0}
+  .execution-home .work-plan-actions button,.execution-home .secondary-session button {transition:opacity var(--motion-feedback) var(--motion-ease)}
+  .execution-home .now-doing-list button,.execution-home .today-choice {transition:opacity var(--motion-feedback) var(--motion-ease),background-color var(--motion-feedback) var(--motion-ease)}
+}
+.journal-style .execution-home .today-timer {border-radius:12px;padding:14px 18px;background:color-mix(in srgb,var(--accent-soft) 52%,var(--surface))}
+.journal-style .execution-home .task-card {background:none;border:0;padding:0;box-shadow:none;margin:0}
+.journal-style .execution-home .task-title-row {gap:8px;align-items:center;margin:0 0 6px}
+.journal-style .execution-home .task-title-row>svg {color:var(--accent)}
+.journal-style .execution-home .task-title-row strong,.journal-style .execution-home .task-title {font-weight:610;font-size:17px;line-height:1.4}
+.journal-style .execution-home .today-task-title {display:flex;gap:8px;min-width:0;align-items:baseline;flex-wrap:wrap}
+.journal-style .execution-home .project-crumb {font-size:12px;color:var(--muted);min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.journal-style .execution-home .today-now .focus-area {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;margin:0;background:none;border:0;padding:0}
+.execution-home .focus-area>div:first-child {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center;min-width:0}
+.journal-style .execution-home .today-now .big-timer {font-size:36px;font-weight:500;letter-spacing:-.5px;color:var(--accent);grid-row:1/3;line-height:1.2;min-width:5ch}
+.journal-style .execution-home .focus-status,.journal-style .execution-home .session-start-control {font-size:12px;color:var(--quiet);margin:0;line-height:1.5}
+.journal-style .execution-home .focus-actions {display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-end;gap:6px;max-width:400px}
+.journal-style .execution-home .focus-actions button {min-width:0;width:auto;font-size:12px;min-height:30px;padding:4px 9px}
+.journal-style .execution-home .focus-actions .subtle {color:var(--quiet)}
+.execution-home .focus-area .work-next-step,.execution-home .recovery-notice {grid-column:1/-1}
+.secondary-session {gap:10px;border-bottom:1px solid var(--hairline);padding:5px 8px;color:var(--muted)}
+.secondary-session .task-link {flex:1;min-width:0;text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.secondary-session strong {font-weight:500;font-variant-numeric:tabular-nums}
+.journal-style .execution-home .today-next .task-card {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:7px 0;gap:4px 12px}
+.journal-style .execution-home .today-next .task-title-row {grid-column:1;margin:0}
+.journal-style .execution-home .today-next .task-plan {display:contents}
+.journal-style .execution-home .today-next .task-plan>.actions {grid-column:2;grid-row:1/4;align-self:center}
+.journal-style .execution-home .today-next .task-plan .primary {min-width:0;width:auto;white-space:nowrap}
+.journal-style .execution-home .today-next .resume-context {border:0;grid-template-columns:auto minmax(0,1fr);font-size:12px;margin:0;padding:0 0 0 28px;color:var(--muted);gap:3px 6px}
+.execution-home .task-plan details {margin-left:28px;color:var(--muted);font-size:12px}
+.execution-home .task-plan details dl {margin:6px 0}
+.execution-home summary,.week-choices summary,.finish-whole summary {cursor:pointer}
+.journal-style .execution-home .yesterday-panel {padding-block:4px;border:0}
+.yesterday-panel>button:before {content:"›";display:inline-block;font-size:16px;color:var(--muted);margin-right:8px;transition:transform var(--motion-feedback) var(--motion-ease)}
+.yesterday-panel>button[aria-expanded=true]:before {transform:rotate(90deg)}
+.journal-style .execution-home .page-header .header-actions {margin-inline-start:auto;gap:4px;flex-wrap:wrap}
+.journal-style .execution-home .page-header .header-actions svg {font-size:16px}
+.execution-home .page-header .today-capture {flex:1 0 100%;min-width:0}
+.execution-home .page-header .today-capture:not(:focus-within,[data-hold]):has(textarea:placeholder-shown):not(:has(.capture-receipt,.capture-error)) {flex:0 0 164px}
+.journal-style .execution-home .today-capture:not(:focus-within,[data-hold]) .semantic-capture:has(>textarea:placeholder-shown)::before {content:'+';color:var(--accent);position:absolute;left:6px;top:7px;pointer-events:none;line-height:20px;font-size:18px}
+.journal-style .execution-home .today-capture:not(:focus-within,[data-hold]) .semantic-capture>textarea:placeholder-shown {display:block;height:36px;min-height:36px;resize:none;overflow:hidden;padding:7px 2px 7px 30px;line-height:20px;background:transparent;border-color:transparent;cursor:text}
+.journal-style .execution-home .today-capture:not(:focus-within,[data-hold]) .semantic-capture>textarea:placeholder-shown:hover {background:var(--surface-hover)}
+.journal-style .execution-home .today-capture .semantic-capture>textarea::placeholder {color:var(--accent);opacity:1}
+.journal-style .execution-home .today-capture .semantic-capture>textarea:focus::placeholder {color:var(--muted)}
+.execution-home .today-capture .capture-receipt {display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px}
+.execution-home .today-capture .capture-receipt>p {flex:1;overflow-wrap:anywhere}
+.execution-home .today-capture .capture-receipt>.actions {order:0}
+.execution-home .today-capture .capture-receipt>button {order:1}
+@container day (max-width:730px){
+  .journal-style .execution-home .page-header {justify-content:flex-start;column-gap:8px;row-gap:2px}
+  .journal-style .execution-home .page-header .today-day {flex-basis:100%}
+  .journal-style .execution-home .page-header .header-actions {margin-inline-start:0}
+}
+.journal-style .execution-home .today-capture .semantic-capture {border:0;padding:0;margin:0;background:transparent;position:relative}
+.journal-style .execution-home .today-capture .semantic-capture>textarea {padding:8px 11px;border:1px solid var(--line);background:var(--surface);font-size:13px;border-radius:8px}
+.journal-style .execution-home .today-capture .capture-hint {position:static;display:block;color:var(--muted);font-size:12px}
+.execution-home .today-capture:not(:focus-within,[data-hold]) .semantic-capture:has(>textarea:placeholder-shown)>:is(.capture-hint,.capture-syntax,.capture-toolbar){display:none}
+.journal-style .execution-home .today-progress {margin:0 0 12px;padding:14px 0 0;background:none;border-color:var(--hairline)}
+.journal-style .execution-home .today-progress-stats {font-size:12px;color:var(--muted);padding:4px 0 10px}
+.journal-style .execution-home .today-progress-row {padding:7px 0;border-color:var(--hairline)}
+.journal-style .execution-home .today-history {padding:12px 0;border-color:var(--hairline)}
+.journal-style .execution-home .today-history .journal {margin-top:12px}
+.work-weekdays button[aria-pressed=true] {border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.schedule-preview,.week-choices details {padding:10px 12px;background:var(--surface-alt);border-radius:8px;line-height:1.6}
+.week-choices {margin-block:16px}
+.week-choices h2 {font-size:16px}
+.week-choices details+details {margin-top:6px}
+.week-choices summary span {color:var(--muted);margin-inline-start:12px;font-size:12px}
+.plan-alternatives {flex-wrap:wrap}
+.finish-whole {margin-top:12px;font-size:13px;color:var(--muted)}
+.journal-style .workbench .titlebar:has(.free-parallel-start) .quick-timer-start {margin-right:0}
+.journal-style .workbench .titlebar .free-parallel-start {margin-right:140px;font-size:12px}
+.journal-style .workbench .sidebar .nav-item {border-radius:7px;font-size:13px}
+.journal-style .workbench .task-view-nav [data-starred-view] svg,.journal-style .workbench .daily-focus-badge svg {color:#e8a931}
+.journal-style .workbench .daily-focus-badge {background:none;padding:0}
+.journal-style .workbench .daily-focus-badge span {display:none}
+.journal-style .workbench .outline-row .tree-status>.item-status.status-idle {color:var(--muted)}
+.journal-style .workbench .outline-row:not(:hover,:focus-within,.selected) .tree-status>.item-status.status-idle span {clip-path:inset(50%);width:1px;position:absolute}
+.journal-style .workbench .outline-row .tree-status>.item-status.status-idle svg {font-size:12px}
+.journal-style .workbench .outline-row:not(.selected,.timing,.row-overdue,.batch-selected) {border-bottom-color:color-mix(in srgb,var(--line) 38%,transparent)}
+.journal-style .workbench .tree-page-header h1 {font-size:22px;letter-spacing:0;font-weight:660}
+.journal-style .workbench .task-inspector .inspector-title {font-size:21px;line-height:1.4;letter-spacing:0}
+@container day (max-width:820px) {
+  .journal-style .execution-home .today-timer .focus-actions {max-width:223px}
+  .journal-style .execution-home .focus-area>div:first-child {display:block}
+  .journal-style .execution-home .today-next .task-plan>.actions {flex-direction:column;align-items:flex-end}
+}
+@container day (max-width:590px) {
+  .journal-style .execution-home .today-now .focus-area,.journal-style .execution-home .today-next .task-card {display:block}
+  .journal-style .execution-home .today-timer .focus-actions,.journal-style .execution-home .today-next .task-plan>.actions {max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;margin-top:6px}
+  .journal-style .execution-home .today-plan-row {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px}
+  .journal-style .execution-home .today-plan-row .work-plan-time {grid-column:2;justify-self:start;padding:2px 0}
+  .day-slot-link small {display:inline;margin-left:5px}
+  .journal-style .execution-home .work-plan-actions {grid-column:2;justify-content:flex-start;flex-wrap:wrap}
+  .journal-style .execution-home .now-doing-list li {flex-wrap:wrap;gap:3px}
+  .journal-style .execution-home .now-doing-list .now-doing-title {flex-basis:100%}
+  .secondary-session {flex-wrap:wrap;gap:4px}
+  .secondary-session .task-link {min-width:45%}
+}
+@media(max-width:760px) {
+  .journal-style .workbench .titlebar .free-parallel-start {margin-right:126px}
+  .journal-style .workbench .titlebar .quick-timer-start span {display:none}
+}
+/* Keep one emphasis level in both appearances. */
+html[data-theme] .journal-style .execution-home .today-now .focus-area {background:transparent}
+.journal-style .workbench .execution-home .today-plan-row.planned-child {padding-inline-start:24px}
+.journal-style .workbench .execution-home .parallel-hint {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:7px 0;margin:0;font-size:12px;background:none;border:0;color:var(--warning)}
+.journal-style .workbench .execution-home .parallel-hint small {margin:0;font-size:12px;color:var(--muted)}
+.journal-style .workbench .execution-home .secondary-session .recovery-notice {margin:0;padding:0;font-size:12px;color:var(--muted);border:0;background:none}
+.journal-style .workbench .sidebar-app-actions>.nav-item {white-space:nowrap;padding-inline:6px;gap:5px;width:auto}
+.journal-style .workbench .sidebar-app-actions>.quit-control {padding-inline:6px}
+.journal-style .workbench .task-inspector .inspector-scroll {padding-top:10px}
+.journal-style .workbench .task-inspector .inspector-description>.editable-value {min-height:32px;padding-block:5px;color:var(--muted)}
+.journal-style .workbench .task-inspector .inspector-properties {margin-top:8px}
+.journal-style .workbench .task-inspector .inspector-properties :is(.inspector-field,.tag-editor) {grid-template-columns:76px minmax(0,1fr);margin-bottom:5px}
+.journal-style .workbench .task-inspector .inspector-properties :is(.inspector-field,.tag-editor)>label {color:var(--muted);font-size:12px}
+.journal-style .workbench .inspector-properties .inspector-field>button:is(.editable-value,.text-button,.subtle):not(:hover,:focus-visible) {border-color:transparent;background:none;color:var(--ink);text-align:left;justify-content:flex-start;font-size:12px}
+.journal-style .workbench .task-inspector .dependency-editor:has(ul:empty):not(:has(select)) {display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:6px}
+.journal-style .workbench .task-inspector .dependency-editor>ul:empty {display:none}
+.journal-style .workbench .inspector-scroll .inspector-next {white-space:pre-wrap;border-left:2px solid var(--accent);padding:3px 8px;line-height:1.65;font-size:13px;margin:5px 0 6px}
+.journal-style .workbench .inspector-next span {color:var(--accent)}
+.journal-style .workbench .inspector-more-arrangements {margin-top:8px}
+.journal-style .workbench .task-inspector .today-choice:not(.compact) {min-height:26px;font-size:12px;border-radius:6px}
+.journal-style .workbench .task-inspector .node-meta {gap:8px}
+.journal-style .workbench :is(.tree-status,.tree-effort,.tree-date,.tree-deadline) {font-variant-numeric:tabular-nums}
+.journal-style .workbench .calendar-event .calendar-inline-time {display:none}
+.journal-style .workbench .calendar-page[data-calendar-view=day] .calendar-event:has(.calendar-inline-time) {display:flex;align-items:center;gap:8px}
+.journal-style .workbench .calendar-page[data-calendar-view=day] .calendar-event .calendar-inline-time {display:block;flex:none;white-space:nowrap;font-size:11px}
+.journal-style .workbench .calendar-page[data-calendar-view=day] .calendar-event:has(.calendar-inline-time) strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.journal-style .workbench .review-page :is(.week-choices,.hand-effort-review) h2 {color:var(--ink);font-size:15px;font-weight:620;margin:12px 0 8px}
+.journal-style .workbench .review-page .review-row p.review-outcome.muted {display:none}
+.journal-style .workbench .review-page .week-choices details {background:none;border-radius:0;padding:9px 0;border-block:1px solid var(--line)}
+.journal-style .workbench .review-page .week-choices details+details {border-top:0;margin:0}
+.journal-style .workbench .review-page .week-choices details summary {color:var(--ink)}
+.journal-style .workbench .review-page .review-row {padding-block:10px}
+.journal-style .workbench .review-page .review-row .actions {margin-block:2px}
+.journal-style:has(.focus-finish-floating) .toast {bottom:112px}
+.journal-style:has(.focus-finish-floating):has(.timer-dock) .toast {bottom:176px}
+@media(prefers-reduced-motion:reduce) {
+  .yesterday-panel>button:before {transition:none}
+}

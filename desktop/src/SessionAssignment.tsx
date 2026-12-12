@@ -1,9 +1,7 @@
-import {StopForBreak} from './BreakBar';
-import {SessionStartControl} from './SessionStart';
-import {timerTargetMs} from '../core/timer-target';
+import {FocusControls} from './FocusControls';
 import './session-assignment.css';
 import React,{useEffect,useMemo,useState} from 'react';
-import {Timer20Regular,Pause20Filled,Play20Filled,Stop20Filled} from '@fluentui/react-icons';
+import {Timer20Regular} from '@fluentui/react-icons';
 import {defaultCaptureParent} from '../core/capture-destination';
 import {outlineIndex,outlinePath} from '../core/outline';
 import {parentOptions} from '../core/outline-options';
@@ -15,17 +13,12 @@ import {periodEffort} from '../core/review';
 import {ParentSelect} from './ParentSelect';
 import {clearAssignmentDraft,readAssignmentDraft,writeAssignmentDraft} from './assignment-drafts';
 import {restUnavailableReason} from './rest-availability';
-import {useJournal,useWorkspaceJournal,Button,Field,Modal,minuteText,timeText,timerText} from './ui';
+import {useJournal,useWorkspaceJournal,Button,Field,Modal,minuteText,timeText} from './ui';
 
 export function UnassignedTimerCard({timer,title}:{timer:TimerView;title?:string}){
- const {run,busy}=useJournal();
- const stop=async()=>{await run({type:'focus.stop',payload:{sessionId:timer.sessionId}});};
- return <article className="task-card unassigned-timer" aria-label="未关联事项的计时器">
-  <div className="task-title-row"><Timer20Regular/><strong>{title??'先计时，稍后补充事项'}</strong></div>
-  <div className="focus-area"><div><div className="field-caption">{timer.paused?'专注已暂停':'本次已投入'}</div><div className="big-timer">{timerText(timer.durationMs)}</div><div className="focus-status">{timer.paused?'暂停期间不计入投入':timer.durationMs>=timerTargetMs(timer)?'目标时间已到 · 继续计时':timer.targetOffsetMs!==undefined?`距离提醒 ${timerText(Math.max(0,timerTargetMs(timer)-timer.durationMs))} · 计时继续`:`本次目标 ${timer.targetMinutes} 分钟 · 到时提醒`}</div><SessionStartControl sessionId={timer.sessionId}/></div><div className="focus-actions">
-   <Button primary disabled={busy} onClick={()=>void stop().catch(()=>{})}><Stop20Filled/>结束本次</Button><StopForBreak sessionId={timer.sessionId}/>
-   <Button disabled={busy} onClick={()=>void run({type:timer.paused?'focus.resume':'focus.pause',payload:{sessionId:timer.sessionId}}).catch(()=>{})}>{timer.paused?<Play20Filled/>:<Pause20Filled/>}{timer.paused?'恢复专注':'暂停'}</Button>
-  </div>{timer.recovered&&<div className="recovery-notice">上次投入已恢复，当前暂停。应用关闭或休眠期间未计入。</div>}</div>
+ return <article className="task-card unassigned-timer" aria-label={title?title+'的计时器':'未关联事项的计时器'}>
+  <div className="task-title-row"><Timer20Regular/><strong title={title?undefined:'结束后可关联到任务'}>{title??'自由计时'}</strong></div>
+  <FocusControls timer={timer} name={title??'自由计时'} stopLabel={'结束 '+(title??'自由计时')}/>
  </article>;
 }
 
@@ -33,7 +26,7 @@ export function UnassignedTimerCard({timer,title}:{timer:TimerView;title?:string
 export function UnassignedQueue({start,end}:{start?:string;end?:string}){
  const {data,dialog}=useWorkspaceJournal(),[open,setOpen]=useState(false);
  const records=useMemo(()=>data.state.sessions.flatMap(record=>{
-  if(record.taskId!==null||record.status!=='ended')return [];
+  if(record.taskId!==null||!!record.handEntryId||record.status!=='ended')return [];
   const duration=start&&end?periodEffort([record],start,end).cumulativeMs:record.durationMs;
   // A timed segment ending exactly at midnight contributes nothing to the following day.
   if(start&&end&&duration<=0&&!(record.durationMs===0&&record.date>=start&&record.date<=end))return [];
@@ -73,7 +66,7 @@ export function SessionAssignment({id}:{id:string}){
  };
  const close=()=>{if(busy)return;if(discard)setDiscard(false);else void defer();};
  const save=async()=>{if(await perform(()=>run({type:'session.assign',payload:{id,summary,rest:restAfter&&canRest,...mode==='new'?{title,parentId:parent==='__root__'?null:parent}:{taskId}}}))){clearAssignmentDraft(data.dataPath,id);dialog(null);notify('已关联事项，原始计时时段和投入已保留',id);}};
- if(!record||record.taskId!==null||record.status!=='ended')return <Modal title="补充事项" onClose={close}><p>这段记录已更新，请返回查看。</p><Button onClick={close}>返回</Button></Modal>;
+ if(!record||record.taskId!==null||!!record.handEntryId||record.status!=='ended')return <Modal title="补充事项" onClose={close}><p>这段记录已更新，请返回查看。</p><Button onClick={close}>返回</Button></Modal>;
  return <Modal title={discard?'放弃这段投入':'补充这段时间的事项'} onClose={close} busy={saving||busy}>{discard?<DiscardEffortConfirmation record={record} summary={summary} onCancel={()=>setDiscard(false)} onDiscard={()=>dialog(null)}/>:<form onSubmit={e=>{e.preventDefault();void save();}}><fieldset disabled={saving} className="dialog-fields">
   <div className="assignment-evidence"><Timer20Regular/><div><strong>{minuteText(record.durationMs)} · 时间已保存</strong><span>{record.date} {timeText(record.start)}–{record.end&&localDate(record.end)!==record.date?`${localDate(record.end)} `:''}{timeText(record.end)}{record.segments.length>1?' · 已扣除暂停':''}</span></div></div>
   <div className="segmented field" role="group" aria-label="补充事项方式"><button type="button" aria-pressed={mode==='new'} className={mode==='new'?'active':''} onClick={()=>setMode('new')}>新建事项</button><button type="button" aria-pressed={mode==='existing'} className={mode==='existing'?'active':''} onClick={()=>setMode('existing')}>关联已有事项</button></div>

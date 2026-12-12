@@ -1,3 +1,8 @@
+import {handEffort,mergeHandEffort} from '../core/hand-effort';
+import {handTitle} from '../core/session-label';
+import {useHandStore} from './hand-session';
+import {HandWorkActions} from './HandWorkActions';
+import {WeeklyAdjustments} from './WeeklyAdjustments';
 import {completionLabels} from '../core/activity';
 import React,{useContext,useEffect,useMemo,useState} from 'react';
 import {UnassignedQueue} from './SessionAssignment';
@@ -11,7 +16,7 @@ import {EffortClockContext} from './JournalClock';
 import {localDate,shiftDate,type Task} from '../core/types';
 
 export function EffortReview(){
- const {data,dialog}=useWorkspaceJournal(),clock=useContext(EffortClockContext),week=weekRange(localDate(clock?.now??data.now));
+ const {data,dialog}=useWorkspaceJournal(),{session:hand}=useHandStore(data.dataPath),clock=useContext(EffortClockContext),week=weekRange(localDate(clock?.now??data.now));
  const [page,setPage]=useState({key:'',limit:60});
  const [start,setStart]=useState(week.start),[end,setEnd]=useState(week.end),[filter,setFilter]=useState('all'),[project,setProject]=useState('all'),[tag,setTag]=useState('all'),[query,setQuery]=useState('');
  const history=useMemo(()=>effortReviewIndex(data.state,start,end,true),[data.state,start,end]);
@@ -21,8 +26,12 @@ export function EffortReview(){
  const scope=useMemo(()=>project==='all'?null:branchIds(tree,project),[tree,project]);
  const base=useMemo(()=>data.state.tasks.filter(t=>(!isInformation(t)||isGroup(t))&&(!scope||scope.has(t.id))&&(tag==='all'||t.tagIds?.includes(tag))&&t.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())),[data.state.tasks,scope,tag,query]);
  const ids=useMemo(()=>new Set(base.map(t=>t.id)),[base]),includeUnassigned=project==='all'&&tag==='all'&&!query;
- const historicalPeriod=useMemo(()=>periodEffortIndex(data.state.sessions.filter(s=>s.status==='ended'&&(s.taskId===null?includeUnassigned:ids.has(s.taskId))),start,end),[data.state.sessions,includeUnassigned,ids,start,end]);
- const stats=useMemo(()=>mergeEffortPeriods([historicalPeriod,periodEffortIndex(active.filter(s=>s.taskId===null?includeUnassigned:ids.has(s.taskId)),start,end)]),[historicalPeriod,active,includeUnassigned,ids,start,end]);
+ const handIds=useMemo(()=>new Set(project==='all'&&tag==='all'?data.state.sessions.flatMap(record=>record.handEntryId&&record.taskId===null&&handTitle(hand.list,record.handEntryId).toLocaleLowerCase().includes(query.toLocaleLowerCase())?[record.handEntryId]:[]):[]),[data.state.sessions,project,tag,query,hand.list]);
+ const handHistory=useMemo(()=>handEffort(data.state.sessions.filter(s=>s.status==='ended'),start,end).filter(row=>handIds.has(row.id)),[data.state.sessions,start,end,handIds]);
+ const handRows=useMemo(()=>mergeHandEffort(handHistory,handEffort(active,start,end).filter(row=>handIds.has(row.id))),[handHistory,active,start,end,handIds]);
+ const includes=(s:typeof active[number])=>s.taskId===null?(s.handEntryId?handIds.has(s.handEntryId):includeUnassigned):ids.has(s.taskId);
+ const historicalPeriod=useMemo(()=>periodEffortIndex(data.state.sessions.filter(s=>s.status==='ended'&&(includes(s))),start,end),[data.state.sessions,includeUnassigned,ids,start,end,handIds]);
+ const stats=useMemo(()=>mergeEffortPeriods([historicalPeriod,periodEffortIndex(active.filter(s=>includes(s)),start,end)]),[historicalPeriod,active,includeUnassigned,ids,start,end,handIds]);
  const spent=(id:string)=>model.spent.get(id)??0;
  const completed=(t:Task)=>!isInformation(t)&&t.status==='done'&&!!t.completedAt&&localDate(t.completedAt)>=start&&localDate(t.completedAt)<=end;
  const results=useMemo(()=>{
@@ -39,7 +48,7 @@ export function EffortReview(){
   }
   return {all:[...written,...finished,...recorded],done,open,'handed-off':handed,cancelled,unrecorded};
  },[valid,base,model.spent,model.projectLatest,start,end]);
- const tasks=results[filter as keyof typeof results];
+ const tasks=results[filter as keyof typeof results],shownHand=filter==='all'||filter==='open'?handRows:[];
  const pageKey=JSON.stringify([start,end,filter,project,tag,query]),limit=page.key===pageKey?page.limit:60;
  useEffect(()=>setPage({key:pageKey,limit:60}),[pageKey]);
  const [filtersOpen,setFiltersOpen]=useState(false);
@@ -67,24 +76,27 @@ export function EffortReview(){
   </div>
   {!valid?<p role="alert">请选择有效的开始和结束日期。</p>:<>
    <div className="review-summary">
-    <span><strong>{results.all.length}</strong> 件有推进</span>{completedTasks.length>0&&<span><strong>{completedTasks.length}</strong> 件事期间完成</span>}
-    <span><strong>{minuteText(stats.cumulativeMs)}</strong> 累计记录时长</span>
-    {stats.coveredMs!==stats.cumulativeMs&&<span><strong>{minuteText(stats.coveredMs)}</strong> 去重时间覆盖</span>}
+    <span><strong>{results.all.length+handRows.length}</strong> 件有推进</span>{completedTasks.length>0&&<span><strong>{completedTasks.length}</strong> 件事期间完成</span>}
+    {stats.coveredMs>0&&<span title="重叠时间只计一次"><strong>{minuteText(stats.coveredMs)}</strong> 实际占用</span>}
+    {stats.unplacedMs>0&&<span><strong>{minuteText(stats.unplacedMs)}</strong> 未指定时段</span>}
+    {stats.cumulativeMs>stats.coveredMs+stats.unplacedMs&&<span title="每件事分别统计，包括没有具体时段的补记"><strong>{minuteText(stats.cumulativeMs)}</strong> 含并行累计</span>}
    </div>
    <details className="review-accounting"><summary>统计口径与完成归属{stats.unplacedMs>0?` · ${minuteText(stats.unplacedMs)} 未指定时段`:null}</summary>
-    <p className="muted">累计记录时长 {minuteText(stats.cumulativeMs)}，并行事项分别累计。去重时间覆盖 {minuteText(stats.coveredMs)}，相同时间只计一次。
+    <p className="muted">累计记录时长 {minuteText(stats.cumulativeMs)}，并行事项分别累计。去重时间覆盖 {minuteText(stats.coveredMs)}，把所有有起止时间的片段合并，相同时段只计一次，不能相加来代表一天经过的时间。
      {stats.unplacedMs>0&&`${minuteText(stats.unplacedMs)} 补记未指定时间，不计入去重覆盖。`}没有记录不表示没有推进。</p>
     <p className="muted">{results.open.length} 件未完成事项有投入，{completedTasks.length} 件事期间完成。</p>
     <p className="completion-breakdown" aria-label="期间完成归属">{Object.entries(completionLabels).map(([key,label])=><span key={key}>{label} {completedTasks.filter(t=>(t.completionBy??'unknown')===key).length} 件　</span>)}</p>
    </details>
+   {start===week.start&&end===week.end&&project==='all'&&tag==='all'&&!query&&<WeeklyAdjustments/>}
    {includeUnassigned&&<UnassignedQueue start={start} end={end}/>}
+   {shownHand.length>0&&<section className="hand-effort-review" aria-label="手头记录投入"><h2>手头在做</h2>{shownHand.map(row=><article className="review-row" key={row.id} data-hand-entry-id={row.id}><div className="review-title"><strong>{handTitle(hand.list,row.id)}</strong><span>手头记录</span></div><p className={row.summary?'review-outcome':'review-outcome muted'}>{row.summary||'本期推进内容尚未填写。'}</p><div className="review-row-foot"><span>本期投入 <strong>{minuteText(row.durationMs)}</strong></span><HandWorkActions id={row.id} summaryId={row.lastSession.id}/></div></article>)}</section>}
    <ProjectReview start={start} end={end} ids={ids} model={model}/>
    <div className="section-toolbar"><div className="segmented" role="group" aria-label="推进状态">
     {([['all','全部推进'],['done','期间完成'],['open','有投入未完成'],['handed-off','已交接（关闭）'],['cancelled','已取消'],['unrecorded','未记录投入']] as const)
      .filter(([v])=>!['handed-off','cancelled'].includes(v)||filter===v||results[v].length>0)
      .map(([v,label])=><button key={v} className={filter===v?'active':''} aria-pressed={filter===v} onClick={()=>setFilter(v)}>{label}</button>)}
    </div></div>
-   <p className="muted review-result-count" role="status">{tasks.length>limit?`已显示 ${limit} / ${tasks.length} 件；统计包含全部结果。`:`共 ${tasks.length} 件`}</p>
+   <p className="muted review-result-count" role="status">{tasks.length>limit?`已显示 ${limit} / ${tasks.length} 件；统计包含全部结果。`:`共 ${tasks.length+shownHand.length} 件`}</p>
    <div className="review-results">{tasks.length?tasks.slice(0,limit).map(t=>{
     const progress=model.progress.get(t.id)!,outcome=model.projectLatest.get(t.id),ms=spent(t.id);
     return <article className="review-row" key={t.id}>
@@ -98,7 +110,7 @@ export function EffortReview(){
        </details></>}
      </div>
     </article>;
-   }):<Empty title={filter==='unrecorded'?'此范围的事项都有投入记录':'这段时间没有符合条件的记录'} text="可以调整日期或筛选范围。"/>}</div>
+   }):shownHand.length?null:<Empty title={filter==='unrecorded'?'此范围的事项都有投入记录':'这段时间没有符合条件的记录'} text="可以调整日期或筛选范围。"/>}</div>
    {tasks.length>limit&&<Button onClick={()=>setPage({key:pageKey,limit:limit+60})}>显示更多（还有 {tasks.length-limit} 件）</Button>}
   </>}
  </section>;

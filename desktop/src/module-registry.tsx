@@ -1,4 +1,5 @@
-import {Timer20Regular,Folder24Regular,CalendarLtr24Regular,ClipboardTask24Regular,Settings24Regular,Note24Regular,Alert24Regular,MailInbox24Regular} from '@fluentui/react-icons';
+import {History20Regular,Settings24Regular} from '@fluentui/react-icons';
+import {symbols} from './TaskSymbols';
 import {Today} from './Today';
 import {Projects} from './Projects';
 import {deferredModule} from './DeferredModule';
@@ -13,12 +14,12 @@ export const SearchResults=deferredModule<{query:string}>('搜索',()=>import('.
 
 /** Built-in screen identity, navigation and loading live together; domain commands remain in the service. */
 export const modules=[
- {id:'today',name:'今日',icon:Timer20Regular,View:Today},
- {id:'inbox',name:'收件箱',icon:MailInbox24Regular,View:Inbox,preload:Inbox.preload},
- {id:'projects',name:'任务',icon:Folder24Regular,View:Projects},
- {id:'notes',name:'笔记',icon:Note24Regular,View:Notes,preload:Notes.preload},
- {id:'reminders',name:'提醒',icon:Alert24Regular,View:Reminders,preload:Reminders.preload},
- {id:'calendar',name:'日历',icon:CalendarLtr24Regular,View:Calendar,preload:Calendar.preload},
- {id:'review',name:'回顾',icon:ClipboardTask24Regular,View:Review,preload:Review.preload},
+ {id:'today',name:'今日',icon:symbols.today,View:Today},
+ {id:'inbox',name:'收件箱',icon:symbols.inbox,View:Inbox,preload:Inbox.preload},
+ {id:'projects',name:'任务',icon:symbols.tasks,View:Projects},
+ {id:'notes',name:'笔记',icon:symbols.note,View:Notes,preload:Notes.preload},
+ {id:'reminders',name:'提醒',icon:symbols.reminder,View:Reminders,preload:Reminders.preload},
+ {id:'calendar',name:'日历',icon:symbols.event,View:Calendar,preload:Calendar.preload},
+ {id:'review',name:'回顾',icon:History20Regular,View:Review,preload:Review.preload},
  {id:'settings',name:'设置',icon:Settings24Regular,View:Settings,preload:Settings.preload}
 ] as const;

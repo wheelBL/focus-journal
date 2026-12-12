@@ -30,10 +30,10 @@ test('ordinary stop offers rest after closing the summary; assigning a free sess
 });
 test('rest actions explain other running timers and do not stop them implicitly',async()=>{
  const h=await appDom();try{
-  await h.mount();await h.click(h.button('先计时'));await h.click(h.button('先计时'));
-  const buttons=[...document.querySelectorAll('.stop-for-break')];assert.equal(buttons.length,2);assert.ok(buttons.every(b=>b.disabled&&b.title.includes('其他计时器')));
-  await h.click(h.button('暂停',document.querySelectorAll('.unassigned-timer')[0]));assert.equal(buttons[1].disabled,false);assert.equal(document.querySelectorAll('.stop-for-break')[0],buttons[1]);
-  await h.click(buttons[1]);assert.equal(h.service.snapshot().timers.length,1);assert.equal(h.service.snapshot().timer.paused,true);assert.equal(h.label('休息剩余时间').textContent,'05:00');
+  await h.mount();await h.click(h.button('先计时'));await h.click(h.label('并行开始自由计时'));
+  const rest=h.query('.stop-for-break');assert.ok(rest.disabled&&rest.title.includes('其他计时器'));
+  await h.click(h.button('暂停',h.query('.secondary-session')));assert.equal(rest.disabled,false);assert.equal(h.query('.stop-for-break'),rest);
+  await h.click(rest);assert.equal(h.service.snapshot().timers.length,1);assert.equal(h.service.snapshot().timer.paused,true);assert.equal(h.label('休息剩余时间').textContent,'05:00');
  }finally{await h.close();}
 });
 

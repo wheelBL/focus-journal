@@ -56,6 +56,22 @@ test('an existing inbox event stays until explicit organize, saving current edit
  }finally{await h.close();}
 });
 
+test('leaving a blank capture keeps the clicked row in place until release',async()=>{
+ const h=await appDom();try{
+  const task=h.add('温习错题');await h.command({type:'work-day.choose',payload:{id:task,selected:true}});
+  await h.mount();
+  const field=h.query('.today-capture'),target=h.label('调整当天安排 温习错题');
+  await h.action(()=>input(h).focus());
+  await h.action(()=>{target.dispatchEvent(new window.MouseEvent('pointerdown',{bubbles:true}));target.focus();});
+  assert.equal(field.hasAttribute('data-hold'),true);
+  await h.action(()=>target.dispatchEvent(new window.MouseEvent('pointerup',{bubbles:true})));
+  await h.click(target);
+  await h.action(()=>new Promise(resolve=>window.setTimeout(resolve,8)));
+  assert.equal(field.hasAttribute('data-hold'),false);
+  assert.ok(h.label('本次时长（分钟）'));
+ }finally{await h.close();}
+});
+
 test('today capture confirms the destination and binds both next actions to the last successful task',async()=>{
  const h=await appDom();try{
   const parent=group(h,'本周计划');await h.mount();
@@ -72,9 +88,10 @@ test('today capture confirms the destination and binds both next actions to the 
   assert.equal(h.button('正在计时',receipt()).disabled,true);
   await h.input(input(h),'审阅文稿');await h.input(h.label('保存去向'),'unfiled');await h.key(input(h),'Enter');
   assert.match(receipt().textContent,/已保存到不分组/);await h.click(h.button('开始这项任务',receipt()));
-  assert.ok(h.button('切换到这件事'));await h.click(h.button('返回',h.query('dialog')));assert.equal(h.service.snapshot().timer.taskId,second);
+  assert.equal(document.querySelector('dialog[open]'),null);assert.equal(h.service.snapshot().timers.find(t=>t.taskId===second).paused,true);assert.equal(h.service.snapshot().timers.find(t=>!t.paused).taskId,last(h).id);
   for(const text of ['- 审阅意见','o 明天 讨论会']){
-   await h.input(input(h),text);await h.key(input(h),'Enter');assert.equal(receipt().querySelector('button'),null);
+   await h.input(input(h),text);await h.key(input(h),'Enter');
+   assert.deepEqual([...receipt().querySelectorAll('button')].map(el=>el.getAttribute('aria-label')),['收起保存结果'],'笔记与事件不提供任务操作');
   }
  }finally{await h.close();}
 });

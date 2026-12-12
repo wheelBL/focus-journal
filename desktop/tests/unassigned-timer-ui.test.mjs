@@ -43,9 +43,9 @@ test('assignment errors retain the draft and original session; dock ends the cho
 
 test('multiple free timers and saved prior-day records remain separately accessible',async()=>{
  const h=await appDom();try{
-  await h.mount();await h.click(h.button('先计时'));h.clock.advance(60000);await h.click(h.button('先计时'));
-  assert.equal(document.querySelectorAll('.unassigned-timer').length,2);assert.match(h.query('.toast').textContent,/每次只做一件事情/);
-  const [a,b]=h.service.snapshot().timers;await h.click(h.button('结束本次',document.querySelectorAll('.unassigned-timer')[0]));await h.click(h.button('补充事项',h.label('刚结束的计时')));await h.click(h.button('稍后补充'));
+  await h.mount();await h.click(h.button('先计时'));h.clock.advance(60000);await h.click(h.label('并行开始自由计时'));
+  assert.equal(document.querySelectorAll('.unassigned-timer,.secondary-session').length,2);assert.match(h.query('.parallel-hint').textContent,/每次只做一件事情/);
+  const [a,b]=h.service.snapshot().timers;await h.click(h.button('结束',h.query('.secondary-session')));await h.click(h.button('补充事项',h.label('刚结束的计时')));await h.click(h.button('稍后补充'));
   assert.deepEqual(h.service.snapshot().timers.map(t=>t.sessionId),[b.sessionId]);
   await h.command({type:'focus.pause',payload:{sessionId:b.sessionId}});h.clock.advance(86400000);await h.command({type:'session.summary',payload:{id:a.sessionId,summary:'昨天的记录'}});
   await h.click(h.query('.unassigned-queue summary'));await h.click(h.button('补充事项',h.query('.unassigned-queue')));assert.match(h.label('补充这段时间的事项').textContent,/2026-10-19/);assert.equal(h.query('dialog textarea').value,'昨天的记录');

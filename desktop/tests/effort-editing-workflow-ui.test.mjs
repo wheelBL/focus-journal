@@ -62,11 +62,11 @@ test('a zero-second ended record can still be corrected without inventing time',
 
 test('summary and assignment explain why parallel timers prevent rest; save-and-rest is explicit and atomic',async()=>{
  const h=await appDom();try{
-  const first=h.add('先结束的事项'),other=h.add('仍在推进的事项');h.service.execute({type:'focus.start',payload:{taskId:first}});h.service.execute({type:'focus.start',payload:{taskId:other}});h.clock.advance(60000);
+  const first=h.add('先结束的事项'),other=h.add('仍在推进的事项');h.service.execute({type:'focus.start',payload:{taskId:other}});h.service.execute({type:'focus.start',payload:{taskId:first,parallel:true}});h.clock.advance(60000);
   await h.mount();await h.click(h.button('结束本次',h.query('.today-timer')));await h.click(h.button('查看小结',h.label('刚结束的计时')));assert.equal(h.button('保存并休息 5 分钟',h.query('dialog')).disabled,true);assert.match(h.query('dialog [role=status]').textContent,/还有 1 个计时器在运行/);
   await h.command({type:'focus.pause',payload:{taskId:other}});await h.input(h.label('本次推进了什么'),'保存后去休息');await h.click(h.button('保存并休息 5 分钟',h.query('dialog')));
   assert.equal(h.service.snapshot().state.sessions.find(session=>session.taskId===first).summary,'保存后去休息');assert.equal(h.service.snapshot().state.settings.rest.phase,'running');assert.equal(h.service.snapshot().timers[0].paused,true);
-  await h.click(h.button('先计时'));h.clock.advance(60000);await h.command({type:'focus.resume',payload:{taskId:other}});await h.click(h.button('结束本次',h.query('.unassigned-timer')));await h.click(h.button('补充事项',h.label('刚结束的计时')));
+  await h.click(h.button('先计时'));h.clock.advance(60000);await h.command({type:'focus.resume',payload:{taskId:other,parallel:true}});await h.click(h.button('结束本次',h.query('.unassigned-timer')));await h.click(h.button('补充事项',h.label('刚结束的计时')));
   assert.equal(h.query('.assignment-rest-choice input').disabled,true);assert.match(h.query('dialog [role=status]').textContent,/还有 1 个计时器在运行/);
  }finally{await h.close();}
 });

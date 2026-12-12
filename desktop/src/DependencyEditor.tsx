@@ -8,6 +8,7 @@ import './dependencies.css';
 import {useContentMemory} from './content-page-state';
 import {outlineIndex,outlinePath} from '../core/outline';
 import {deadlineText} from './ui';
+import {symbols} from './TaskSymbols';
 type Draft={ids:string[];mode:'follow'|'fixed';query:string};
 export function DependencyEditor({task,onOpen}:{task:Task;onOpen:(id:string)=>void}){
  const {data,run,busy}=useWorkspaceJournal(),[draft,setDraft]=useContentMemory<Draft|null>(`journal.dependencies.${data.dataPath}.${task.id}`,null),write=useDialogAction();
@@ -30,7 +31,7 @@ export function DependencyEditor({task,onOpen}:{task:Task;onOpen:(id:string)=>vo
  const preview=useMemo(()=>{if(!draft)return {value:null,error:''};try{return {value:previewDependencyChange(data.state,{type:'dependency.set',payload:{id:task.id,predecessorIds:ids,mode}}),error:''};}catch(e){return {value:null,error:e instanceof Error?e.message:String(e)};}},[data.state,task.id,draft]);
  const status=useMemo(()=>deriveDependencyStatuses(preview.value?.state??data.state).get(task.id),[preview.value,data.state,task.id]),plan=preview.value?.state.tasks.find(t=>t.id===task.id)?.dependencyPlan??task.dependencyPlan;
  const save=async()=>{const submitted=JSON.stringify(draft);if(await write.perform(()=>run({type:'dependency.set',payload:{id:task.id,predecessorIds:ids,mode}})))setDraft(current=>JSON.stringify(current)===submitted?null:current);};
- return <section className="inspector-field dependency-editor" aria-label="任务依赖" data-operation-entry="items.inspector.dependencies"><label>前置任务</label><ul>{ids.map(id=>{const item=tasks.get(id),offset=plan?.predecessors.find(p=>p.id===id)?.offset;return <li key={id}><button className="text-button" onClick={()=>onOpen(id)}>{item?.title??'前置已不可用'}</button><small>{offset?`间隔 ${offset.unit==='days'?`${offset.value} 天`:`${Math.round(offset.value/60000)} 分钟`}`:'缺少截止日期，尚无间隔'}</small><Button subtle disabled={write.saving} aria-label={`移除前置 ${item?.title??id}`} onClick={()=>update({ids:ids.filter(value=>value!==id)})}>移除</Button></li>;})}</ul>
+ return <section className="inspector-field dependency-editor" aria-label="任务依赖" data-operation-entry="items.inspector.dependencies"><label><symbols.dependency aria-hidden="true"/>前置任务</label><ul>{ids.map(id=>{const item=tasks.get(id),offset=plan?.predecessors.find(p=>p.id===id)?.offset;return <li key={id}><button className="text-button" onClick={()=>onOpen(id)}>{item?.title??'前置已不可用'}</button><small>{offset?`间隔 ${offset.unit==='days'?`${offset.value} 天`:`${Math.round(offset.value/60000)} 分钟`}`:'缺少截止日期，尚无间隔'}</small><Button subtle disabled={write.saving} aria-label={`移除前置 ${item?.title??id}`} onClick={()=>update({ids:ids.filter(value=>value!==id)})}>移除</Button></li>;})}</ul>
  {!draft&&<Button subtle onClick={()=>update({})}>{ids.length?'编辑前置任务':'添加前置任务'}</Button>}
  {(ids.length>0||draft)&&<label>截止安排<select aria-label="依赖截止安排" value={mode} disabled={write.saving} onChange={e=>update({mode:e.target.value as Draft['mode']})}><option value="follow">截止跟随前置</option><option value="fixed">截止固定</option></select></label>}
  {status?.waiting&&<small>等待前置完成；仍可提前开始。</small>}{status?.missingBaseline&&<small>请设置前置与本任务的截止日期以建立间隔。</small>}{status?.conflict&&<p role="status">固定截止早于前置安排，请检查日期。</p>}

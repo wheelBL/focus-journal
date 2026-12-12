@@ -122,3 +122,29 @@ test('AI remaining-estimate preview subtracts recorded effort and preserves unkn
 
 
 test('AI context represents groups and rejects group execution proposals',()=>{const s=snapshot();s.state.tasks.push(task('group','root',{itemType:'group'}));const context=buildAiContext(s,{kind:'item',itemId:'root'}),item=JSON.parse(context.content).items.find((t:any)=>t.id==='group');assert.equal(item.type,'group');assert.equal(item.status,null);assert.equal(item.remainingEstimateMinutes,null);assert.throws(()=>plan(s,[patch('group','dueAt','2026-10-23')]));assert.throws(()=>plan(s,[{type:'estimate.add',payload:{taskId:'group',remainingMinutes:15}}]));const result=plan(s,[{type:'item.create',payload:{title:'子分组',itemType:'group',parentId:'group'}}]);assert.equal(result.entries.length,1);});
+
+
+test('today scope includes rhythm and manual choices and reports scoped evidence',()=>{
+ const s=snapshot();const child=s.state.tasks.find(t=>t.id==='child')!;child.workRhythm=[{from:'2026-10-01',rule:{weekdays:[4],minutes:45,time:'09:00',until:null}}];
+ s.state.sessions.push(session('scope-work','child','2026-10-21T01:00:00Z','2026-10-21T01:30:00Z'),session('outside-work','outside','2026-10-21T01:00:00Z','2026-10-21T02:00:00Z'));
+ const context=buildAiContext(s,{kind:'today'}),data=JSON.parse(context.content),item=data.items.find((t:any)=>t.id==='child');
+ assert.ok(item);assert.equal(item.workToday.minutes,45);assert.equal(item.weeklyRhythm.minutes,45);assert.equal(data.capacity.todayPlannedMinutes,45);assert.equal(data.capacity.historicalDirectMinutes.find((d:any)=>d.date==='2026-10-21').minutes,30);
+});
+
+test('AI work proposals validate scope, values and local date while allowing reviewable changes',()=>{
+ const s=snapshot(),choose:Command={type:'work-day.choose',payload:{id:'child',selected:true,minutes:40}},rhythm:Command={type:'work-rhythm.set',payload:{id:'child',rule:{weekdays:[1,3],minutes:30,time:'09:00',until:null}}};
+ const entries=plan(s,[choose,rhythm]).entries;assert.match(entries[0].view.after,/40 分钟/);assert.match(entries[1].view.after,/09:00/);
+ const tomorrow=structuredClone(s);tomorrow.now='2026-10-23T04:00:00.000Z';assert.equal(planStillCurrent(entries[0],tomorrow),false);assert.equal(planStillCurrent(entries[1],tomorrow),false);
+ assert.throws(()=>plan(s,[{...choose,payload:{id:'outside',selected:true}}]));assert.throws(()=>plan(s,[{...choose,payload:{id:'child',selected:true,minutes:1.5}}]));assert.throws(()=>plan(s,[{...choose,payload:{id:'child',selected:false,minutes:20}}]));assert.throws(()=>plan(s,[{...rhythm,payload:{id:'child',rule:{weekdays:[8],minutes:30,time:null,until:null}}}]));
+});
+
+
+test('AI context excludes hand work and its effort from all aggregates',()=>{
+ const s=snapshot();s.state.tasks.push(task('hand',null,{handEntryId:'private-hand',title:'PRIVATE_HAND'}));s.state.sessions.push(session('hand-session','child','2026-10-22T00:00:00Z','2026-10-22T01:00:00Z',{handEntryId:'private-hand',summary:'PRIVATE_HAND_EFFORT'}));
+ const context=buildAiContext(s,{kind:'all'}),data=JSON.parse(context.content);assert.equal(context.content.includes('PRIVATE_HAND'),false);assert.equal(context.ids.has('hand'),false);assert.equal(data.items.find((t:any)=>t.id==='child').spentMinutes,0);assert.equal(data.items.find((t:any)=>t.id==='child').todayBranchMinutes,0);
+});
+
+
+test('closed daily plan is visible as evidence but not an outstanding budget or repeat selection',()=>{
+ const s=snapshot();s.state.tasks.find(t=>t.id==='child')!.workDays=[{date:'2026-10-22',minutes:35,closed:true}];const context=buildAiContext(s,{kind:'today'}),data=JSON.parse(context.content);assert.equal(data.items.find((t:any)=>t.id==='child').workToday.closed,true);assert.equal(data.capacity.todayPlannedMinutes,0);assert.throws(()=>buildAiPlan(proposal([{type:'work-day.choose',payload:{id:'child',selected:true,minutes:40}}]),context),/收工/);
+});

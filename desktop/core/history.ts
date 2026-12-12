@@ -14,7 +14,7 @@ export interface HistoryEntry {label:string;category:'state'|'organize'|'move';a
 export function historyLabel(command:Command):{label:string;category:HistoryEntry['category']}|null {
  const p=command.payload??{},t=command.type;
  if(t==='hand.convert')return {label:'转成任务',category:'organize'};
- if(t==='work-day.choose')return {label:'调整今天的计划',category:'organize'};
+ if(t==='work-day.choose'||t==='work-day.edit')return {label:'调整今天的计划',category:'organize'};
  if(t==='work-rhythm.set')return {label:'安排时间',category:'organize'};
  if(['item.change','task.status','item.handoff','item.reclaim','item.completion'].includes(t)||t==='focus.stop'&&p.complete===true||t==='items.batch'&&isBatchLifecycle(p.action))return {label:'事项状态',category:'state'};
  if(t==='outline.move')return {label:'移动事项',category:'move'};

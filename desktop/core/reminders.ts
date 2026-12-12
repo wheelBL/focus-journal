@@ -1,3 +1,4 @@
+import type {NowDoingList} from './now-doing';
 import {inboxItems,inboxReviewSettings} from './inbox-review';
 import {breakContinuation} from './break-state';
 import {sessionTitle} from './session-label';
@@ -11,11 +12,11 @@ export function validateReminderSettings(value:unknown):ReminderSettings{
  if(!v||typeof v.sound!=='boolean'||typeof v.volume!=='number'||!Number.isFinite(v.volume)||v.volume<0||v.volume>100||![15,30,60,120].includes(v.repeatSeconds))throw new Error('提醒设置无效，请选择有效的音量和重复间隔。');
  return {sound:v.sound,volume:v.volume,repeatSeconds:v.repeatSeconds};
 }
-export function pendingReminders(state:JournalState,active:Session[]=state.sessions):ReminderView[]{
+export function pendingReminders(state:JournalState,active:Session[]=state.sessions,handTitles?:NowDoingList|null):ReminderView[]{
  const rest=state.settings.rest,runningCount=active.filter(r=>r.status==='running').length;
- const breakAlerts:ReminderView[]=rest?.phase==='ready'&&rest.notify?[{kind:'break',sessionId:`break:${rest.id}`,taskId:null,title:'欢迎回来，准备继续了吗？',durationMs:0,targetMinutes:state.settings.targetMinutes,breakMinutes:state.settings.breakMinutes,continuationTitle:breakContinuation(state).title}]:[];
+ const breakAlerts:ReminderView[]=rest?.phase==='ready'&&rest.notify?[{kind:'break',sessionId:`break:${rest.id}`,taskId:null,title:'欢迎回来，准备继续了吗？',durationMs:0,targetMinutes:state.settings.targetMinutes,breakMinutes:state.settings.breakMinutes,continuationTitle:breakContinuation(state,handTitles).title}]:[];
  const inbox=inboxReviewSettings(state),inboxAlerts:ReminderView[]=inbox.enabled&&inbox.pendingDate&&!inbox.snoozedUntil&&inboxItems(state).length?[{kind:'inbox',sessionId:'inbox-review',taskId:'inbox',title:'收件箱待整理',count:inboxItems(state).length,durationMs:0,targetMinutes:0}]:[];
- return [...breakAlerts,...inboxAlerts,...scheduledItems(state).filter(t=>effectiveItemReminder(t)!.state==='pending').map(t=>({kind:'task' as const,sessionId:`item:${t.id}`,taskId:t.id,title:t.ownership?`跟进 ${t.ownership.assignee} · ${t.title}`:t.title,remindAt:reminderTime(t),recurring:!t.ownership&&(t.itemType==='reminder'?!!t.recurrence:!!t.reminderRecurrence),durationMs:0,targetMinutes:0})),...active.filter(s=>s.status==='running'&&s.reminder?.state==='pending').map(s=>({sessionId:s.id,taskId:s.taskId,title:sessionTitle(state,s.taskId),breakMinutes:state.settings.breakMinutes,canRest:runningCount===1,durationMs:s.durationMs,targetMinutes:s.targetMinutes,...s.targetOffsetMs!==undefined?{targetOffsetMs:s.targetOffsetMs}:{}}))];
+ return [...breakAlerts,...inboxAlerts,...scheduledItems(state).filter(t=>effectiveItemReminder(t)!.state==='pending').map(t=>({kind:'task' as const,sessionId:`item:${t.id}`,taskId:t.id,title:t.ownership?`跟进 ${t.ownership.assignee} · ${t.title}`:t.title,remindAt:reminderTime(t),recurring:!t.ownership&&(t.itemType==='reminder'?!!t.recurrence:!!t.reminderRecurrence),durationMs:0,targetMinutes:0})),...active.filter(s=>s.status==='running'&&s.reminder?.state==='pending').map(s=>({sessionId:s.id,taskId:s.taskId,title:sessionTitle(state,s.taskId,s,handTitles),breakMinutes:state.settings.breakMinutes,canRest:runningCount===1,durationMs:s.durationMs,targetMinutes:s.targetMinutes,...s.targetOffsetMs!==undefined?{targetOffsetMs:s.targetOffsetMs}:{}}))];
 }
 
 // One audio channel for every timer. Each acknowledgement/snooze ends its alert cycle.

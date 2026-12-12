@@ -16,7 +16,7 @@ import {api,isDesktop} from './api';
 export function Settings(){
  const selected=useSettingsSection(),[mounted,setMounted]=useState<Set<SettingsSection>>(()=>new Set([selected]));
  useLayoutEffect(()=>{setMounted(previous=>previous.has(selected)?previous:new Set([...previous,selected]));applySettingsSection();},[selected]);
- return <section className="page settings-page"><header className="page-header"><h1>设置</h1></header><label className="settings-compact-navigation">分类<select aria-label="设置类别" value={selected} onChange={e=>requestSettingsSection(e.target.value)}>{settingsSections.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select></label>{settingsSections.map(({id,label})=>{const Content=contents[id];return <div className="settings-category" key={id} id={`settings-category-${id}`} role="region" aria-label={label} hidden={selected!==id}>{mounted.has(id)||selected===id?<Content/>:null}</div>;})}</section>;
+ return <section className="page settings-page"><header className="page-header"><h1>设置</h1><small className="settings-version">专注记 {appVersion}</small></header><label className="settings-compact-navigation">分类<select aria-label="设置类别" value={selected} onChange={e=>requestSettingsSection(e.target.value)}>{settingsSections.map(({id,label})=><option key={id} value={id}>{label}</option>)}</select></label>{settingsSections.map(({id,label})=>{const Content=contents[id];return <div className="settings-category" key={id} id={`settings-category-${id}`} role="region" aria-label={label} hidden={selected!==id}>{mounted.has(id)||selected===id?<Content/>:null}</div>;})}</section>;
 }
 
 function FocusSettings(){
@@ -34,7 +34,7 @@ function DataSettings(){
 
 function HabitSettings(){
  const {data,dialog}=useWorkspaceJournal();
- return <section className="settings-section" id="settings-habits"><h2>使用习惯</h2><p>已提交的操作会自动保存。完全退出时保存计时进度并暂停全部计时器；退出不会提交尚未保存的表单。{data.demo?'独立测试工作区关闭窗口即退出，不留托盘图标。':'关闭窗口会收起到系统托盘，计时继续。'}电脑休眠时自动暂停全部计时器，回来后由你决定何时恢复。</p><Button onClick={()=>dialog({type:'shortcuts'})}>查看事项快捷键</Button><Button onClick={()=>requestSettingsSection('shortcuts')}>配置快捷键</Button><p className="muted">专注记 {appVersion}</p></section>;
+ return <section className="settings-section" id="settings-habits"><h2>使用习惯</h2><p>已提交的操作会自动保存。完全退出时保存计时进度并暂停全部计时器；退出不会提交尚未保存的表单。{data.demo?'独立测试工作区关闭窗口即退出，不留托盘图标。':'关闭窗口会收起到系统托盘，计时继续。'}电脑休眠时自动暂停全部计时器，回来后由你决定何时恢复。</p><Button onClick={()=>dialog({type:'shortcuts'})}>查看事项快捷键</Button><Button onClick={()=>requestSettingsSection('shortcuts')}>配置快捷键</Button></section>;
 }
 
 const contents:Record<SettingsSection,React.ComponentType>={appearance:AppearanceSettings,focus:FocusSettings,shortcuts:ShortcutSettings,reminders:ReminderSettingsSection,capture:CaptureSettings,ai:AiSettings,api:LocalApiSettings,sync:SyncSettingsSection,data:DataSettings,habits:HabitSettings};

@@ -53,6 +53,7 @@ test('multi-selection Delete and Space open the requested action without silentl
   const a=h.add('批量一'),b=h.add('批量二');await h.mount();await h.click(h.label('任务'));await h.click(row(h,a));await h.key(row(h,b),' ',{ctrlKey:true});const before=h.service.exportJson();
   await h.key(row(h,b),'Delete');assert.equal(h.label('批量操作').value,'delete');assert.equal(h.service.exportJson(),before);await h.click(h.button('返回',h.query('dialog')));
   await h.key(row(h,b),' ');assert.equal(h.label('批量操作').value,'done');await h.click(h.button('确认完成'));assert.equal(h.get(a).status,'done');assert.equal(h.get(b).status,'done');
+  await h.click(h.label('更多视图'));
   await h.click(h.button('已完成',h.query('[aria-label="事项视图"]')));await h.click(row(h,a));await h.key(row(h,b),' ',{ctrlKey:true});await h.key(row(h,b),' ');assert.equal(h.label('批量操作').value,'open');await h.click(h.button('返回',h.query('dialog')));assert.equal(h.get(a).status,'done');
  }finally{await h.close();}
 });

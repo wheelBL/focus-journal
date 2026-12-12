@@ -34,7 +34,8 @@ export function useContentDraft<T extends object>(key:string,source:T,fields:rea
  const update=(next:T|((previous:T)=>T))=>setStored(previous=>({...previous,...(typeof next==='function'?(next as (p:T)=>T)(previous):next)}));
  const saved=(value:Partial<T>)=>setStored(previous=>{const next={...previous};const base:Partial<T>={...previous.__base};for(const field of fields)if(field in value){if(equal(previous[field],draft[field]))next[field]=value[field] as T[keyof T];base[field]=value[field];}return {...next,__base:base};});
  const conflict=fields.some(field=>!equal(draft[field],draft.__base?.[field])&&!equal(source[field],draft.__base?.[field])&&!equal(draft[field],source[field]));
- return [draft as T,update,saved,conflict] as const;
+ const dirty=fields.some(field=>!equal(draft[field],source[field]));
+ return [draft as T,update,saved,conflict,dirty] as const;
 }
 
 export function useContentMounted(){const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);return mounted;}

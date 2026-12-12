@@ -1,3 +1,4 @@
+import type {NowDoingList} from './now-doing';
 import {applyDependencyCommand,reconcileDependencies,validateDependencyGraph,deriveDependencyStatuses,type DependencyCommand} from './dependencies';
 import {semanticOperation,operationFailure,type OperationResult} from './usage-types';
 import {contentGroupId,visible as contentVisible} from './content-workspace';
@@ -34,7 +35,7 @@ import {historyLabel,makeHistoryEntry,type HistoryEntry} from './history';
 import {validateFilter,tagKey} from './filters';
 import { emptyState, latestEndedSession, localDate, shiftDate, taskMs, type Command, type JournalState, type JournalStore, type Session, type Snapshot, type WorkClock } from './types';
 import {assertOutline,assertParentAvailable,branchIds,ensureOutlineFields,inheritedProjects,migrateOutline,moveBranch,moveRelative,openDescendants,outlineIndex,syncProjectOwnership} from './outline';
-import {availableToPlan,chooseWorkDay,workRule} from './work-plan';
+import {availableToPlan,chooseWorkDay,editWorkDay,slotTime,workRule} from './work-plan';
 
 const realClock: WorkClock={now:()=>Date.now(),monotonic:()=>performance.now()};
 export class JournalService {
@@ -121,8 +122,11 @@ export class JournalService {
     for(const active of sessions)if(active.status==='running'){const segment=active.segments.at(-1)!;segment.durationMs+=delta;segment.end=now;active.durationMs+=delta;active.updatedAt=now;}
     return {revision:this.revision,now,sessions,timers:sessions.map(a=>({sessionId:a.id,taskId:a.taskId,durationMs:a.durationMs,targetMinutes:a.targetMinutes,...a.targetOffsetMs!==undefined?{targetOffsetMs:a.targetOffsetMs}:{},paused:a.status==='paused',recovered:a.recovered}))};
   }
-  reminderSnapshot(){const clock=this.clockSnapshot();return {alerts:pendingReminders(this.state,clock.sessions),settings:reminderSettings(this.state.settings)};}
-  floatingTimerSnapshot(){return floatingTimerSource(this.state,this.clockSnapshot());}
+  reminderSnapshot(){const clock=this.clockSnapshot();return {alerts:pendingReminders(this.state,clock.sessions,this.handTitlesReader?.()),settings:reminderSettings(this.state.settings)};}
+  private handTitlesReader?:()=>NowDoingList|null;
+  setHandTitlesReader(read:()=>NowDoingList|null){this.handTitlesReader=read;}
+  sessionDisplayTitle(session:Pick<Session,'taskId'|'handEntryId'>){return sessionTitle(this.state,session.taskId,session,this.handTitlesReader?.());}
+  floatingTimerSnapshot(){return floatingTimerSource(this.state,this.clockSnapshot(),this.handTitlesReader?.());}
   tick(): string[] {
     const s=this.state,running=this.clockSnapshot().sessions.filter(x=>x.status==='running'),reminders:string[]=[];
     const due=new Set(running.filter(x=>(!x.reminded&&x.durationMs>=timerTargetMs(x))||(x.reminder?.state==='snoozed'&&Date.parse(x.reminder.snoozedUntil!)<=this.clock.now())).map(x=>x.id));
@@ -131,7 +135,7 @@ export class JournalService {
     const restDue=!!s.settings.breakUntil&&Date.parse(s.settings.breakUntil)<=this.clock.now();
     if(due.size||itemDue.size||restDue||inboxDue)this.commit(draft=>{
       for(const session of this.active(draft))if(due.has(session.id)){
-        session.reminded=true;session.reminder={state:'pending',snoozedUntil:null};reminders.push(`「${sessionTitle(draft,session.taskId)}」本次目标时间已到，计时会继续，直到你主动结束。`);
+        session.reminded=true;session.reminder={state:'pending',snoozedUntil:null};reminders.push(`「${sessionTitle(draft,session.taskId,session,this.handTitlesReader?.())}」本次目标时间已到，计时会继续，直到你主动结束。`);
       }
       for(const task of draft.tasks)if(itemDue.has(task.id)){const reminder=effectiveItemReminder(task)!;reminder.state='pending';reminder.snoozedUntil=null;}
       if(inboxDue){const r=inboxReviewSettings(draft);r.pendingDate??=localDate(this.clock.now());r.snoozedUntil=null;draft.settings.inboxReview=r;}
@@ -208,16 +212,25 @@ export class JournalService {
         case 'work-day.choose': {
           const task=this.task(s,p.id);
           if(!availableToPlan(task,outlineIndex(s))||typeof p.selected!=='boolean')throw Error('这件事目前不能安排。');
-          chooseWorkDay(task,localDate(now),p.selected,s.settings.targetMinutes);
+          chooseWorkDay(task,localDate(now),p.selected,s.settings.targetMinutes,p.minutes);
+          break;
+        }
+        case 'work-day.edit': {
+          const task=this.task(s,p.id);
+          if(!availableToPlan(task,outlineIndex(s)))throw Error('这件事目前不能安排。');
+          editWorkDay(task,localDate(now),p);
           break;
         }
         case 'work-rhythm.set': {
-          const task=this.task(s,p.id),today=localDate(now),from=p.afterToday===true?shiftDate(today,1):today;
+          const task=this.task(s,p.id),today=localDate(now),from=p.from!==undefined?day(p.from):p.afterToday===true?shiftDate(today,1):today;
+          if(from<today)throw Error('不能修改过去的每周安排。');
           if(!availableToPlan(task,outlineIndex(s)))throw Error('这件事目前不能安排。');
           const rule=workRule(p.rule,from);
           const prior=(task.workRhythm??[]).filter(change=>change.from<from);
           if(JSON.stringify(prior.at(-1)?.rule??null)!==JSON.stringify(rule))prior.push({from,rule});
-          task.workRhythm=prior;
+          // Keep later, explicitly scheduled changes unless this action stops the whole series.
+          const later=rule?(task.workRhythm??[]).filter(change=>change.from>from):[];
+          task.workRhythm=[...prior,...later];
           break;
         }
         case 'hand.start': {
@@ -228,6 +241,7 @@ export class JournalService {
             if(running.status==='paused'){
               const reason=task&&blockedReason(outlineIndex(s),task.id);
               if(reason)throw Error(reason);
+              if(p.pauseOthers===true)this.pauseOtherTimers(s,now,running.id);
               running.status='running';running.recovered=false;running.updatedAt=now;
               running.segments.push({start:now,end:now,durationMs:0});clearBreak(s);
             }
@@ -247,7 +261,7 @@ export class JournalService {
           item.startedAt=records.flatMap(record=>record.start?[record.start]:[]).sort()[0]??null;
           break;
         }
-        case 'capture.create': {const item=createCapture(s,p,now);if(p.start===true){requireAction(item);this.startSession(s,{taskId:item.id,skipEstimate:true,mode:p.mode},now);}break;}
+        case 'capture.create': {const item=createCapture(s,p,now);if(p.start===true){requireAction(item);this.startSession(s,{taskId:item.id,skipEstimate:true,mode:p.mode,pauseOthers:p.pauseOthers},now);}break;}
         case 'item.focus': {const task=this.task(s,p.id);requireAction(task);if(task.status!=='open'||task.deletedAt)throw new Error('请选择未完成事项。');if(p.date===null){delete task.focusActive;delete task.focusStartedOn;}else{task.focusDate=p.date===undefined?localDate(now):day(p.date);task.focusStartedOn??=localDate(now);task.focusActive=true;}break;}
         case 'recurrence.set': {configureRecurrence(this.task(s,p.id),p.rule,now);break;}
         case 'event.save': {const task=this.task(s,p.id);if(!isEvent(task))throw new Error('请选择事件。');task.eventAt=deadline(p.at);task.eventEnd=p.end?instant(p.end):null;if(task.recurrence){task.recurrence.anchor=localDay(task.eventAt);if(task.recurrence.until&&task.recurrence.until<task.recurrence.anchor)throw new Error('事件日期晚于重复结束日，请先调整重复范围。');if(task.reminder&&task.recurrence.reminderOffsetMs!==undefined)task.reminder={at:new Date(Date.parse(task.eventAt.length===10?`${task.eventAt}T00:00:00`:task.eventAt)+task.recurrence.reminderOffsetMs).toISOString(),state:'scheduled',snoozedUntil:null};}break;}
@@ -347,7 +361,7 @@ export class JournalService {
           } else {
             const parentId=p.parentId===undefined?projectId:p.parentId===null?null:required(p.parentId,100);assertParentAvailable(s,parentId);
             const id=randomUUID();s.tasks.push({id,projectId,parentId,title,itemType:captured.itemType,eventAt:isEvent(captured)?localDate(now):null,outcome,nextAction,estimateMinutes:p.estimateMinutes==null?null:number(p.estimateMinutes),plannedDate:p.plannedDate?day(p.plannedDate):null,dueAt:p.dueAt?deadline(p.dueAt):null,status:'open',createdAt:now,startedAt:null,completedAt:null});
-            if(p.remindAt!==undefined)setItemReminder(s.tasks.at(-1)!,p.remindAt);validateSchedule(s.tasks.at(-1)!);s.settings.selectedTaskId=id;if(p.start===true)this.startSession(s,{taskId:id,skipEstimate:true,mode:p.mode},now);
+            if(p.remindAt!==undefined)setItemReminder(s.tasks.at(-1)!,p.remindAt);validateSchedule(s.tasks.at(-1)!);s.settings.selectedTaskId=id;if(p.start===true)this.startSession(s,{taskId:id,skipEstimate:true,mode:p.mode,pauseOthers:p.pauseOthers},now);
           }break;
         }
         case 'task.select': {const task=this.task(s,p.id);requireAction(task);if(task.status!=='open')throw new Error('请选择未完成的任务。');s.settings.selectedTaskId=task.id;break;}
@@ -389,6 +403,7 @@ export class JournalService {
         case 'focus.pause': {const a=this.targetSession(s,p);if(!a||a.status!=='running')throw new Error('没有正在计时的专注。');a.status='paused';break;}
         case 'focus.resume': {
           const a=this.targetSession(s,p);if(!a||a.status!=='paused')throw new Error('没有暂停的专注。');
+          if(p.pauseOthers===true)this.pauseOtherTimers(s,now,a.id);
           if(p.mode==='switch')for(const other of this.active(s))if(other.id!==a.id&&other.status==='running'){other.status='ended';other.end=now;other.updatedAt=now;}
           a.status='running';a.recovered=false;clearBreak(s);a.segments.push({start:now,end:now,durationMs:0});break;
         }
@@ -455,7 +470,7 @@ export class JournalService {
           if(s.settings.rest?.phase!=='ready')throw new Error('休息状态已变化，请查看当前计时。');
           const next=breakContinuation(s);
           if(next.sessionId){const a=this.active(s).find(r=>r.id===next.sessionId)!;a.status='running';a.recovered=false;a.segments.push({start:now,end:now,durationMs:0});clearBreak(s);}
-          else this.startSession(s,{taskId:next.taskId},now,next.taskId===null);break;
+          else this.startSession(s,{taskId:next.taskId},now,next.taskId===null,next.handEntryId);break;
         }
         case 'break.stop': {clearBreak(s);break;}
         case 'settings.save': {s.settings.targetMinutes=number(p.targetMinutes,1,240);s.settings.breakMinutes=number(p.breakMinutes,1,60);break;}
@@ -469,20 +484,27 @@ export class JournalService {
     },command);
     let undoReceipt:string|undefined;
     if(direction){const source=direction==='undo'?this.history:this.redoHistory,target=direction==='undo'?this.redoHistory:this.history;source.splice(source.indexOf(entry!),1);target.push(entry!);}
-    else {const next=meta&&makeHistoryEntry(before,this.state,meta);if(next){if(['hand.convert','work-rhythm.set','work-day.choose','task.plan','dependency.set','dependency.chain','outline.patch'].includes(command.type)){undoReceipt=randomUUID();this.undoReceipts.set(next,undoReceipt);}this.history.push(next);if(this.history.length>50)this.history.shift();this.redoHistory=[];}else if(!['task.select','focus.start','focus.start-unassigned','focus.resume','focus.pause','focus.stop'].includes(command.type)&&JSON.stringify({tasks:before.tasks,tags:before.tags,views:before.views,notes:before.notes,estimates:before.estimates,reviews:before.reviews,itemReviews:before.itemReviews,sessions:before.sessions,deletedSessions:before.deletedSessions})!==JSON.stringify({tasks:this.state.tasks,tags:this.state.tags,views:this.state.views,notes:this.state.notes,estimates:this.state.estimates,reviews:this.state.reviews,itemReviews:this.state.itemReviews,sessions:this.state.sessions,deletedSessions:this.state.deletedSessions})){this.redoHistory=[];}}
+    else {const next=meta&&makeHistoryEntry(before,this.state,meta);if(next){if(['hand.convert','work-rhythm.set','work-day.choose','work-day.edit','task.plan','task.status','dependency.set','dependency.chain','outline.patch'].includes(command.type)){undoReceipt=randomUUID();this.undoReceipts.set(next,undoReceipt);}this.history.push(next);if(this.history.length>50)this.history.shift();this.redoHistory=[];}else if(!['task.select','focus.start','focus.start-unassigned','focus.resume','focus.pause','focus.stop'].includes(command.type)&&JSON.stringify({tasks:before.tasks,tags:before.tags,views:before.views,notes:before.notes,estimates:before.estimates,reviews:before.reviews,itemReviews:before.itemReviews,sessions:before.sessions,deletedSessions:before.deletedSessions})!==JSON.stringify({tasks:this.state.tasks,tags:this.state.tags,views:this.state.views,notes:this.state.notes,estimates:this.state.estimates,reviews:this.state.reviews,itemReviews:this.state.itemReviews,sessions:this.state.sessions,deletedSessions:this.state.deletedSessions})){this.redoHistory=[];}}
     const result=this.snapshot();if(undoReceipt)result.undoReceipt=undoReceipt;
     const beforeById=new Map(before.tasks.map(t=>[t.id,t]));const clearedFollow=this.state.tasks.find(t=>{const old=beforeById.get(t.id);return old?.dependencyPlan?.mode==='follow'&&old.dueAt&&!t.dueAt&&t.dependencyPlan?.mode==='fixed';});if(clearedFollow)result.itemNotice=`「${clearedFollow.title}」已清除截止时间，自动跟随已关闭。`;
     const previousIds=new Set(before.tasks.map(t=>t.id)),createdItemIds=this.state.tasks.filter(t=>!previousIds.has(t.id)).map(t=>t.id);
     if(createdItemIds.length)result.commandResult={createdItemIds};
-    if(['focus.start','focus.start-unassigned','focus.switch','focus.resume','hand.start'].includes(command.type)){const newRunning=result.timers.filter(t=>!t.paused&&!before.sessions.some(x=>x.id===t.sessionId&&x.status==='running'));const statuses=deriveDependencyStatuses(result.state);const waiting=newRunning.some(t=>t.taskId&&statuses.get(t.taskId)?.waiting);const notices:string[]=[];if(waiting)notices.push('前置事项尚未完成，你仍可提前开始。');if(result.timers.filter(t=>!t.paused).length>1)notices.push('每次只做一件事情，更容易专注。当前有多个事项同时计时，各项投入会分别累计。');if(notices.length)result.focusReminder=notices.join(' ');}
+    if(['focus.start','focus.start-unassigned','focus.switch','focus.resume','hand.start'].includes(command.type)){const newRunning=result.timers.filter(t=>!t.paused&&!before.sessions.some(x=>x.id===t.sessionId&&x.status==='running'));const statuses=deriveDependencyStatuses(result.state);const waiting=newRunning.some(t=>t.taskId&&statuses.get(t.taskId)?.waiting);const notices:string[]=[];if(waiting)notices.push('前置事项尚未完成，你仍可提前开始。');if(result.timers.filter(t=>!t.paused).length>1)notices.push('每次只做一件事情，更容易专注。当前有多个事项同时计时，各项投入会分别累计。');if(notices.length){result.focusReminder=notices.join(' ');result.parallelNoticeOnly=!waiting;}}
     if(command.type==='task.status'&&p.status!=='open'||command.type==='focus.stop'&&p.complete===true){const taskId=p.id??result.state.sessions.find(r=>r.id===p.sessionId)?.taskId,parent=result.state.tasks.find(t=>t.id===result.state.tasks.find(t=>t.id===taskId)?.parentId);if(parent&&parent.status==='open'&&!openDescendants(result.state,parent.id).length)result.itemNotice=`子项已结束，可以检查父项「${parent.title}」是否完成；父项保持未完成。`;}
     return result;
+  }
+  private pauseOtherTimers(state:JournalState,now:string,except?:string) {
+    for(const session of this.active(state))if(session.id!==except&&session.status==='running'){
+      session.status='paused';
+      session.updatedAt=now;
+    }
   }
   private startSession(s:JournalState,p:Record<string,unknown>,now:string,unassigned=false,handEntryId?:string){
     if(!unassigned&&this.active(s).some(a=>a.taskId===p.taskId))throw new Error('这个事项已有计时器，请先结束或恢复原计时器。');
     const task=unassigned?null:this.task(s,p.taskId),reason=task?blockedReason(outlineIndex(s),task.id):null;if(reason)throw new Error(reason);
     if(task&&task.estimateMinutes===null&&p.estimateMinutes!=null){if(taskMs(s,task.id)>0)throw new Error('已有投入，请调整剩余估计。');task.estimateMinutes=number(p.estimateMinutes);}
     const target=number(p.targetMinutes??s.settings.targetMinutes,1,240);
+    if(p.pauseOthers===true)this.pauseOtherTimers(s,now);
     if(p.mode==='switch')for(const a of this.active(s))if(a.status==='running'){a.status='ended';a.end=now;a.updatedAt=now;}
     if(task){task.startedAt??=now;s.settings.selectedTaskId=task.id;}clearBreak(s);
     s.sessions.push({id:randomUUID(),taskId:task?.id??null,date:localDate(this.clock.now()),start:now,end:null,status:'running',targetMinutes:target,segments:[{start:now,end:now,durationMs:0}],durationMs:0,manual:false,summary:'',reminded:false,recovered:false,updatedAt:now,...(handEntryId?{handEntryId}:{})});
@@ -602,7 +624,10 @@ function validateState(s:JournalState) {
     if(t.workDays!==undefined){
       if(!Array.isArray(t.workDays)||t.workDays.length>50000)invalid();
       const dates=new Set<string>();
-      for(const choice of t.workDays){const date=day(choice?.date);if(dates.has(date))invalid();dates.add(date);if(choice.minutes!==null&&!Number.isInteger(number(choice.minutes,1,720)))invalid();}
+      for(const choice of t.workDays){const date=day(choice?.date);if(dates.has(date))invalid();dates.add(date);if(choice.minutes!==null&&!Number.isInteger(number(choice.minutes,1,720)))invalid();
+        if(choice.explicit!==undefined&&typeof choice.explicit!=='boolean'||choice.closed!==undefined&&typeof choice.closed!=='boolean')invalid();
+        if(choice.time!==undefined)slotTime(choice.time);
+        if(choice.minutes===null&&(choice.closed||choice.explicit||choice.time!==undefined))invalid();}
     }
     if(t.dependencyPlan!==undefined&&s.schemaVersion<23)invalid();if(t.focusActive!==undefined&&(s.schemaVersion<24||typeof t.focusActive!=='boolean'||t.focusActive&&(!isTask(t)||t.status!=='open'||!!t.deletedAt||!!t.archived||!t.focusDate)))invalid();if(t.focusStartedOn!==undefined){if(s.schemaVersion<24||!t.focusActive)invalid();day(t.focusStartedOn);}
     if(t.status==='handed-off'&&s.schemaVersion<19)invalid();validateOwnership(t);if(t.ownership)validateItemReminder(t.ownership.reminder);if(s.schemaVersion>=19&&t.status==='open'&&t.ownership)invalid();

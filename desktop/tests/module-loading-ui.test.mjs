@@ -54,7 +54,7 @@ test('Review remains usable without session storage and has a single roving keyb
  const h=await appDom(),storage=window.Storage.prototype,get=storage.getItem,set=storage.setItem;
  try{
   h.add('回顾事项');await h.mount();storage.getItem=()=>{throw Error('暂时无法读取偏好');};storage.setItem=()=>{throw Error('暂时无法保存偏好');};await h.click(h.label('回顾'));
-  const tabs=()=>[...h.label('回顾方式').querySelectorAll('[role=tab]')];assert.deepEqual(tabs().map(tab=>tab.tabIndex),[0,-1,-1]);await h.action(()=>tabs()[0].focus());await h.key(document.activeElement,'ArrowRight');
+  const tabs=()=>[...h.label('回顾方式').querySelectorAll('[role=tab]')];assert.deepEqual(tabs().map(tab=>tab.tabIndex),[-1,0,-1]);await h.action(()=>tabs()[1].focus());await h.key(document.activeElement,'ArrowLeft');assert.equal(document.activeElement,tabs()[0]);await h.key(document.activeElement,'ArrowRight');
   assert.equal(document.activeElement,tabs()[1]);assert.deepEqual(tabs().map(tab=>tab.tabIndex),[-1,0,-1]);assert.ok(h.query('.review-page'));const panel=h.query('.review-module > [role=tabpanel]');assert.equal(panel.getAttribute('aria-labelledby'),tabs()[1].id);const selected=h.query('[aria-current="page"]',h.label('回顾方式侧栏'));assert.equal(selected.textContent,'投入复盘');assert.equal(selected.getAttribute('aria-controls'),panel.id);
   await h.key(document.activeElement,'Home');assert.equal(document.activeElement,tabs()[0]);await h.key(document.activeElement,'End');assert.ok(document.activeElement===tabs()[2]);await h.key(document.activeElement,'ArrowLeft',{isComposing:true});assert.ok(document.activeElement===tabs()[2]);
  }finally{storage.getItem=get;storage.setItem=set;await h.close();}

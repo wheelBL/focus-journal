@@ -139,6 +139,23 @@ test('model discovery remains disabled until connection settings load and unmoun
 });
 
 
+test('AI weekly edits use the familiar weekday controls, keep disabled fields out of the payload and remain a preview',async()=>{
+ const mock=sidebarBridge(),h=await aiDom(mock.bridge);try{
+  const base=mock.state(),proposal={...suggestion,label:'调整每周节奏',runId:'week-run',
+   editable:{'rule.enabled':'是','rule.weekdays':'1,3','rule.minutes':45,'rule.time':'19:00','rule.until':null},
+   editableLabels:{'rule.enabled':'启用节奏','rule.minutes':'每次分钟','rule.time':'开始时刻','rule.until':'结束日期'}};
+  const turn={id:'week-run',purpose:'general',scope:{kind:'today'},prompt:'每周复习',phase:'done',text:'建议周一、周三',error:null,context:preview,suggestions:[proposal]};
+  mock.emit({...base,...turn,turns:[turn]});await h.render('AiAssistant',props);await proposals(h);await h.click(h.button('编辑建议'));
+  assert.equal(h.label('周一').getAttribute('aria-pressed'),'true');assert.equal(h.label('周四').getAttribute('aria-pressed'),'false');
+  await h.click(h.label('周三'));await h.click(h.label('周四'));
+  assert.equal(h.label('编辑 调整每周节奏 开始时刻').type,'time');
+  const enabled=h.label('编辑 调整每周节奏 启用节奏');
+  await h.input(enabled,'否');assert.equal(document.querySelector('.work-weekdays'),null);
+  await h.input(enabled,'是');await h.click(h.button('保存建议'));
+  assert.deepEqual(mock.calls.edit[0].values,{'rule.weekdays':'1,4'});assert.equal(mock.calls.apply.length,0);
+ }finally{await h.close();}
+});
+
 test('date editors preserve local precision, submit only changed fields and retain the atomic review safeguard',async()=>{
  const mock=sidebarBridge(),h=await aiDom(mock.bridge);try{
  const base=mock.state(),proposal={...suggestion,runId:'date-run',editable:{date:'2026-11-06',dueAt:'2026-11-09','review.nextDate':'2026-11-10',at:'2026-11-08T09:20:35.000Z'},editableLabels:{date:'计划开始',dueAt:'截止时间','review.nextDate':'下次审视日期',at:'提醒时间'}},turn={id:'date-run',purpose:'general',scope:{kind:'today'},prompt:'修改安排',phase:'done',text:'请检查日期',error:null,context:preview,suggestions:[proposal]};mock.emit({...base,...turn,turns:[turn]});await h.render('AiAssistant',props);await proposals(h);await h.click(h.button('编辑建议'));assert.equal(h.label('编辑 明确事项名称 计划开始').type,'date');assert.equal(h.label('编辑 明确事项名称 下次审视日期').type,'date');assert.equal(h.label('编辑 明确事项名称 提醒时间').type,'datetime-local');assert.equal(h.label('编辑 明确事项名称 截止时间').type,'date');assert.match(h.query('.ai-proposal-editor').textContent,/该日零点前/);await h.input(h.label('编辑 明确事项名称 下次审视日期'),'2026-11-12');await h.input(h.label('编辑 明确事项名称 截止时间'),'');await h.click(h.button('保存建议'));assert.deepEqual(mock.calls.edit[0].values,{dueAt:null,'review.nextDate':'2026-11-12'});assert.equal(mock.calls.apply.length,0);

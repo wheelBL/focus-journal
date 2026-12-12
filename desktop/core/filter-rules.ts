@@ -5,7 +5,7 @@ import {deadlineTime} from './deadlines';
 import {localDate,shiftDate,type DatePoint,type FilterCondition,type FilterField,type FilterGroup,type FilterOperator,type FilterRule,type ItemFilter,type JournalState,type Task} from './types';
 import {outlinePath,branchIds,type OutlineIndex} from './outline';
 
-export const fieldLabels:Record<FilterField,string>={responsibility:'责任安排',assignee:'接手人',completionBy:'完成归属',handedOffAt:'交接日期',focusDate:'重点日期',focusActive:'当前重点',itemType:'条目类型',status:'结束状态',availability:'可执行情况',plannedDate:'计划开始',dueAt:'截止时间',completedAt:'实际完成',tags:'标签',title:'名称',description:'说明',isProject:'项目标记',estimateMinutes:'原始估计（分钟）',actualMinutes:'实际投入（本项分钟）',scope:'所属范围（含后代）',actionable:'可执行'};
+export const fieldLabels:Record<FilterField,string>={responsibility:'责任安排',assignee:'接手人',completionBy:'完成归属',handedOffAt:'交接日期',focusDate:'重点日期',focusActive:'星标',itemType:'条目类型',status:'结束状态',availability:'可执行情况',plannedDate:'计划开始',dueAt:'截止时间',completedAt:'实际完成',tags:'标签',title:'名称',description:'说明',isProject:'项目标记',estimateMinutes:'原始估计（分钟）',actualMinutes:'实际投入（本项分钟）',scope:'所属范围（含后代）',actionable:'可执行'};
 export const operatorLabels:Record<FilterOperator,string>={is:'是','is-not':'不是',before:'早于',after:'晚于',period:'处于',between:'介于',set:'已设置',unset:'未设置',all:'包含全部',any:'包含任一',none:'不包含',contains:'包含','not-contains':'不包含',greater:'大于',less:'小于'};
 export const anchorLabels={now:'此刻',today:'今天零点',tomorrow:'明天零点','week-start':'本周一零点','next-week':'下周一零点','month-start':'本月一日零点','next-month':'下月一日零点'};
 export const periodLabels={today:'今天','this-week':'本周','next-7-days':'未来 7 天（含今天）','this-month':'本月'};

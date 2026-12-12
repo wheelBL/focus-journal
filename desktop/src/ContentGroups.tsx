@@ -1,5 +1,6 @@
 import React,{useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {ChevronRight20Regular,Folder20Regular,Add20Regular,Search20Regular} from '@fluentui/react-icons';
+import {ChevronRight20Regular,Add20Regular,Search20Regular} from '@fluentui/react-icons';
+import {ItemSymbol,symbols} from './TaskSymbols';
 import {contentGroups} from '../core/content-workspace';
 import {outlineIndex,outlinePath} from '../core/outline';
 import {Modal,useWorkspaceJournal} from './ui';
@@ -57,10 +58,18 @@ function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
  useLayoutEffect(()=>{
   const list=groupList.current,active=activeGroup.current;
   if(sectionCollapsed||!list||!active)return;
-  // Reveal the active group within the list while keeping the sidebar's views in place.
-  const frame=list.getBoundingClientRect(),row=active.getBoundingClientRect();
-  if(row.top<frame.top)list.scrollTop+=row.top-frame.top;
-  else if(row.bottom>frame.bottom)list.scrollTop+=row.bottom-frame.bottom;
+  // In short windows the context scrolls as one list. Re-evaluate the
+  // scroll owner when the window changes height, without watching scroll.
+  const reveal=()=>{
+   const pane=window.getComputedStyle(list).overflowY==='auto'?list:list.closest<HTMLElement>('.sidebar-content');
+   if(!pane||!pane.clientHeight)return;
+   const frame=pane.getBoundingClientRect(),row=active.getBoundingClientRect();
+   if(row.top<frame.top)pane.scrollTop+=row.top-frame.top;
+   else if(row.bottom>frame.bottom)pane.scrollTop+=row.bottom-frame.bottom;
+  };
+  reveal();
+  window.addEventListener('resize',reveal);
+  return()=>window.removeEventListener('resize',reveal);
  },[scopeId,sectionCollapsed,activeVisible]);
 
  const closeFinder=()=>{setFinding(false);window.requestAnimationFrame(()=>findButton.current?.focus({preventScroll:true}));};
@@ -87,14 +96,14 @@ function GroupNavigation({visibleIds}:{visibleIds?:ReadonlySet<string>}){
   <div id={listId} className="shared-group-body" hidden={sectionCollapsed}>
    {adding&&<GroupCreate key={scopeId??''} scopeId={scopeId} inputRef={newGroupInput} onClose={closeCreation} onSaved={id=>{closeCreation();if(readContentScope(data.dataPath)===scopeId)setScopeId(id);}}/>}
    <nav aria-label="共享分组" className="context-nav">
-    <button className={!scopeId?'selected':''} aria-pressed={!scopeId} onClick={()=>setScopeId(null)}><Folder20Regular/><span>全部分组</span></button>
+    <button className={!scopeId?'selected':''} aria-pressed={!scopeId} onClick={()=>setScopeId(null)}><symbols.group data-symbol="group" aria-hidden="true"/><span>全部分组</span></button>
     <div className="shared-group-list" ref={groupList}>
     {visibleRows.map(({group,parentPath,parents,hasChildren})=>
-     <div key={group.id} data-content-group={group.id} className="shared-group-row" style={{paddingInlineStart:Math.min(parents.length,4)*8}}>
+     <div key={group.id} data-content-group={group.id} className="shared-group-row" style={{paddingInlineStart:Math.min(parents.length,4)*12}}>
       {hasChildren?<button type="button" className="group-chevron" aria-label={`${collapsed.has(group.id)?'展开':'折叠'}分组 ${group.title}`} aria-expanded={!collapsed.has(group.id)} onClick={()=>setCollapsedIds(ids=>ids.includes(group.id)?ids.filter(id=>id!==group.id):[...ids,group.id])}>
        <ChevronRight20Regular aria-hidden="true"/>
       </button>:<span className="group-chevron"/>}
-      <button ref={scopeId===group.id?activeGroup:undefined} className={scopeId===group.id?'selected':''} aria-pressed={scopeId===group.id} title={parentPath?`${parentPath} / ${group.title}`:group.title} onClick={()=>setScopeId(group.id)}><Folder20Regular/><span>{group.title}</span></button>
+      <button ref={scopeId===group.id?activeGroup:undefined} className={scopeId===group.id?'selected':''} aria-pressed={scopeId===group.id} title={parentPath?`${parentPath} / ${group.title}`:group.title} onClick={()=>setScopeId(group.id)}><ItemSymbol task={group}/><span>{group.title}</span></button>
      </div>
     )}
     </div>

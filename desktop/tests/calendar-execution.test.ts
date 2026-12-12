@@ -87,7 +87,7 @@ test('Today chooses actionable leaf work independently of browsing and honors ex
  h.service.execute({type:'task.select',payload:{id:future}});assert.equal(model().next?.id,child);
  h.service.execute({type:'item.focus',payload:{id:future}});assert.equal(model().next?.id,child);
  h.service.execute({type:'task.plan',payload:{id:child,date:'2026-10-21'}});assert.equal(model().nextReason,'今天计划');
- h.service.execute({type:'item.focus',payload:{id:parent}});assert.equal(model().next?.id,parent);assert.equal(model().nextReason,'当前重点');
+ h.service.execute({type:'item.focus',payload:{id:parent}});assert.equal(model().next?.id,parent);assert.equal(model().nextReason,'星标');
  h.service.execute({type:'task.status',payload:{id:child,status:'done'}});assert.equal(todayCandidates(h.service.snapshot().state,h.service.snapshot().now).available.some(t=>t.id===child),false);
 });
 test('Today uses actual work recency, favors scheduled work, and omits suggestions for running or paused timers',()=>{
@@ -129,7 +129,7 @@ test('Today pairs the suggested task with its own last work, including date-only
  h.clock.time+=60000;
  const revised=h.service.execute({type:'session.summary',payload:{id:old.id,summary:'补上合同页码',nextAction:'过时的下一步'}});
  assert.equal(revised.state.sessions.find(s=>s.id===old.id)?.summary,'补上合同页码');
- assert.equal(model().nextReason,'当前重点');
+ assert.equal(model().nextReason,'星标');
  assert.equal(model().previousSession?.summary,'第二段报价');assert.equal(model().next?.nextAction,'核对第 3 条报价');
  h.service.execute({type:'session.summary',payload:{id:latest.id,summary:'',nextAction:'  '}});
  assert.equal(model().previousSession?.summary,'');assert.equal(model().next?.nextAction,'核对第 3 条报价');

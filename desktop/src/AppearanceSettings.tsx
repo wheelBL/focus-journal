@@ -1,11 +1,12 @@
 import React,{useState} from 'react';
-import {WeatherMoon20Regular} from '@fluentui/react-icons';
+import {DarkTheme20Regular} from '@fluentui/react-icons';
 import {setAppearance,useAppearance} from './appearance';
 import type {ThemePreference,MotionPreference} from '../core/appearance';
 function ThemeOptions(){return <><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></>;}
 export function AppearanceQuickSwitch(){
  const value=useAppearance(),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- return <div className="appearance-quick"><label><WeatherMoon20Regular/><span>外观</span><select aria-label="切换外观" disabled={busy} value={value.theme} onChange={async e=>{const theme=e.target.value as ThemePreference;setBusy(true);try{await setAppearance({...value,theme});setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}><ThemeOptions/></select></label>{error&&<p role="alert">{error}</p>}</div>;
+ const title='切换外观 · '+({light:'浅色',dark:'深色',system:'跟随系统'} as const)[value.theme];
+ return <div className="appearance-quick"><label title={title}><DarkTheme20Regular aria-hidden="true"/><select title={title} aria-label="切换外观" disabled={busy} value={value.theme} onChange={async e=>{const theme=e.target.value as ThemePreference;setBusy(true);try{await setAppearance({...value,theme});setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}><ThemeOptions/></select></label>{error&&<p role="alert">{error}</p>}</div>;
 }
 export function AppearanceSettings(){
  const value=useAppearance(),[error,setError]=useState(''),[busy,setBusy]=useState(false);

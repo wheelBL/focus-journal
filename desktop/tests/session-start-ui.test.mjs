@@ -37,7 +37,7 @@ test('pending writes block close and duplicate submissions; failed writes preser
 
 test('named timing exposes the same editor in Today, the dock and item details; concurrent timers keep their identity',async()=>{
  const h=await appDom();try{
-  const taskId=h.add('已经做了40分钟'),other=h.add('并行的事');await h.mount();await h.command({type:'focus.start',payload:{taskId}});await h.command({type:'focus.start',payload:{taskId:other}});
+  const taskId=h.add('已经做了40分钟'),other=h.add('并行的事');await h.mount();await h.command({type:'focus.start',payload:{taskId:other}});await h.command({type:'focus.start',payload:{taskId,parallel:true}});
   const before=h.service.snapshot().timers.find(t=>t.taskId===other);await h.click(h.label('调整开始时间 已经做了40分钟',h.query('.today-page')));await h.input(h.label('已做多少分钟'),'40');await h.click(h.button('保存并继续计时'));
   assert.deepEqual(h.service.snapshot().timers.find(t=>t.taskId===other),before);assert.equal(h.service.snapshot().timers.find(t=>t.taskId===taskId).durationMs,40*60000);
   await h.click(h.label('任务'));assert.ok(h.label('调整开始时间 已经做了40分钟',h.query('.timer-dock')));

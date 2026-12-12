@@ -10,11 +10,11 @@ export function useDailyFocus(){
  return async(task:Task)=>{
   const chosen=isCurrentFocus(task,today);
   await run({type:'item.focus',payload:{id:task.id,date:chosen?null:today}});
-  notify(chosen?'已移出当前重点':'已加入当前重点：未完成持续保留，完成或移除后退出。');
+  notify(chosen?'已取消星标':'已加星标');
  };
 }
 export function FocusToggle({task,compact=false}:{task:Task;compact?:boolean}){
  const {data,busy}=useJournal(),chosen=isCurrentFocus(task,localDate(data.now)),toggle=useDailyFocus();
- return <button className={`focus-pin ${compact?'focus-pin-compact':''}`} disabled={busy} title={chosen?'移出当前重点':'加入当前重点 · 自动排序优先显示，计划与截止不变'} aria-label={`${chosen?'移出当前重点':'加入当前重点'} ${task.title}`} aria-pressed={chosen} onClick={()=>swallow(toggle(task))}>{chosen?<Star20Filled/>:<Star20Regular/>}{!compact&&(chosen?'当前重点':'加入当前重点')}</button>;
+ return <button className={`focus-pin ${compact?'focus-pin-compact':''}`} disabled={busy} title={chosen?'取消星标':'加星标 · 自动排序优先显示，计划与截止不变'} aria-label={`${chosen?'取消星标':'加星标'} ${task.title}`} aria-pressed={chosen} onClick={()=>swallow(toggle(task))}>{chosen?<Star20Filled/>:<Star20Regular/>}{!compact&&(chosen?'星标':'加星标')}</button>;
 }
-export function FocusBadge(){return <span className="daily-focus-badge" title="当前重点 · 未完成持续保留，完成或移除后退出" aria-label="当前重点"><Star20Filled/><span>重点</span></span>;}
+export function FocusBadge(){return <span className="daily-focus-badge" title="星标 · 未完成持续保留，完成或移除后退出" aria-label="星标"><Star20Filled/><span>重点</span></span>;}

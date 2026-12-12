@@ -10,11 +10,17 @@ test('capture, nested work, switching, lifecycle and period review form a cohere
  try{
   await t.test('title-only capture starts immediately and switching saves other effort without completing it',async()=>{
    await key(window,'n',{ctrlKey:true});await input(query('dialog input[maxlength="120"]'),'先动手五分钟');assert.equal(query('.capture-options').open,false);await click(button('保存并开始',query('dialog')));quick=s.snapshot().state.tasks.find(t=>t.title==='先动手五分钟').id;assert.equal(get(quick).estimateMinutes,null);assert.equal(s.snapshot().timers[0].taskId,quick);assert.equal(get(quick).plannedDate,null);
-   clock.advance(50000);await key(window,'n',{ctrlKey:true});await input(query('dialog input[maxlength="120"]'),'转去核对');assert.equal(label('新事项计时方式').value,'switch');await click(button('保存并开始',query('dialog')));assert.equal(get(quick).status,'open');assert.equal(s.snapshot().state.sessions[0].durationMs,50000);assert.equal(s.snapshot().state.sessions[0].status,'ended');assert.equal(s.snapshot().timers.length,1);
+   clock.advance(50000);await key(window,'n',{ctrlKey:true});await input(query('dialog input[maxlength="120"]'),'转去核对');assert.equal(label('新事项计时方式').value,'single');await click(button('保存并开始',query('dialog')));assert.equal(get(quick).status,'open');assert.equal(s.snapshot().state.sessions[0].durationMs,50000);assert.equal(s.snapshot().state.sessions[0].status,'paused');assert.equal(s.snapshot().timers.length,2);
   });
   await t.test('future plan can start now and explicit switching is distinct from parallel start',async()=>{
-   await click(label('任务'));await click(label('开始下周开始也能提前做',query('[role=tree]')));assert.equal(s.snapshot().timers.filter(t=>!t.paused).length,2);assert.equal(get(future).plannedDate,'2026-10-26');assert.match(query('.toast').textContent,/每次只做一件/);
-   await context(label('校验字段',query('[role=tree]')));await click(button('切换计时到此项',query('[role=menu]')));assert.equal(s.snapshot().timers.filter(t=>!t.paused).length,1);assert.equal(s.snapshot().timers[0].taskId,child);assert.equal(get(future).status,'open');
+   await click(label('任务'));await context(label('下周开始也能提前做',query('[role=tree]')));await click(button('并行计时',query('[role=menu]')));
+   assert.equal(s.snapshot().timers.filter(t=>!t.paused).length,2);assert.equal(get(future).plannedDate,'2026-10-26');assert.match(query('.toast').textContent,/每次只做一件/);
+   await context(label('校验字段',query('[role=tree]')));await click(button('切换到此项',query('[role=menu]')));
+   const timers=s.snapshot().timers;
+   assert.equal(timers.filter(t=>!t.paused).length,1);assert.equal(timers.find(t=>!t.paused).taskId,child);assert.equal(get(future).status,'open');
+   assert.equal(timers.filter(t=>t.paused).length,3);
+   for(const timer of timers.filter(t=>t.paused))await command({type:'focus.stop',payload:{sessionId:timer.sessionId}});
+   assert.equal(s.snapshot().state.sessions.find(x=>x.taskId===quick).durationMs,50000);
   });
   await t.test('flat results keep paths and automatic sorting still permits a structural drag with history intact',async()=>{
    await click(label('平铺视图'));assert.equal(label('校验字段',query('[role=tree]')).getAttribute('aria-level'),'1');assert.match(query('.flat-path',label('校验字段',query('[role=tree]'))).textContent,/交付项目.*整理接口/);
@@ -27,7 +33,7 @@ test('capture, nested work, switching, lifecycle and period review form a cohere
   await t.test('parent close requires an impact choice; saved time survives cancel, undo, trash and restoration',async()=>{
    await click(label('完成整理接口',query('[role=tree]')));let d=query('dialog');assert.match(d.textContent,/涉及 2 个事项/);assert.equal(button('确认完成事项',d).disabled,true);await input(label('处理未结束子项',d),'cancelled');await click(button('确认完成事项',d));assert.equal(get(parent).status,'done');assert.equal(get(child).status,'cancelled');assert.equal(s.snapshot().timers.length,0);assert.equal(s.snapshot().state.sessions.find(x=>x.taskId===child).durationMs,60000);
    await click(label('撤销上一步'));assert.equal(get(parent).status,'open');assert.equal(get(child).status,'open');assert.equal(s.snapshot().timers.length,0);
-   await context(label('整理接口',query('[role=tree]')));await click(button('移入回收站',query('[role=menu]')));d=query('dialog');assert.match(d.textContent,/原层级、日期、标签和历史投入保留/);await click(button('确认移入回收站',d));assert.ok(get(parent).deletedAt);await click(button('回收站'));assert.ok(label('校验字段',query('[role=tree]')));
+   await context(label('整理接口',query('[role=tree]')));await click(button('移入回收站',query('[role=menu]')));d=query('dialog');assert.match(d.textContent,/原层级、日期、标签和历史投入保留/);await click(button('确认移入回收站',d));assert.ok(get(parent).deletedAt);await click(label('更多视图'));await click(button('回收站'));assert.ok(label('校验字段',query('[role=tree]')));
    await context(label('整理接口',query('[role=tree]')));await click(button('恢复整支',query('[role=menu]')));await click(button('确认从回收站恢复',query('dialog')));assert.equal(get(parent).deletedAt,null);assert.equal(get(child).parentId,parent);assert.equal(s.snapshot().timers.length,0);await click(button('回收站'));
   });
   await t.test('global search previews without leaving context, locates the hierarchy and keeps unknown initial effort honest',async()=>{

@@ -20,7 +20,9 @@ test('restoring after midnight keeps the original relative-date interpretation a
  const h=await appDom();try{
   await h.mount();await h.input(h.label('快速添加事项名称'),'调查 明天开始 周五截止');await h.click(h.button('修改预览'));await h.click(h.button('周五截止'));
   const saved=JSON.parse(window.localStorage.getItem(key));assert.equal(saved.literals.length,1);
-  await h.click(h.label('任务'));h.clock.advance(86400000);await h.command({type:'settings.save',payload:{targetMinutes:25,breakMinutes:5}});await h.click(h.label('今日'));await h.click(h.button('今天'));
+  await h.click(h.label('任务'));h.clock.advance(86400000);await h.command({type:'settings.save',payload:{targetMinutes:25,breakMinutes:5}});await h.click(h.label('今日'));
+  assert.equal(h.label('查看日期').value,'2026-10-20','回到今日时已自动跟随日期，无需再选择今天');
+  assert.equal(document.querySelector('[aria-label="日志日期"]'),null);
   assert.equal(JSON.parse(window.localStorage.getItem(key)).anchor,saved.anchor);assert.match(h.query('.capture-preview').textContent,/开始 · 2026-10-20/);
   await h.key(h.label('快速添加事项名称'),'Enter');const task=h.service.snapshot().state.tasks.at(-1);assert.equal(task.title,'调查 周五截止');assert.equal(task.plannedDate,'2026-10-20');assert.equal(task.dueAt,null);
  }finally{await h.close();}

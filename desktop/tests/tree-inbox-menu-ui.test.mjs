@@ -49,21 +49,21 @@ test('item menu leads with editing and execution while retaining type and timer 
   await h.mount();
   await h.click(h.label('任务'));
   await h.context(row(id));
-  assert.deepEqual(actions().slice(0,6),['重命名','加入当前重点','开始计时','完成事项','新增同级事项','新增子事项']);
+  assert.deepEqual(actions().slice(0,6),['重命名','加星标','开始计时','完成事项','新增同级事项','新增子事项']);
   assert.ok(actions().indexOf('重复安排…')>actions().indexOf('新增同级分组'));
   assert.ok(actions().indexOf('移入回收站')>actions().indexOf('暂停事项'));
   assert.equal(focused(),'重命名');
   await h.key(document.activeElement,'ArrowDown');
-  assert.equal(focused(),'加入当前重点');
+  assert.equal(focused(),'加星标');
   await h.key(document.activeElement,'ArrowDown');
   assert.equal(focused(),'开始计时');
   await h.key(document.activeElement,'ArrowUp');
-  assert.equal(focused(),'加入当前重点');
+  assert.equal(focused(),'加星标');
   await h.key(document.activeElement,'Escape');
   assert.equal(document.activeElement,row(id));
 
   await h.context(row(group));
-  for(const action of ['加入当前重点','开始计时','完成事项','暂停事项','交接给他人…'])assert.equal(actions().includes(action),false);
+  for(const action of ['加星标','开始计时','完成事项','暂停事项','交接给他人…'])assert.equal(actions().includes(action),false);
   assert.ok(h.button('转为事项',menu()));
   await h.key(document.activeElement,'Escape');
   await h.command({type:'item.change',payload:{id:parent,action:'pause'}});
@@ -94,7 +94,7 @@ test('item menu leads with editing and execution while retaining type and timer 
   await h.command({type:'item-review.configure',payload:{id:parent,enabled:true,nextDate:'2026-10-19',interval:{unit:'weeks',count:1}}});
   await h.click(h.label('回顾'));
   await h.context(row(note));
-  for(const action of ['加入当前重点','开始计时','切换计时到此项','完成事项','暂停事项'])assert.equal(actions().includes(action),false);
+  for(const action of ['加星标','开始计时','切换计时到此项','完成事项','暂停事项'])assert.equal(actions().includes(action),false);
   assert.ok(h.button('转为事项',menu()));
  }finally{await h.close();}
 });

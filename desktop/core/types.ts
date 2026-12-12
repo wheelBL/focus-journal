@@ -5,7 +5,8 @@ export type DependencyOffset={unit:'days'|'milliseconds';value:number};
 export type DependencyPlan={mode:'follow'|'fixed';predecessors:{id:Id;offset:DependencyOffset|null}[]};
 export type WorkRhythm={weekdays:number[];minutes:number;time:string|null;until:string|null};
 export type WorkRhythmChange={from:string;rule:WorkRhythm|null};
-export type WorkDayChoice={date:string;minutes:number|null};
+/** A plain choice keeps the original default as a fallback. Only an edited slot overrides a weekly plan. */
+export type WorkDayChoice={date:string;minutes:number|null;explicit?:boolean;time?:string|null;closed?:boolean};
 export interface Task {
   workRhythm?:WorkRhythmChange[]; workDays?:WorkDayChoice[]; workDeadlines?:{from:string;at:string|null}[]; handEntryId?:Id;
   dependencyPlan?:DependencyPlan;
@@ -62,7 +63,7 @@ export interface JournalState {
   estimates: Estimate[]; reviews: Review[]; audit: Audit[]; settings: Settings;
 }
 export interface TimerView { sessionId: Id; taskId: Id | null; durationMs: number; targetMinutes: number; targetOffsetMs?:number; paused: boolean; recovered: boolean }
-export interface Snapshot { undoReceipt?:string; commandResult?:{createdItemIds:string[]}; revision?:number; stateUndoLabel?:string|null; undoLabel?: string|null; redoLabel?: string|null; state: JournalState; timers: TimerView[]; focusReminder?: string;itemNotice?:string; /** Legacy single-session projection. Commands must identify a session when several exist. */ timer: TimerView | null; now: string; dataPath: string; demo: boolean }
+export interface Snapshot { undoReceipt?:string; commandResult?:{createdItemIds:string[]}; revision?:number; stateUndoLabel?:string|null; undoLabel?: string|null; redoLabel?: string|null; state: JournalState; timers: TimerView[]; focusReminder?: string;parallelNoticeOnly?:boolean;itemNotice?:string; /** Legacy single-session projection. Commands must identify a session when several exist. */ timer: TimerView | null; now: string; dataPath: string; demo: boolean }
 export interface ClockSnapshot {revision:number;now:string;timers:TimerView[];sessions:Session[]}
 export interface CapturePreferences {shortcut:string;registered:boolean;error?:string}
 export interface WorkClock { now(): number; monotonic(): number }

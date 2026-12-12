@@ -2,9 +2,9 @@ import {sessionTitle} from '../core/session-label';
 import type {MenuItemConstructorOptions} from 'electron';
 import type {Command,Snapshot} from '../core/types';
 
-export function timerMenu(snapshot:Snapshot,perform:(command:Command)=>void):MenuItemConstructorOptions[]{
+export function timerMenu(snapshot:Snapshot,perform:(command:Command)=>void,titleFor?:(record:Snapshot['state']['sessions'][number])=>string):MenuItemConstructorOptions[]{
  return snapshot.timers.length?snapshot.timers.map(timer=>({
-  label:`${timer.paused?'已暂停':'计时中'} · ${sessionTitle(snapshot.state,timer.taskId)}`,
+  label:`${timer.paused?'已暂停':'计时中'} · ${(()=>{const record=snapshot.state.sessions.find(s=>s.id===timer.sessionId);return record&&titleFor?titleFor(record):sessionTitle(snapshot.state,timer.taskId,record);})()}`,
   submenu:[
    {label:timer.paused?'恢复计时':'暂停计时',click:()=>perform({type:timer.paused?'focus.resume':'focus.pause',payload:{sessionId:timer.sessionId}})},
    {label:`结束并休息 ${snapshot.state.settings.breakMinutes} 分钟`,enabled:!snapshot.timers.some(t=>t.sessionId!==timer.sessionId&&!t.paused),click:()=>perform({type:'focus.stop',payload:{sessionId:timer.sessionId,rest:true}})},

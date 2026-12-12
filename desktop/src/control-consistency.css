@@ -1,0 +1,86 @@
+/* Keep the title as the only tab stop. Its hit area covers the path, icon and elapsed time. */
+.journal-style .workbench .search-page .page-header {align-items:center;flex-wrap:wrap;gap:8px 20px;margin-bottom:16px}
+.journal-style .workbench .search-page .page-header>div {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.journal-style .workbench .search-page .page-header :is(p,label) {margin:0;font-size:var(--type-meta)}
+.journal-style .workbench .search-page .page-header label {display:inline-flex;align-items:center;gap:5px;min-height:32px;cursor:pointer}
+.journal-style .workbench .search-page .project-task {
+ position:relative;gap:12px;padding:10px 12px;margin:0 -12px;
+ border:0;border-radius:8px;transition:background-color var(--motion-feedback) var(--motion-ease);
+}
+.journal-style .workbench .search-page .project-task:is(:hover,:focus-within) {background:var(--surface-hover)}
+.journal-style .workbench .search-page .project-task:active {background:var(--accent-soft)}
+.journal-style .workbench .search-page .project-task:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:-2px}
+.journal-style .workbench .search-page .project-task>svg {align-self:flex-start;margin-top:2px;width:19px;height:19px;flex:none;color:var(--text-secondary)}
+.journal-style .workbench .search-page .project-task>[data-symbol=note] {color:var(--text-positive)}
+.journal-style .workbench .search-page .project-task>[data-symbol=group] {color:var(--text-action)}
+.journal-style .workbench .search-page .search-summary {flex:1;min-width:0;overflow-wrap:anywhere}
+.journal-style .workbench .search-page .search-summary .task-link {
+ position:static;display:block;padding:0;max-width:100%;text-align:start;overflow-wrap:anywhere;
+ font-size:var(--type-content);line-height:1.5;font-weight:500;color:var(--ink);transform:none;outline:none;text-decoration:none;
+}
+.journal-style .workbench .search-page .search-summary .task-link::after {content:"";position:absolute;inset:0;cursor:pointer}
+.journal-style .workbench .search-page .project-task :is(p,small),
+.journal-style .workbench .search-page .project-task>span {
+ font-size:var(--type-meta);line-height:1.5;color:var(--text-secondary);margin:2px 0 0;
+}
+.journal-style .workbench .search-page .project-task>span {font-variant-numeric:tabular-nums;white-space:nowrap}
+.journal-style .workbench .sidebar .top-search button {align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:6px}
+.journal-style .workbench .sidebar .top-search button:hover {background:var(--shell-hover);color:var(--shell-ink)}
+.journal-style .workbench .sidebar .top-search input {flex:1;min-width:0}
+.journal-style .workbench .today-capture .semantic-capture>textarea::placeholder {white-space:nowrap}
+
+/* Titles, metadata and actions have the same roles in both content workspaces. */
+.journal-style .application.workbench .content-page :is(.content-note-row strong,.content-reminder-select strong) {
+ font-size:var(--type-content);font-weight:550;line-height:1.45;
+}
+.journal-style .application.workbench .content-page :is(.content-list-scroll small,.content-scope,.content-list-count,.content-note-row span,.content-reminder-time,.content-detail-heading small,.content-save-bar small,.field>span,.muted,.content-retained) {
+ font-size:var(--type-meta);line-height:1.5;
+}
+.journal-style .application.workbench .content-page :is(.content-list-tools input,.content-list-tools select,.content-save-bar button,.content-note-actions button,.page-header button) {font-size:var(--type-control)}
+.journal-style .application.workbench .content-page .content-list-tools :is(input,select) {min-height:32px}
+.journal-style .application.workbench .content-page .content-reminder-time {color:var(--text-action);border-radius:5px;white-space:nowrap}
+.journal-style .application.workbench .content-page .content-reminder-time:hover {text-decoration:underline;text-underline-offset:3px}
+.journal-style .application.workbench .content-page .content-save-bar small {color:var(--text-secondary)}
+.journal-style .application.workbench .content-page .content-detail-heading h2 {font-size:var(--type-pane);overflow-wrap:anywhere}
+.journal-style .application.workbench .calendar-page :is(.calendar-head strong,.calendar-display-options button,.calendar-display-options label,.calendar-display-options select,.month-day,.month-weekdays,.month-cell strong,.calendar-guide summary,.untimed button,.date-nav button) {
+ font-size:var(--type-meta);line-height:1.45;
+}
+.journal-style .application.workbench .calendar-page :is(.month-day,.date-nav button) {min-height:26px;min-width:26px}
+.journal-style .application.workbench .calendar-page .calendar-display-options button {min-height:28px}
+.journal-style .application.workbench .calendar-page .calendar-head button {min-width:0;font-size:var(--type-control)}
+.journal-style .application.workbench .calendar-page :is(.calendar-head button,.month-day):hover {background:var(--accent-soft);color:var(--text-action)}
+.journal-style .application.workbench .calendar-page .month-day[aria-current=date] {color:var(--text-action);font-weight:650}
+.journal-style .application.workbench .calendar-page .hour-labels span {font-size:12px;font-variant-numeric:tabular-nums}
+.journal-style .application.workbench .calendar-page .month-cell {min-width:0}
+.journal-style .workbench .calendar-head {container-type:inline-size}
+.journal-style .workbench .calendar-head .calendar-short-date {display:none}
+@container (max-width:850px) {
+ .journal-style .workbench [data-calendar-view=week] .calendar-head .calendar-long-date {display:none}
+ .journal-style .workbench [data-calendar-view=week] .calendar-head .calendar-short-date {display:inline}
+ .journal-style .workbench [data-calendar-view=week] .calendar-head button {padding-inline:2px}
+}
+.journal-style .content-preview-surface.workbench {font-size:var(--type-control);--muted:var(--text-secondary)}
+.journal-style .workbench .related-return button {font-size:var(--type-control)}
+.journal-style .workbench .task-inspector :is(.content-related .task-link,.content-related button,.tag-editor input) {font-size:var(--type-control)}
+.journal-style .workbench .task-inspector .content-related small {font-size:var(--type-meta)}
+.journal-style .application.workbench .sidebar .sidebar-bottom .sync-shortcut[data-phase=editing] .nav-item svg {display:none}
+
+/* Keep the visible glyph compact, but give it enough room to be clicked. */
+.journal-style .workbench .outline-scroll .tree-name>.drag-grip {min-width:18px;width:18px;height:28px}
+.journal-style .workbench .outline-scroll .tree-name>.tree-chevron {min-width:24px;width:24px;height:28px}
+.journal-style .workbench .task-line button.child-overdue {background:none;border:0;border-radius:5px;min-height:26px;cursor:pointer}
+.journal-style .workbench .task-line button.child-overdue:hover {background:var(--surface-hover)}
+.journal-style .workbench .task-inspector .node-meta .today-choice:not(.compact)[aria-pressed=true] {
+ opacity:1;color:var(--text-action);background:var(--accent-soft);padding:3px 6px;
+}
+.journal-style .workbench .task-inspector .node-meta .today-choice:not(.compact) {min-height:28px;white-space:nowrap}
+.journal-style .workbench .settings-page .settings-version {font-size:var(--type-meta);color:var(--text-secondary)}
+.journal-style .workbench .calendar-page .calendar-guide summary {display:flex;align-items:center;min-height:26px;cursor:pointer}
+.journal-style .workbench .calendar-page .calendar-guide summary::before {content:'▸';margin-right:5px}
+.journal-style .workbench .calendar-page .calendar-guide details[open] summary::before {content:'▾'}
+@media(max-width:1160px) {
+ .journal-style .workbench .execution-home .deleted-effort-entry span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+}
+@media (forced-colors:active) {
+ .journal-style .workbench .search-page .project-task:has(:focus-visible) {outline-color:Highlight}
+}

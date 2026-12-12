@@ -13,11 +13,44 @@ test('saved task views precede secondary views and a long group tree',async()=>{
   await click(label('任务'));
   const views=label('事项视图'),groups=query('.shared-content-groups');
   assert.ok(views.compareDocumentPosition(groups)&window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.deepEqual([...views.querySelectorAll('button span')].map(span=>span.textContent),['当前重点','全部任务','可执行','未定开始','本周任务','已完成','已交接','待他人跟进']);
+  const visibleViews=()=>[...views.querySelectorAll('button:not([hidden]) span')].map(span=>span.textContent);
+  assert.deepEqual(visibleViews(),['全部任务','可执行','本周任务']);
+  const more=label('更多视图');
+  assert.equal(more.getAttribute('aria-expanded'),'false');
+  await click(more);
+  assert.deepEqual(visibleViews(),['全部任务','可执行','本周任务','未定开始','已完成','已交接','待他人跟进','回收站']);
+  await click(button('已交接',views));
+  await click(more);
+  assert.deepEqual(visibleViews(),['全部任务','可执行','本周任务','已交接']);
+  await click(button('可执行',views));
+  assert.equal(button('可执行',views).getAttribute('aria-pressed'),'true');
+  assert.equal(button('已交接',views).hidden,true);
   await click(button('本周任务',views));
   assert.equal(button('本周任务',views).getAttribute('aria-pressed'),'true');
   assert.ok(query(`[data-outline-id="${weekly}"]`));
   assert.equal(document.querySelector(`[data-outline-id="${other}"]`),null);
+ }finally{await h.close();}
+});
+
+test('view choices persist, shortcut help is available outside tasks and a draft survives toggling views',async()=>{
+ const h=await appDom();
+ try{
+  h.add('打样',null);
+  await h.mount();
+  const tools=h.query('.sidebar-bottom');
+  await h.click(h.label('快捷键',tools));
+  assert.ok(h.query('dialog[open]'));
+  await h.key(h.query('dialog[open]'),'Escape');
+  await h.click(h.label('任务'));
+  await h.click(h.label('新增子事项 打样'));
+  await h.input(h.label('新事项名称'),'先记一句');
+  await h.click(h.label('更多视图'));
+  assert.equal(h.label('新事项名称').value,'先记一句');
+  await h.click(h.label('笔记'));await h.click(h.label('任务'));
+  assert.equal(h.label('更多视图').getAttribute('aria-expanded'),'true');
+  assert.equal(h.label('新事项名称').value,'先记一句');
+  await h.click(h.label('更多视图'));
+  assert.ok(h.button('回收站',h.label('事项视图')).hidden);
  }finally{await h.close();}
 });
 

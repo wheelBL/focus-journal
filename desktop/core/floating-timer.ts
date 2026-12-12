@@ -1,3 +1,4 @@
+import type {NowDoingList} from './now-doing';
 import {breakContinuation} from './break-state';
 import {sessionTitle} from './session-label';
 import {timerTargetMs} from './timer-target';
@@ -15,10 +16,10 @@ export interface FloatingTimerApi {
 }
 
 /** A small read model: never serialize the task tree or historical effort every second. */
-export function floatingTimerSource(state:JournalState,clock:ClockSnapshot):FloatingTimerSource {
+export function floatingTimerSource(state:JournalState,clock:ClockSnapshot,handTitles?:NowDoingList|null):FloatingTimerSource {
  const rest=state.settings.rest;
- return {timers:clock.timers.map(timer=>({...timer,title:sessionTitle(state,timer.taskId)})),breakMinutes:state.settings.breakMinutes,
-  rest:rest?{...rest,remainingMs:rest.phase==='running'?Math.max(0,Date.parse(state.settings.breakUntil??clock.now)-Date.parse(clock.now)):rest.minutes*60000,title:breakContinuation(state).title}:null};
+ return {timers:clock.timers.map(timer=>({...timer,title:sessionTitle(state,timer.taskId,state.sessions.find(record=>record.id===timer.sessionId),handTitles)})),breakMinutes:state.settings.breakMinutes,
+  rest:rest?{...rest,remainingMs:rest.phase==='running'?Math.max(0,Date.parse(state.settings.breakUntil??clock.now)-Date.parse(clock.now)):rest.minutes*60000,title:breakContinuation(state,handTitles).title}:null};
 }
 export const restKey=(rest:FloatingRest)=>`rest:${rest.id}`;
 export const floatingIds=(source:FloatingTimerSource)=>[...source.timers.map(t=>t.sessionId),...(source.rest?[restKey(source.rest)]:[])];

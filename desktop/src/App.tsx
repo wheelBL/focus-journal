@@ -1,7 +1,8 @@
+import {routeTimerIntent} from './timer-intent';
 import {FocusFinish} from './FocusFinish';
 import {isTimerCommand} from '../core/timer-target';
 import {scheduleImpact} from '../core/dependencies';
-import {HandSessionContext,type HandSessions} from './hand-session';
+import {HandSessionContext,HandSessionLoader,type HandSessions} from './hand-session';
 import {WindowsUpdateButton} from './WindowsUpdateButton';
 import {QuitControl} from './QuitControl';
 import {AiWorkspace,initialAiLayout,type AiWorkspaceRequest} from './AiWorkspace';
@@ -25,14 +26,14 @@ import {clearSettingsSection,requestSettingsSection} from './settings-navigation
 import {reviewQueue} from '../core/item-reviews';
 import React,{useState,useEffect,useLayoutEffect,useRef,useCallback} from 'react';
 import './search-continuity.css';
-import {Timer20Regular,Settings24Regular,Search20Regular,CheckmarkCircle24Filled,Sparkle20Regular,PanelLeft20Regular,Subtract20Regular,Square20Regular,Dismiss20Regular} from '@fluentui/react-icons';
+import {Add20Regular,Timer20Regular,Settings20Regular,Keyboard20Regular,Search20Regular,CheckmarkCircle24Filled,Sparkle20Regular,PanelLeft20Regular,Subtract20Regular,Square20Regular,Dismiss20Regular} from '@fluentui/react-icons';
 import {api,isDesktop} from './api';
 import {AppContext,Button,Modal,useJournal,type DialogSpec} from './ui';
 import {localDate,type Snapshot,type Command} from '../core/types';
 import {modules,SearchResults} from './module-registry';
 import {DeferredDialogs as Dialogs} from './DeferredDialogs';
 import {TimerDock} from './TimerDock';
-import {SyncShortcut} from './SyncSettings';
+import {SyncShortcut,SyncFormBoundary} from './SyncSettings';
 import {DateContext,SettingsContext,SearchContext} from './WorkspaceContext';
 
 export {modules} from './module-registry';
@@ -46,13 +47,20 @@ export default function App(){
  const scrolled=useRef(new Set<HTMLElement>());
  const [locationRevision,setLocationRevision]=useState(0);
  const [initialLocation]=useState(()=>{const location=restoreLocation(readLocal('journal.location',null),localDate(),modules.map(m=>m.id));try{if(window.sessionStorage.getItem('journal-open-inbox')==='1'){window.sessionStorage.removeItem('journal-open-inbox');window.sessionStorage.removeItem('journal-locate');return {...location,view:'inbox'};}}catch{}return location;});
- const [data,setData]=useState<Snapshot|null>(null),[view,setView]=useState(treePrototype?'projects':initialLocation.view),[daySelection,setDaySelection]=useState({date:initialLocation.date,followToday:initialLocation.followToday}),[dialog,setDialog]=useState<DialogSpec|null>(null),[query,setQuery]=useState(''),[toast,setToast]=useState<{text:string;sessionId?:string;undo?:Command}|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [data,setData]=useState<Snapshot|null>(null),[view,setView]=useState(treePrototype?'projects':initialLocation.view),[daySelection,setDaySelection]=useState({date:initialLocation.date,followToday:initialLocation.followToday}),[dialog,setDialog]=useState<DialogSpec|null>(null),[query,setQuery]=useState(''),[toast,setToast]=useState<{text:string;sessionId?:string;undo?:Command;parallel?:boolean}|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const today=localDate(data?.now),date=daySelection.followToday?today:daySelection.date;
- const [receiptId,setReceiptId]=useState<string|null>(null);
+ const activePage=useRef(view);activePage.current=view;
+ const [receipt,setReceipt]=useState<{id:string;page:typeof view}|null>(null);
+ const receiptId=receipt?.id??null;
+ const setReceiptId=useCallback((id:string|null)=>setReceipt(id?{id,page:activePage.current}:null),[]);
  const dismissReceipt=useCallback(()=>setReceiptId(null),[]);
  const [previewId,setPreviewId]=useState<string|null>(null),[previewIds,setPreviewIds]=useState<string[]>([]);
  const previewOrigin=useRef<HTMLElement|null>(null);
  const preview=useCallback((id:string)=>{previewOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPreviewIds(old=>old.includes(id)?old:[...old,id]);setPreviewId(id);},[]);
+ useLayoutEffect(()=>{
+  if(!previewId||document.querySelector('dialog[open]'))return;
+  document.querySelector<HTMLButtonElement>('.external-detail-drawer:not([hidden]) .related-return button')?.focus({preventScroll:true});
+ },[previewId]);
  const dialogRef=useRef(dialog);dialogRef.current=dialog;
  const openDialog=useCallback((value:DialogSpec|null)=>{if(value?.type==='ai'){setAiRequest({sequence:++aiSequence.current,itemId:value.id,purpose:value.purpose});setSidebarOpen(false);return;}if(value?.type==='detail'&&value.id){preview(value.id);return;}setDialog(value?{...value,entry:value.entry??operationEntry()}:null);},[preview]);
  const dataRef=useRef(data),seq=useRef(0),busyRef=useRef(false),searchRef=useRef<HTMLInputElement>(null),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -66,13 +74,14 @@ export default function App(){
    searchScroll.current=[main,...scrolled.current].map(element=>({element,top:element.scrollTop,left:element.scrollLeft}));
   }
   if(query&&!value)returnFromSearch.current=true;
+  if(previewId&&value!==query)setPreviewId(null);
   setQuery(value);
  };
- useLayoutEffect(()=>{if(query||!returnFromSearch.current)return;returnFromSearch.current=false;for(const {element,top,left} of searchScroll.current){if(element.isConnected){element.scrollTop=top;element.scrollLeft=left;}}const target=searchOrigin.current;const frame=requestAnimationFrame(()=>{if(document.querySelector('dialog[open]'))return;if(target?.isConnected&&!target.closest('[hidden],[inert]'))target.focus({preventScroll:true});else mainRef.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[!!query]);
+ useLayoutEffect(()=>{if(query||!returnFromSearch.current)return;returnFromSearch.current=false;for(const {element,top,left} of searchScroll.current){if(element.isConnected){element.scrollTop=top;element.scrollLeft=left;}}const target=searchOrigin.current;searchOrigin.current=null;const frame=requestAnimationFrame(()=>{if(document.querySelector('dialog[open]'))return;if(target?.isConnected&&!target.closest('[hidden],[inert]'))target.focus({preventScroll:true});else mainRef.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[!!query]);
  const setDate=useCallback((value:string)=>{if(validWorkspaceDate(value))setDaySelection({date:value,followToday:value===localDate(dataRef.current?.now)});},[]);
- const notify=useCallback((text:string,sessionId?:string,undo?:Command)=>{
+ const notify=useCallback((text:string,sessionId?:string,undo?:Command,parallel=false)=>{
   if(toastTimer.current)clearTimeout(toastTimer.current);
-  setToast({text,sessionId,undo});
+  setToast({text,sessionId,undo,parallel});
   if(!sessionId)toastTimer.current=setTimeout(()=>setToast(null),6000);
  },[]);
  const refresh=useCallback(async()=>{if(busyRef.current)return;const n=++seq.current;try{const result=await api.snapshot();if(n===seq.current){dataRef.current=result;setData(result);setError('');}}catch(e){if(n===seq.current)setError(e instanceof Error?e.message:String(e));}},[]);
@@ -93,6 +102,7 @@ export default function App(){
  useEffect(()=>api.onTimerError?.((command,message)=>setTimerFailure({command,message})),[]);
  const run=useCallback(async(command:Command)=>{
   if(busyRef.current||pendingSchedule.current)throw new Error('正在保存或等待确认，请稍候。');
+  command=routeTimerIntent(command);
   const before=dataRef.current;
   const impact=before?scheduleImpact(before.state,command,localDate(before.now)):null;
   if(impact?.conflicts.length){
@@ -120,7 +130,8 @@ export default function App(){
     const sessionId=command.payload?.sessionId;
     if(typeof sessionId==='string')setReceiptId(sessionId);
    }else if(['focus.start','focus.start-unassigned','focus.switch','focus.resume','hand.start'].includes(command.type))setReceiptId(null);
-   if(result.focusReminder)notify(result.focusReminder);
+   if(result.focusReminder)notify(result.focusReminder,undefined,undefined,result.parallelNoticeOnly===true);
+   else if(timerCommand)setToast(current=>current?.parallel?null:current);
    if(result.itemNotice)notify(result.itemNotice);
    if(result.undoReceipt&&impact?.moved.length)notify(`已更新 ${impact.moved.length} 个后续事项的日期`,undefined,{type:'history.undo',payload:{receipt:result.undoReceipt}});
    return result;
@@ -176,17 +187,41 @@ export default function App(){
   else if(action==='quit'){if(!busyRef.current){recordOperation('shortcut.invoke','shortcut.quit');window.dispatchEvent(new Event('journal:quit-request'));}}
   else if(action.startsWith('navigate-'))withOperationEntry('shortcut.navigation',()=>navigate(action.slice(9)));
  };window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);},[dialog,view,query,shortcuts,navigate]);
- useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&query&&!dialog&&!document.querySelector('dialog[open],[role="dialog"]')&&!e.isComposing&&e.keyCode!==229&&!e.getModifierState('AltGraph')&&!e.defaultPrevented){e.preventDefault();changeQuery('');}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[query,dialog]);
+ useEffect(()=>{
+  const key=(e:KeyboardEvent)=>{
+   if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.keyCode===229||e.repeat||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||dialog)return;
+   if(document.querySelector('dialog[open],[role="dialog"]:not([hidden])')||e.target instanceof HTMLElement&&e.target.closest('[data-shortcut-recorder],[data-ai-workspace]'))return;
+   // A preview can still be open after the user has tabbed back to the results.
+   if(previewId){
+    e.preventDefault();
+    document.querySelector<HTMLButtonElement>('.external-detail-drawer:not([hidden]) .related-return button')?.click();
+   }else if(query){e.preventDefault();changeQuery('');}
+  };
+  window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+ },[query,dialog,previewId]);
  useEffect(()=>api.onOpenInbox?.(()=>{window.sessionStorage.removeItem('journal-locate');window.sessionStorage.removeItem('journal-open-inbox');navigate('inbox');}),[navigate]);
  const context=React.useMemo(()=>data?{data,run,dialog:openDialog,notify,busy,date,setDate,navigate,receiptId,dismissReceipt}:null,[data,run,notify,busy,date,navigate,openDialog,receiptId,dismissReceipt]);
  const reviewCount=React.useMemo(()=>data?reviewQueue(data.state,localDate(data.now)).length:0,[data?.state,data?.now]);
  const Current=modules.find(m=>m.id===view)!.View;
  const locatePreview=(id:string)=>{const task=data?.state.tasks.find(t=>t.id===id);if(!task||!data)return;const target=task.itemType==='note'?'notes':task.itemType==='reminder'?'reminders':task.itemType==='event'?'calendar':'projects';setContentScope(data.dataPath,contentGroupId(data.state,id));if(target==='projects')window.sessionStorage.setItem('journal-locate',id);else window.sessionStorage.setItem('journal-content-locate',JSON.stringify({id,module:target}));if(target==='calendar'&&task.eventAt)setDate(localDate(task.eventAt));setLocationRevision(n=>n+1);navigate(target);};
  useEnterMotion(stageRef,query?'search':view);
- return <div className={`application workbench content-navigation ${sidebarOpen?'sidebar-open':''} ${aiLayout.open?'ai-is-open':''} ${aiLayout.open&&aiLayout.expanded?'ai-is-expanded':''} ${aiLayout.open&&aiLayout.detail?'ai-is-detail':''}`} style={{'--ai-panel-width':`${aiLayout.width}px`} as React.CSSProperties}>
-  <header className={`titlebar ${isDesktop?'native-titlebar':''}`}><div className="brand"><CheckmarkCircle24Filled/><span>专注记</span></div><button className="sidebar-toggle" aria-label="显示或收起侧栏" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(v=>!v)}><PanelLeft20Regular/></button><WindowsUpdateButton/><Button className="quick-capture-global" title="记录任务、笔记或提醒" onClick={()=>{if(api.capture)void api.capture.open();else openDialog({type:'task'});}}>快速记录</Button><Button className="quick-timer-start" disabled={!data||busy} title="在这里开始计时，结束时再关联事项" onMouseDown={e=>{if(e.button===0&&document.activeElement?.matches('input,textarea,[contenteditable=true]'))e.preventDefault();}} onClick={e=>{if(e.detail>1)return;void run({type:'focus.start-unassigned'}).then(result=>{if(!result.focusReminder&&!result.itemNotice)notify('已开始计时，结束时可关联事项。');}).catch(()=>{});}}><Timer20Regular/><span>先计时</span></Button>{data?.demo&&<span className="demo-badge">测试工作区</span>}{!isDesktop&&<div className="window-controls"><button aria-label="最小化" onClick={()=>void api.windowAction('minimize')}><Subtract20Regular/></button><button aria-label="最大化" onClick={()=>void api.windowAction('maximize')}><Square20Regular/></button><button aria-label="关闭窗口" onClick={()=>void api.windowAction('close')}><Dismiss20Regular/></button></div>}</header>
-  <div id="rest-workspace"/><div className="shell"><aside className="sidebar" aria-label="工作区侧栏"><label className="search-box top-search"><Search20Regular/><input ref={searchRef} value={query} onFocus={e=>{if(!query&&e.relatedTarget instanceof HTMLElement&&mainRef.current?.contains(e.relatedTarget))searchOrigin.current=e.relatedTarget;}} onChange={e=>changeQuery(e.target.value)} placeholder={shortcuts['search-global']?`搜索 · ${formatShortcut(shortcuts['search-global'],desktopPlatform())}`:'搜索全部内容'} aria-label="搜索全部内容"/>{query&&<button aria-label="关闭搜索" onClick={()=>changeQuery('')}><Dismiss20Regular/></button>}</label><nav className="top-navigation" aria-label="主导航">{modules.filter(m=>m.id!=='settings').map(m=><button key={m.id} onPointerEnter={()=>{if('preload' in m)void m.preload();}} onFocus={()=>{if('preload' in m)void m.preload();}} aria-label={m.name} title={m.name} className={view===m.id&&!query?'nav-item selected':'nav-item'} aria-current={view===m.id&&!query?'page':undefined} onClick={()=>withOperationEntry('navigation.primary',()=>navigate(m.id))}><m.icon/><span>{m.name}</span>{m.id==='review'&&reviewCount>0&&<small className="nav-count">{reviewCount}</small>}</button>)}</nav><div className="sidebar-content"><div id="workspace-sidebar" hidden={!!query} inert={!!query}/>{query?<SearchContext/>:view==='today'?<DateContext date={date} today={localDate(data?.now)} setDate={setDate}/>:view==='settings'?<SettingsContext/>:null}</div><div className="sidebar-bottom"><button className="nav-item" aria-label="AI 助手" onClick={()=>openDialog({type:'ai'})}><Sparkle20Regular/><span>AI 助手</span>{aiLayout.running&&<span className="ai-nav-running" aria-label="AI 正在生成"/>}</button><AppearanceQuickSwitch/><SyncShortcut open={()=>{requestSettingsSection('sync');navigate('settings');}} notify={notify}/><div className="sidebar-app-actions"><button aria-label="设置" title="设置" className={view==='settings'?'nav-item selected':'nav-item'} onClick={()=>withOperationEntry('navigation.sidebar',()=>navigate('settings'))}><Settings24Regular/><span>设置</span></button><QuitControl busy={busy} notify={notify}/></div></div></aside>{sidebarOpen&&<button className="sidebar-backdrop" aria-label="收起侧栏" onClick={()=>setSidebarOpen(false)}/>}
-   <main ref={mainRef} onScrollCapture={e=>{const el=e.target;if(!query&&el instanceof HTMLElement&&el!==mainRef.current){scrolled.current.add(el);}}} className={`main ${query?'is-searching':''}`} id="main-content" tabIndex={-1}>{error&&<div className="error-banner" role="alert">{error}<Button onClick={()=>void refresh()}>重试</Button></div>}{data?<AppContext.Provider value={context!}><HandSessionContext.Provider value={handSessions}><JournalClock data={data} refresh={refresh}><BreakBar/><div ref={stageRef} className="workspace-origin" hidden={aiLayout.open&&aiLayout.detail} inert={aiLayout.open&&aiLayout.detail}><div className="workspace-screen" hidden={!!query} inert={!!query}><Current key={`${view}-${locationRevision}`}/></div>{query&&<SearchResults query={query}/>}</div><AiWorkspace request={aiRequest} slot={aiSlot} view={view} onLayout={setAiLayout} onSettings={()=>{requestSettingsSection('ai');navigate('settings');}}/>{createPortal(<div className="workbench content-preview-surface">{previewIds.map(id=><div key={id} className="external-detail-drawer" hidden={previewId!==id} inert={previewId!==id} aria-label="内容预览"><div className="preview-location"><Button subtle onClick={()=>locatePreview(id)}>前往所在位置</Button></div><RelatedDetail id={id} onClose={()=>{setPreviewId(current=>current===id?null:current);if(previewOrigin.current?.isConnected)previewOrigin.current.focus({preventScroll:true});}}/></div>)}</div>,document.body)}{dialog&&<Dialogs key={`${dialog.type}-${dialog.id??'new'}`} spec={dialog}/>}{(view!=='today'||date!==localDate(data.now)||query||aiLayout.open&&aiLayout.detail)&&<LiveDock/>}{(view!=='today'||query||date!==today||aiLayout.open&&aiLayout.detail)&&<FocusFinish floating/>}</JournalClock></HandSessionContext.Provider></AppContext.Provider>:!error&&<div className="loading">正在打开工作日志…</div>}</main><div ref={setAiSlot} className="ai-workspace-slot" hidden={!aiLayout.open}/>
+ return <SyncFormBoundary><div className={`application workbench content-navigation ${sidebarOpen?'sidebar-open':''} ${aiLayout.open?'ai-is-open':''} ${aiLayout.open&&aiLayout.expanded?'ai-is-expanded':''} ${aiLayout.open&&aiLayout.detail?'ai-is-detail':''}`} style={{'--ai-panel-width':`${aiLayout.width}px`} as React.CSSProperties}>
+  <header className={`titlebar ${isDesktop?'native-titlebar':''}`}><div className="brand"><CheckmarkCircle24Filled/><span>专注记</span></div><button className="sidebar-toggle" aria-label="显示或收起侧栏" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(v=>!v)}><PanelLeft20Regular/></button><WindowsUpdateButton/><Button subtle className="title-command quick-capture-global" title="记录任务、笔记或提醒" onClick={()=>{if(api.capture)void api.capture.open();else openDialog({type:'task'});}}><Add20Regular aria-hidden="true"/><span>快速记录</span></Button><Button subtle className="title-command quick-timer-start" aria-label={data?.timers.some(timer=>!timer.paused)?'切换到自由计时':'先计时'} disabled={!data||busy} title={data?.timers.some(t=>!t.paused)?'暂停其他计时，开始新一段':'在这里开始计时，结束时再关联事项'} onMouseDown={e=>{if(e.button===0&&document.activeElement?.matches('input,textarea,[contenteditable=true]'))e.preventDefault();}} onClick={e=>{if(e.detail>1)return;void run({type:'focus.start-unassigned'}).catch(()=>{});}}><Timer20Regular/><span>{data?.timers.some(timer=>!timer.paused)?'切换到自由计时':'先计时'}</span></Button>{data?.timers.some(timer=>!timer.paused)&&<Button subtle className="title-command free-parallel-start" title="并行开始自由计时，其他计时继续运行" aria-label="并行开始自由计时" disabled={busy} onClick={()=>void run({type:'focus.start-unassigned',payload:{parallel:true}}).catch(()=>{})}>＋ 并行</Button>}{data?.demo&&<span className="demo-badge">测试工作区</span>}{!isDesktop&&<div className="window-controls"><button aria-label="最小化" onClick={()=>void api.windowAction('minimize')}><Subtract20Regular/></button><button aria-label="最大化" onClick={()=>void api.windowAction('maximize')}><Square20Regular/></button><button aria-label="关闭窗口" onClick={()=>void api.windowAction('close')}><Dismiss20Regular/></button></div>}</header>
+  <div id="rest-workspace"/><div className="shell"><aside className="sidebar" aria-label="工作区侧栏"><label className="search-box top-search"><Search20Regular/><input ref={searchRef} value={query} onFocus={e=>{if(!query&&e.relatedTarget instanceof HTMLElement&&mainRef.current?.contains(e.relatedTarget))searchOrigin.current=e.relatedTarget;}} onChange={e=>changeQuery(e.target.value)} placeholder={shortcuts['search-global']?`搜索 · ${formatShortcut(shortcuts['search-global'],desktopPlatform())}`:'搜索全部内容'} aria-label="搜索全部内容"/>{query&&<button aria-label="关闭搜索" onClick={()=>changeQuery('')}><Dismiss20Regular/></button>}</label><nav className="top-navigation" aria-label="主导航">{modules.filter(m=>m.id!=='settings').map(m=><button key={m.id} onPointerEnter={()=>{if('preload' in m)void m.preload();}} onFocus={()=>{if('preload' in m)void m.preload();}} aria-label={m.name} title={m.name} className={view===m.id&&!query?'nav-item selected':'nav-item'} aria-current={view===m.id&&!query?'page':undefined} onClick={()=>withOperationEntry('navigation.primary',()=>navigate(m.id))}><m.icon/><span>{m.name}</span>{m.id==='review'&&reviewCount>0&&<small className="nav-count">{reviewCount}</small>}</button>)}</nav><div className="sidebar-content"><div id="workspace-sidebar" hidden={!!query} inert={!!query}/>{query?<SearchContext/>:view==='today'?<DateContext date={date} today={localDate(data?.now)} setDate={setDate}/>:view==='settings'?<SettingsContext/>:null}</div>
+   <div className="sidebar-bottom">
+    <div className="sidebar-quick-actions">
+     <button className="nav-item" aria-label="AI 助手" onClick={()=>openDialog({type:'ai'})}><Sparkle20Regular/><span>AI 助手</span>{aiLayout.running&&<span className="ai-nav-running" aria-label="AI 正在生成"/>}</button>
+     <SyncShortcut open={()=>{requestSettingsSection('sync');navigate('settings');}} notify={notify}/>
+    </div>
+    <div className="sidebar-app-actions">
+     <button aria-label="设置" title="设置" aria-current={view==='settings'&&!query?'page':undefined} className={view==='settings'&&!query?'nav-item selected':'nav-item'} onClick={()=>withOperationEntry('navigation.sidebar',()=>navigate('settings'))}><Settings20Regular/><span>设置</span></button>
+     <button className="sidebar-icon-action" type="button" aria-label="快捷键" title="快捷键" onClick={()=>openDialog({type:'shortcuts'})}><Keyboard20Regular aria-hidden="true"/></button>
+     <AppearanceQuickSwitch/>
+     <QuitControl busy={busy} notify={notify}/>
+    </div>
+   </div>
+  </aside>{sidebarOpen&&<button className="sidebar-backdrop" aria-label="收起侧栏" onClick={()=>setSidebarOpen(false)}/>}
+   <main ref={mainRef} onScrollCapture={e=>{const el=e.target;if(!query&&el instanceof HTMLElement&&el!==mainRef.current){scrolled.current.add(el);}}} className={`main ${query?'is-searching':''}`} id="main-content" tabIndex={-1}>{error&&<div className="error-banner" role="alert">{error}<Button onClick={()=>void refresh()}>重试</Button></div>}{data?<AppContext.Provider value={context!}><HandSessionContext.Provider value={handSessions}><HandSessionLoader path={data.dataPath}/><JournalClock data={data} refresh={refresh}><BreakBar/><div ref={stageRef} className="workspace-origin" hidden={aiLayout.open&&aiLayout.detail} inert={aiLayout.open&&aiLayout.detail}><div className="workspace-screen" hidden={!!query} inert={!!query}><Current key={`${view}-${locationRevision}`}/></div>{query&&<SearchResults query={query}/>}</div><AiWorkspace request={aiRequest} slot={aiSlot} view={view} onLayout={setAiLayout} onSettings={()=>{requestSettingsSection('ai');navigate('settings');}}/>{createPortal(<div className="workbench content-preview-surface">{previewIds.map(id=><div key={id} className="external-detail-drawer" hidden={previewId!==id} inert={previewId!==id} aria-label="内容预览"><RelatedDetail id={id} onLocate={locatePreview} onClose={()=>{setPreviewId(current=>current===id?null:current);if(previewOrigin.current?.isConnected)previewOrigin.current.focus({preventScroll:true});}}/></div>)}</div>,document.body)}{dialog&&<Dialogs key={`${dialog.type}-${dialog.id??'new'}`} spec={dialog}/>}{(view!=='today'||date!==localDate(data.now)||query||aiLayout.open&&aiLayout.detail)&&<LiveDock/>}{receipt?.page===view&&(view!=='today'||query||date!==today||aiLayout.open&&aiLayout.detail)&&<FocusFinish floating/>}</JournalClock></HandSessionContext.Provider></AppContext.Provider>:!error&&<div className="loading">正在打开工作日志…</div>}</main><div ref={setAiSlot} className="ai-workspace-slot" hidden={!aiLayout.open}/>
   </div>
 
 
@@ -198,8 +233,8 @@ export default function App(){
    {scheduleConfirmation.impact.moved.length>0&&<p>还会更新 {scheduleConfirmation.impact.moved.length} 个后续事项的可调整日期。</p>}
    <footer className="modal-actions"><Button onClick={()=>{scheduleConfirmation.answer(false);setScheduleConfirmation(null);}}>保留原安排</Button><Button primary onClick={()=>{scheduleConfirmation.answer(true);setScheduleConfirmation(null);}}>保存并保留固定安排</Button></footer>
   </Modal>}
-  {toast&&<div className="toast" role="status"><span>{toast.text}</span>{toast.undo&&<button className="toast-action" disabled={busy} onClick={()=>void run(toast.undo!).then(()=>notify('已撤销这次调整')).catch(()=>{})}>撤销</button>}{toast.sessionId&&<button className="toast-action" onClick={()=>{openDialog({type:'session-record',id:toast.sessionId});setToast(null);}}>查看本次记录</button>}<button aria-label="关闭提示" onClick={()=>setToast(null)}><Dismiss20Regular/></button></div>}
- </div>;
+  {toast&&!(toast.parallel&&view==='today'&&!query&&date===today&&!aiLayout.detail)&&<div className="toast" role="status"><span>{toast.text}</span>{toast.undo&&<button className="toast-action" disabled={busy} onClick={()=>void run(toast.undo!).then(()=>notify('已撤销这次调整')).catch(()=>{})}>撤销</button>}{toast.sessionId&&<button className="toast-action" onClick={()=>{openDialog({type:'session-record',id:toast.sessionId});setToast(null);}}>查看本次记录</button>}<button aria-label="关闭提示" onClick={()=>setToast(null)}><Dismiss20Regular/></button></div>}
+ </div></SyncFormBoundary>;
 }
 
 function LiveDock(){const {data,busy,run,setDate,navigate,dialog}=useJournal();return data.timers.length?<TimerDock data={data} busy={busy} run={run} onOpen={taskId=>{if(taskId===null){setDate(localDate(data.now));navigate('today');return;}void run({type:'task.select',payload:{id:taskId}}).then(()=>{setDate(localDate(data.now));navigate('today');}).catch(()=>{});}}/>:null;}

@@ -1,0 +1,98 @@
+/* A role keeps its size when panes open. At narrow widths labels give way
+   to their icons, never to smaller type. */
+:root {
+ --type-page:24px;
+ --type-pane:20px;
+ --type-section:16px;
+ --type-content:15px;
+ --type-control:14px;
+ --type-meta:13px;
+ --text-secondary:#616976;
+ --text-action:#265eb3;
+ --text-urgent:#b23e32;
+ --text-positive:#25745e;
+}
+:root[data-theme=dark] {
+ --text-secondary:#b2bccb;
+ --text-action:#98bfff;
+ --text-urgent:#ffafa4;
+ --text-positive:#8bceb9;
+}
+.journal-style .application.workbench {
+ font-size:var(--type-control);
+ --muted:var(--text-secondary);
+ --shell-muted:var(--text-secondary);
+}
+.journal-style .application.workbench :is(.page-header h1,.tree-page-header h1,.execution-home .today-day h1) {
+ font-size:var(--type-page);
+ font-weight:650;
+ line-height:1.35;
+ letter-spacing:0;
+}
+.journal-style .application.workbench :is(.page-header h1,.tree-page-header h1) > :is(span,small),
+.journal-style .application.workbench :is(.nav-count,.top-search input,.outline-search input,.outline-footer,.context-help) {
+ font-size:var(--type-meta);
+ line-height:1.45;
+ color:var(--text-secondary);
+}
+.journal-style .application.workbench .titlebar .title-command {
+ font-size:var(--type-control);
+ line-height:1.45;
+}
+.journal-style .application.workbench :is(.context-heading,.group-section-heading .group-section-toggle) {
+ font-size:var(--type-meta);
+ font-weight:600;
+ color:var(--text-secondary);
+ letter-spacing:0;
+ line-height:1.5;
+}
+.journal-style .workbench .context-nav button:not(.selected,:hover) {color:var(--shell-ink)}
+.journal-style .workbench .sidebar .context-nav button:not(.selected)>svg {color:var(--text-secondary)}
+.journal-style .workbench .sidebar .context-nav button>svg[data-symbol=group] {color:var(--text-action)}
+.journal-style .workbench .top-navigation .nav-item[aria-label=任务] svg {color:var(--text-action)}
+.journal-style .workbench .top-navigation .nav-item[aria-label=今日] svg {color:#df9922}
+.journal-style .workbench .tree-page-header .actions button,
+.journal-style .workbench .filter-area .filter-controls :is(button,select,.sort-control),
+.journal-style .application.workbench :is(.filter-panel,.filter-area,.outline-toolbar) :is(button,input,select,label),
+.journal-style .workbench .tree-page .action-popover-panel :is(button,label) {
+ font-size:var(--type-control);
+ line-height:1.45;
+}
+.journal-style .application.workbench :is(.filter-chip,.action-group-label,.inline-creator .draft-actions button,.inline-creator.in-tree .capture-preview :is(button,span),.tree-page .retained-notice,.tree-page .view-dirty) {
+ font-size:var(--type-meta);
+}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .inspector-title,
+.journal-style :is(.application,.content-preview-surface).workbench .inspector-title>.editable-value {
+ font-size:var(--type-pane);
+ line-height:1.45;
+ font-weight:630;
+}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector :is(.inspector-field label,.tag-editor label,.editable-value,.tag-editor input,.inspector-tabs button,.inspector-more-arrangements summary,.inspector-history summary,.inspector-children summary,.inspector-properties button,.inspector-focus button,.inspector-properties select,.inspector-children button) {
+ font-size:var(--type-control);
+ line-height:1.5;
+}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .inspector-title>.editable-value {font-size:var(--type-pane)}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector :is(.inspector-top,.node-breadcrumb button,.node-meta,.node-meta button,.item-status,.tag-chip,.focus-toggle,.inspector-properties small,.compact-timer .inspector-clock span,.work-next-step,.date-facts,.date-facts small) {
+ font-size:var(--type-meta);
+ line-height:1.5;
+}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector :is(.inspector-top,.inspector-field>label,.tag-editor>label,.node-breadcrumb button,.inspector-history summary,.inspector-children summary,.item-status.status-idle) {color:var(--text-secondary)}
+.journal-style .workbench .task-inspector .inspector-description>.editable-value {
+ font-size:var(--type-control)!important;
+ line-height:1.6;
+}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .node-meta .project-marker {display:inline-flex;align-items:center;gap:4px}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .node-meta .project-marker svg {width:16px;height:16px}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .node-meta :is(.status-progress,.status-running) {color:var(--text-positive);background:color-mix(in srgb,var(--text-positive) 10%,transparent)}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .node-meta .today-choice:not([aria-pressed=true]) {color:var(--text-secondary)}
+.journal-style :is(.application,.content-preview-surface).workbench .task-inspector .inspector-properties :is(.inspector-field,.tag-editor) {grid-template-columns:94px minmax(0,1fr)}
+.journal-style .workbench .task-inspector .inspector-properties :is(label,summary) svg {width:16px;height:16px;color:var(--text-secondary);flex:none}
+.journal-style .workbench .task-inspector .inspector-tabs {gap:14px}
+.journal-style .workbench .task-inspector .inspector-tabs button {white-space:nowrap}
+.journal-style .application.workbench .execution-home :is(.today-section-heading h2,.work-plan-panel>h2) {font-size:var(--type-section)}
+.journal-style .application.workbench .execution-home :is(.work-plan-title .task-link,.today-progress-row .task-link,.now-doing-title) {font-size:var(--type-content)}
+.journal-style .application.workbench .execution-home :is(.work-next-step,.work-wait,.day-slot-link,.day-slot-link small,.today-progress-stats,.today-progress-stats strong,.progress-status,.today-progress-row small,.today-progress-row button.subtle,.today-history summary,.today-timer .focus-status,.today-timer .field-caption,.today-timer .session-start-control,.today-timer .focus-actions button) {
+ font-size:var(--type-meta);
+ line-height:1.5;
+}
+.journal-style .application.workbench .execution-home :is(.today-capture .semantic-capture>textarea,.now-doing-form input,.today-timer .focus-actions button,.page-header button.subtle) {font-size:var(--type-control)}

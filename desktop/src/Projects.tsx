@@ -13,30 +13,33 @@ import {useOutlineMotion} from './motion';
 import {inlineDrafts} from './inline-drafts';
 import {itemPresentations} from '../core/item-presentation';
 import {OutlineItemRow,type OutlineRowActions} from './OutlineItemRow';
-import {outlinePaths,projectOutline,projectedChildren} from './outline-projection';
+import {foldedDeadlines,outlinePaths,projectOutline,projectedChildren} from './outline-projection';
 import {useContentMemory} from './content-page-state';
 import {useOutlineSelection} from './useOutlineSelection';
 import {useScrollSave} from './useScrollSave';
-import {useOutlineWindow} from './useOutlineWindow';
+import {OutlineViewport,type OutlineControls} from './OutlineViewport';
 import {BatchOrganize} from './BatchOrganize';
 import type {BatchAction} from '../core/batch-model';
 import {readOutlineCreation,writeOutlineCreation,consumeOutlineCreation,outlineCreationSignature,outlineCreatedEvent,type OutlineCreator as Creator} from './outline-creation-draft';
 import {readTree,readLocal,writeLocal,type TreeWorkspace} from './workspace-state';
-import {CapturePreview,useCaptureDraft} from './SemanticCapture';
+import {OutlineComposer} from './OutlineComposer';
+import {useCaptureDraft} from './SemanticCapture';
 import {useItemActions} from './useItemActions';
 import {defaultCaptureParent} from '../core/capture-destination';
 import './outline-readability.css';
 import {ItemInspector} from './ItemInspector';
 import {OutlineMenu} from './OutlineMenu';
 import {outlineKeyAction} from './outline-keyboard';
-import {captureItem,isInformation,isGroup,isTask,type ItemType} from '../core/item-kind';
+import {isInformation,isGroup,isTask,type ItemType} from '../core/item-kind';
 import {effectiveSort} from '../core/item-order';
 import {useOutlineOrder} from './useOutlineOrder';
 import {blockedReason,deadlineConstraint} from '../core/item-state';
 import {DeadlineEditor} from './DeadlineEditor';
 import {isDeadlineOverdue} from '../core/deadlines';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {MailInbox20Regular,Star20Filled,Add20Regular,ArrowUndo20Regular,ChevronRight20Regular,Folder20Regular,Play20Filled,Dismiss20Regular,Search20Regular,ArrowExpand20Regular,ArrowMinimize20Regular,Checkmark20Regular,TextBulletListTree20Regular,Calendar20Regular,Bookmark20Regular,Keyboard20Regular} from '@fluentui/react-icons';
+import {Add20Regular,ArrowUndo20Regular,ChevronRight20Regular,Dismiss20Regular,Search20Regular,ArrowExpand20Regular,ArrowMinimize20Regular} from '@fluentui/react-icons';
+import {TaskViews} from './TaskViews';
+import {symbols} from './TaskSymbols';
 import {useWorkspaceJournal,Button} from './ui';
 import {localDate,type Task,type ItemFilter} from '../core/types';
 import {branchIds,outlineIndex,outlinePath,type OutlineIndex,type OutlineNode} from '../core/outline';
@@ -44,7 +47,7 @@ import './projects.css';
 import {TagEditor} from './Tags';
 import {ItemFilters} from './ItemFilters';
 import {emptyFilter,filterOutline} from '../core/filters';
-import {group,hasTodayFocusRule,hasWeeklyDeadlineRule,withRules,allowsStatus,canToggleCompleted,condition,filterSignature,replaceFields,rulesFor,selectView,unfinishedRules} from '../core/filter-rules';
+import {hasTodayFocusRule,hasWeeklyDeadlineRule,allowsStatus,canToggleCompleted,condition,filterSignature,replaceFields,rulesFor,unfinishedRules} from '../core/filter-rules';
 import {WorkspaceContext} from './WorkspaceContext';
 import {useOutlineEffort} from './useOutlineEffort';
 
@@ -88,15 +91,14 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const [dragging,setDragging]=useState<string|null>(null),[drop,setDrop]=useState<Drop|null>(null),[moveMessage,setMoveMessage]=useState('');
  const view=filter.view,query=filter.query,showDone=allowsStatus(rulesFor(filter),'done'),focus=filter.scopeId,inboxView=activeView==='@inbox';
  const [hideEmptyGroups,setHideEmptyGroups]=useContentMemory(`journal.hide-empty-task-groups.${data.dataPath}`,false);
+ const [showTimes,setShowTimes]=useContentMemory(`journal.task-time-details.${data.dataPath}`,false);
  const canHideEmptyGroups=!reviewRoot&&!inboxView&&!filter.trash;
  const hidingEmptyGroups=canHideEmptyGroups&&hideEmptyGroups;
  const inboxCount=useMemo(()=>inboxItems(state).length,[state]),inboxAvailable=!!index.nodes.get('inbox')&&outlinePath(index,'inbox').every(n=>!(n.record as Task).archived&&!(n.record as Task).deletedAt&&(n.record as Task).status==='open');
  const openInbox=()=>{setActiveView('@inbox');setFilter({...emptyFilter(),scopeId:'inbox'});setRetained(null);setSelected(null);};
  useEffect(()=>{if(!reviewRoot)setFilter(current=>current.scopeId===sharedScope?current:{...current,scopeId:sharedScope});},[sharedScope,reviewRoot]);
  const updateFilter=(next:ItemFilter)=>{if(!reviewRoot&&next.scopeId!==filter.scopeId)setScopeId(next.scopeId); if(inboxView&&next.scopeId!=='inbox')setActiveView(current=>current==='@inbox'?'':current);setFilter(next);setRetained(null);};
- const setView=(view:ItemFilter['view'])=>updateFilter(view==='all'?{...emptyFilter(),scopeId:focus,sort:filter.sort}:selectView(replaceFields({...filter,trash:false},['focusActive'],[]),view));
  const todayFocus=hasTodayFocusRule(filter),focusCount=useMemo(()=>dailyFocusItems(index,localDate(data.now)).filter(t=>t.status==='open').length,[index,data.now]);
- const openTodayFocus=()=>{setActiveView('');updateFilter(withRules({...emptyFilter(),sort:'smart',scopeId:focus},group([condition('status','is','open'),condition('focusActive','is',true)])));};
  const setQuery=(query:string)=>updateFilter({...filter,query});
  const setShowDone=(showDone:boolean)=>updateFilter(replaceFields(filter,['status'],showDone?[]:unfinishedRules()));
  const setFocus=(scopeId:string|null)=>{if(inboxView)setActiveView('');updateFilter({...filter,scopeId});};
@@ -120,7 +122,7 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const [savedLocations]=useState(()=>readLocal<Record<string,{selected:string|null;collapsed:string[];scrollTop:number;layoutPositions:Partial<Record<'tree'|'flat',number>>;detailTab:'details'|'records'|'review';showDetails:boolean}>>(locationStorageKey,{}));
  const locations=useRef(savedLocations),scrollSave=useScrollSave();
  const lastLocation=useRef<{key:string;position:typeof locations.current[string]}|null>(null),restoringLocation=useRef(false);
- useLayoutEffect(()=>{if(reviewRoot)return;const previous=lastLocation.current;if(previous&&previous.key!==locationKey){locations.current[previous.key]=previous.position;writeLocal(locationStorageKey,locations.current);const next=locations.current[locationKey];restoringLocation.current=true;setSelected(next?.selected??(selected&&(!focus||branchIds(index,focus).has(selected))?selected:null));setCollapsed(new Set(next?.collapsed??[]));setDetailTab(next?.detailTab??'details');setShowDetails(next?.showDetails??true);layoutPositions.current={...next?.layoutPositions};if(scroll.current)scroll.current.scrollTop=next?.scrollTop??0;rowWindow.onScroll();setRetained(null);}},[locationKey,reviewRoot]);
+ useLayoutEffect(()=>{if(reviewRoot)return;const previous=lastLocation.current;if(previous&&previous.key!==locationKey){locations.current[previous.key]=previous.position;writeLocal(locationStorageKey,locations.current);const next=locations.current[locationKey];restoringLocation.current=true;setSelected(next?.selected??(selected&&(!focus||branchIds(index,focus).has(selected))?selected:null));setCollapsed(new Set(next?.collapsed??[]));setDetailTab(next?.detailTab??'details');setShowDetails(next?.showDetails??true);layoutPositions.current={...next?.layoutPositions};if(scroll.current)scroll.current.scrollTop=next?.scrollTop??0;outlineControls.current?.onScroll();setRetained(null);}},[locationKey,reviewRoot]);
  useEffect(()=>{if(reviewRoot||restoringLocation.current)return;const position={selected,collapsed:[...collapsed],scrollTop:scroll.current?.scrollTop??0,layoutPositions:{...layoutPositions.current},detailTab,showDetails};lastLocation.current={key:locationKey,position};locations.current[locationKey]=position;writeLocal(locationStorageKey,locations.current);},[locationKey,selected,collapsed,detailTab,showDetails,reviewRoot,layout]);
  const [initialTaskIds]=useState(()=>new Set(state.tasks.map(task=>task.id)));
  const knownTaskIds=useRef(initialTaskIds);
@@ -131,7 +133,10 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  useEffect(()=>{if(retained){const before=previousItems.current.nodes.get(retained)?.record as Task|undefined,after=index.nodes.get(retained)?.record as Task|undefined;if(before&&after&&(before.status!==after.status||before.deletedAt!==after.deletedAt||before.archived!==after.archived))setRetained(null);}previousItems.current=index;},[index,retained]);
  const previousSavedView=useRef<{id:string;filter:ItemFilter|undefined}>({id:activeView,filter:state.views.find(v=>v.id===activeView)?.filter});
  useEffect(()=>{const current=state.views.find(v=>v.id===activeView)?.filter,previous=previousSavedView.current;if(current&&previous.id===activeView&&previous.filter&&filterSignature(filter)===filterSignature(previous.filter)&&filterSignature(current)!==filterSignature(previous.filter))setFilter(structuredClone(current));previousSavedView.current={id:activeView,filter:current};},[state.views,activeView,filter]);
- useLayoutEffect(()=>{if(!focusCreation.current||creating||scroll.current?.closest('[hidden],[inert]')||!createInput.current)return;createInput.current.focus();createInput.current.scrollIntoView({block:'nearest'});focusCreation.current=false;},[creator,creating]);
+ useLayoutEffect(()=>{if(!focusCreation.current||creating||scroll.current?.closest('[hidden],[inert]')||!createInput.current)return;createInput.current.focus({preventScroll:true});
+  const field=creatorForm.current,pane=scroll.current;
+  (field&&pane&&field.offsetHeight<pane.clientHeight?field:createInput.current).scrollIntoView({block:'nearest'});
+  focusCreation.current=false;},[creator,creating]);
 
  const filtered=useMemo(()=>{
   const result=filterOutline(state,filter,data.now,retained,index);
@@ -172,18 +177,47 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const search=query.trim();
  const treeScope=inboxView?'inbox':focus&&(!!reviewRoot||!retained)?focus:null;
  const rows=useMemo(()=>{const expanded=inboxView?new Set([...collapsed].filter(id=>id!=='inbox')):collapsed;const rows=projectOutline(index,keep,match,pinned,treeScope,expanded,layout,sorted,!reviewRoot);return inboxView?rows.filter(r=>r.node.id!=='inbox').map(r=>({...r,depth:layout==='tree'?Math.max(0,r.depth-1):r.depth})):rows;},[index,keep,match,pinned,treeScope,collapsed,layout,sorted,inboxView,reviewRoot]);
- useEffect(()=>{if(restoringLocation.current){restoringLocation.current=false;return;}if(!creator&&(!selected||!keep.has(selected)||!reviewRoot&&isInformation(index.nodes.get(selected)?.record as Task)&&!isGroup(index.nodes.get(selected)?.record as Task)))setSelected(rows.find(r=>match.has(r.node.id))?.node.id??rows[0]?.node.id??null);},[selected,keep,rows,match,creator]);
+ const hiddenDeadlines=useMemo(()=>layout==='tree'&&collapsed.size&&!filter.trash
+  ?foldedDeadlines(index,match,presentations):null,[layout,collapsed.size,filter.trash,index,match,presentations]);
+ const previousRows=useRef(rows);
+ useEffect(()=>{
+  const prior=previousRows.current;
+  previousRows.current=rows;
+  if(restoringLocation.current){restoringLocation.current=false;return;}
+  if(creator)return;
+  const item=selected?index.nodes.get(selected)?.record as Task|undefined:undefined;
+  if(selected&&keep.has(selected)&&(reviewRoot||!item||!isInformation(item)||isGroup(item)))return;
+  const at=item?.status==='done'?prior.findIndex(row=>row.node.id===selected):-1;
+  if(at>=0){
+   // Completing an item should not send a reader back to the first row.
+   const nearby=rows.find((row,i)=>i>=at&&match.has(row.node.id))??rows.findLast(row=>match.has(row.node.id));
+   if(nearby){setSelected(nearby.node.id);return;}
+  }
+  setSelected(rows.find(r=>match.has(r.node.id))?.node.id??rows[0]?.node.id??null);
+ },[selected,keep,rows,match,creator,index,reviewRoot]);
  useEffect(()=>()=>{if(hover.current)clearTimeout(hover.current.timer);},[]);
  const selectable=useMemo(()=>rows.filter(r=>match.has(r.node.id)).map(r=>r.node.id),[rows,match]);
  const rowIds=useMemo(()=>rows.map(r=>r.node.id),[rows]),selection=useOutlineSelection(selectable,JSON.stringify({...filter,sort:undefined})),{batch}=selection;
- const createAnchor=creator?.afterId??creator?.parentId;
- const afterBranch=createAnchor?branchIds(index,createAnchor):null;
- const creatorAfter=creator?(afterBranch?rows.filter(r=>afterBranch.has(r.node.id)).at(-1)?.node.id:rows.at(-1)?.node.id):null;
- const rowWindow=useOutlineWindow(rowIds,scroll,creatorAfter??null,creatorForm,selected,dragging??activeEditor??(editing?selected:null));
+ const insertion=useMemo(()=>{
+  if(!creator)return null;
+  const anchor=creator.afterId??creator.parentId;
+  // In flat results the next item can belong to a different project. Keep the draft
+  // beside its anchor. In a tree insert below the entire visible branch.
+  let end=anchor?rows.findIndex(r=>r.node.id===anchor):-1;
+  const level=end>=0?rows[end].depth:0;
+  if(end<0)end=rows.length-1;
+  else if(layout==='tree')while(rows[end+1]&&rows[end+1].depth>level)end++;
+  const parent=creator.parentId?rows.find(r=>r.node.id===creator.parentId):undefined;
+  const depth=layout==='tree'&&parent?parent.depth+1:0;
+  const path=creator.parentId?outlinePath(index,creator.parentId).map(n=>n.title).join(' / '):'最外层';
+  return {after:rows[end]?.node.id??null,depth,path,showPath:!!creator.parentId&&(layout==='flat'||depth>7||(!parent&&creator.parentId!==treeScope))};
+ },[creator,rows,layout,index,treeScope]);
+ const creatorAfter=insertion?.after;
+ const outlineControls=useRef<OutlineControls>(null);
  // Each projection has different rows and ordering, so keep its own viewport position.
  const pendingLayoutScroll=useRef<number|null>(null);
  const changeLayout=(next:'tree'|'flat')=>{if(next===layout)return;const top=scroll.current?.scrollTop??0;layoutPositions.current[layout]=top;pendingLayoutScroll.current=layoutPositions.current[next]??top;setLayout(next);};
- useLayoutEffect(()=>{if(pendingLayoutScroll.current===null||!scroll.current)return;scroll.current.scrollTop=pendingLayoutScroll.current;layoutPositions.current[layout]=scroll.current.scrollTop;pendingLayoutScroll.current=null;rowWindow.onScroll();},[layout]);
+ useLayoutEffect(()=>{if(pendingLayoutScroll.current===null||!scroll.current)return;scroll.current.scrollTop=pendingLayoutScroll.current;layoutPositions.current[layout]=scroll.current.scrollTop;pendingLayoutScroll.current=null;outlineControls.current?.onScroll();},[layout]);
  const setViewExpansion=(expand:boolean)=>setCollapsed(previous=>{const next=new Set(previous);for(const id of keep){if(expand)next.delete(id);else next.add(id);}return next;});
  // Short structural changes can animate the mounted rows even when offscreen rows are virtual.
  const smallMotion=rows.length<90;
@@ -191,10 +225,10 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const motionSignature=useMemo(()=>smallMotion?rows.map(r=>`${r.node.id}:${r.depth}:${collapsed.has(r.node.id)}:${r.node.title}`).join('|')+JSON.stringify(creator):'',[smallMotion,rows,collapsed,creator]);
  const completedSignature=useMemo(()=>[...completed].join('|'),[completed]);
  useOutlineMotion(scroll,{signature:motionSignature,completed,completedSignature,enabled:smallMotion,dragging:!!dragging});
- const focusRow=(id:string)=>{if(scroll.current?.closest('[hidden],[inert]'))return;rowWindow.reveal(id);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(scroll.current?.closest('[hidden],[inert]')||document.activeElement?.closest('input,textarea,select,[contenteditable=true]'))return;rowRefs.current.get(id)?.focus();rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});}));};
+ const focusRow=(id:string)=>{if(scroll.current?.closest('[hidden],[inert]'))return;outlineControls.current?.reveal(id);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(scroll.current?.closest('[hidden],[inert]')||document.activeElement?.closest('input,textarea,select,[contenteditable=true]'))return;rowRefs.current.get(id)?.focus();rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});}));};
  const select=(id:string)=>{if(id!==selected){if(pinned)notify('已离开编辑事项；它不符合当前条件，已从视图移出。');setRetained(null);}setSelected(id);};
  const selectRow=(id:string,e?:React.MouseEvent)=>{if(e?.shiftKey&&selected)selection.range(id,selected);else if(e&&primaryModifier(e))selection.toggle(id,selected);else selection.select(id);select(id);rowRefs.current.get(id)?.focus();};
- const reveal=(id:string)=>{setCollapsed(previous=>{const next=new Set(previous);for(const n of outlinePath(index,id))next.delete(n.id);return next;});requestAnimationFrame(()=>{if(scroll.current?.closest('[hidden],[inert]'))return;rowWindow.reveal(id);requestAnimationFrame(()=>{if(!scroll.current?.closest('[hidden],[inert]'))rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});});});};
+ const reveal=(id:string)=>{setCollapsed(previous=>{const next=new Set(previous);for(const n of outlinePath(index,id))next.delete(n.id);return next;});requestAnimationFrame(()=>{if(scroll.current?.closest('[hidden],[inert]'))return;outlineControls.current?.reveal(id);requestAnimationFrame(()=>{if(!scroll.current?.closest('[hidden],[inert]'))rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});});});};
  useEffect(()=>{const id=state.settings.selectedTaskId;if(id&&!scroll.current?.closest('[hidden],[inert]')&&!scroll.current?.closest('.tree-page')?.querySelector('.related-detail')&&(!reviewRoot||branchIds(index,reviewRoot).has(id))&&!knownTaskIds.current.has(id)&&state.tasks.some(task=>task.id===id&&(reviewRoot||isTask(task)))){select(id);setRetained(id);reveal(id);}knownTaskIds.current=new Set(state.tasks.map(task=>task.id));},[state.tasks,state.settings.selectedTaskId]);
  const toggle=(id:string)=>setCollapsed(previous=>{const next=new Set(previous);next.has(id)?next.delete(id):next.add(id);return next;});
  const patch=(node:OutlineNode,field:string,value:unknown)=>{setRetained(node.id);return run(field==='plannedDate'?{type:'task.plan',payload:{id:node.id,date:value||null}}:{type:'outline.patch',payload:{id:node.id,field,value}});};
@@ -206,11 +240,12 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
   if(!creator||busy)return;
   focusCreation.current=true;
   if(outdent){const parent=creator.parentId?index.nodes.get(creator.parentId):null;if(!parent){notify('已经在最外层。');return;}setCreator({...creator,parentId:parent.parentId,afterId:parent.id});setCreateError('');return;}
-  const siblings=sorted(index.children.get(creator.parentId)??[]),previous=creator.afterId?index.nodes.get(creator.afterId):siblings.at(-1);
+  const previous=creator.afterId?index.nodes.get(creator.afterId):
+   rows.findLast(row=>row.node.parentId===creator.parentId)?.node;
   if(!previous||!canContain(previous)){notify('前面没有可接收子项的同级事项。');return;}
   setCollapsed(old=>{const next=new Set(old);next.delete(previous.id);return next;});setCreator({...creator,parentId:previous.id,afterId:null});setCreateError('');
  };
- const move=async(id:string,targetId:string|null,position:'before'|'inside'|'after'|'root')=>{const result=await run({type:'outline.move',payload:{id,targetId,position}});const index=outlineIndex(result.state),warning=deadlineConstraint(index,id)||blockedReason(index,id);if(warning)notify(warning);setDragging(null);setDrop(null);setMoveMessage('已移动，路径与投入汇总已更新');setSelected(id);setRetained(id);if(targetId)setCollapsed(previous=>{const next=new Set(previous);for(const n of outlinePath(index,targetId))next.delete(n.id);return next;});requestAnimationFrame(()=>{rowWindow.reveal(id);requestAnimationFrame(()=>rowRefs.current.get(id)?.scrollIntoView({block:'nearest'}));});};
+ const move=async(id:string,targetId:string|null,position:'before'|'inside'|'after'|'root')=>{const result=await run({type:'outline.move',payload:{id,targetId,position}});const index=outlineIndex(result.state),warning=deadlineConstraint(index,id)||blockedReason(index,id);if(warning)notify(warning);setDragging(null);setDrop(null);setMoveMessage('已移动，路径与投入汇总已更新');setSelected(id);setRetained(id);if(targetId)setCollapsed(previous=>{const next=new Set(previous);for(const n of outlinePath(index,targetId))next.delete(n.id);return next;});requestAnimationFrame(()=>{outlineControls.current?.reveal(id);requestAnimationFrame(()=>rowRefs.current.get(id)?.scrollIntoView({block:'nearest'}));});};
  const undo=async()=>{const label=data.undoLabel;await run({type:'history.undo'});setMoveMessage(`已撤销：${label??'上一步'}`);};
  useEffect(()=>{const menuSelectAll=()=>{if(!reviewRoot&&!scroll.current?.closest('[hidden],[inert]'))selection.all();};window.addEventListener('journal:select-all',menuSelectAll);return()=>window.removeEventListener('journal:select-all',menuSelectAll);},[selection.all,reviewRoot]);
  const openMenu=(id:string|null,x:number,y:number)=>{if(id)select(id);setMenu({id,x,y});};
@@ -233,12 +268,21 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
   else {if(effectiveSort(filter)!=='manual'){notify('当前按条件自动排序；改为手动顺序后可上移或下移。');return;}const target=direction==='up'?previous:siblings[at+1];if(!target)return;await move(node.id,target.id,direction==='up'?'before':'after');}
   requestAnimationFrame(()=>{if(!scroll.current?.closest('[hidden],[inert]')&&document.activeElement?.closest('[data-outline-id]'))rowRefs.current.get(node.id)?.focus();});
  };
+ const insertChild=(node:OutlineNode)=>{
+  if(!canContain(node)){notify('请先恢复这项任务，再添加子事项。');return;}
+  if(!creator||!newTitle.trim())select(node.id);
+  create(node.id);
+ };
  const keyboard=(e:React.KeyboardEvent<HTMLDivElement>,node:OutlineNode)=>{
   if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||e.nativeEvent.getModifierState('AltGraph'))return;
   if(!(e.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]')){if(primaryModifier(e)&&e.key.toLowerCase()==='a'){e.preventDefault();selection.all();return;}if(primaryModifier(e)&&(isMac()?e.shiftKey&&e.key.toLowerCase()==='x':e.key===' ')){e.preventDefault();selection.toggle(node.id,selected);return;}if(e.key==='Escape'&&batch.size){e.preventDefault();selection.clear();return;}}
   const action=outlineKeyAction(e);if(!action)return;e.preventDefault();e.stopPropagation();
   if(pathOnlyAction(node.id)&&(action==='toggle-timer'||action==='stop-timer'||action==='complete'&&batch.size<2))return;
-  if(action==='create-child'||action==='create-sibling'){const place=capturePosition(node);create(action==='create-child'?node.id:place.parentId,action==='create-child'?null:place.afterId);return;}
+  if(action==='create-child'){if(!e.repeat)insertChild(node);return;}
+  if(action==='create-sibling'){
+   if(!e.repeat){const place=capturePosition(node);create(place.parentId,place.afterId);}
+   return;
+  }
   if(action==='menu'){const box=e.currentTarget.getBoundingClientRect();openMenu(node.id,box.left+50,box.top+30);return;}
   if(action==='rename'){setRename({id:node.id,signal:rename.signal+1,entry:'items.keyboard.rename'});return;}
   if(['indent','outdent','move-up','move-down'].includes(action)){quiet(moveWithKey(node,({'indent':'in','outdent':'out','move-up':'up','move-down':'down'} as const)[action as 'indent'|'outdent'|'move-up'|'move-down']));return;}
@@ -264,12 +308,16 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  };
  const pointerEnd=(e:React.PointerEvent)=>{const current=pointer.current;pointer.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);if(current?.started){if(current.drop)quiet(withOperationEntry('items.drag',()=>move(current.id,current.drop!.id,current.drop!.position)));else if(current.root)quiet(withOperationEntry('items.drag',()=>move(current.id,null,'root')));}endDrag();};
  const responsibility=rulesFor(filter).children.find(c=>c.kind==='condition'&&c.field==='responsibility'&&c.op==='is');const responsibilityView=responsibility?.kind==='condition'?String(responsibility.value):'';
- const builtinViewActive=!activeView&&!filter.trash&&!todayFocus&&!responsibilityView;
  const timersById=useMemo(()=>new Map(data.timers.map(timer=>[timer.taskId,timer])),[data.timers]);
  const tagsById=useMemo(()=>new Map(state.tags.map(tag=>[tag.id,tag])),[state.tags]);
  const rowToday=localDate(data.now),editShortcut=shortcuts.rename?formatShortcut(shortcuts.rename,platform):null;
  // Every event on a memoized row consults the last committed projection, including offscreen selection and filters.
- const handlers:OutlineRowActions={planToday:(id,selected)=>void run({type:'work-day.choose',payload:{id,selected}}).catch(()=>{}),select,selectRow,keyboard,openMenu,toggle,patch,start,pointerStart,pointerMove,pointerEnd,
+ const searchKey=shortcuts['search-current'];
+ const searchLabel=searchKey?'搜索事项 · '+formatShortcut(searchKey,platform):'搜索事项';
+ const childKey=shortcuts['create-child'];
+ const childShortcut=childKey?formatShortcut(childKey,platform):null;
+ const childAriaKey=childKey?.replace('Primary',platform==='darwin'?'Meta':'Control');
+ const handlers:OutlineRowActions={insertChild,planToday:(id,selected)=>void run({type:'work-day.choose',payload:{id,selected}}).catch(()=>{}),select,selectRow,keyboard,openMenu,toggle,patch,start,pointerStart,pointerMove,pointerEnd,
   complete:(id,action)=>{select(id);setRetained(null);quiet(requestState(id,action));},
   filterTag:(id,tag)=>{if(reviewRoot)select(id);else updateFilter(replaceFields(filter,['tags'],[condition('tags','all',[tag])]));},
   cancelDrag:()=>{pointer.current=null;endDrag();},
@@ -277,43 +325,32 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const rowActions=useRef(handlers);useLayoutEffect(()=>{rowActions.current=handlers;});
  const visibleTasks=rows.length;
 
- const creatorDepth=creator?.parentId?Math.min(Math.max(0,outlinePath(index,creator.parentId).length-(inboxView?outlinePath(index,'inbox').length:0)),8):0;
- const creatorRow=creator&&<form ref={creatorForm} key="creator" className="inline-creator in-tree" aria-busy={creating} style={{paddingLeft:12+creatorDepth*18}} onSubmit={e=>quiet(saveNew(e))}><div><span>{captureItem(newTitle,creator.itemType).itemType==='note'?'新增笔记／信息 · ':''}{creator.parentId?`在「${index.nodes.get(creator.parentId)?.title}」下新增`:'新增最外层事项'}</span><input ref={createInput} aria-label="新事项名称" value={newTitle} readOnly={creating} maxLength={2000} autoComplete="off" onChange={e=>{if(!createPending.current)setNewTitle(e.target.value);}} onKeyDown={e=>{e.stopPropagation();if(e.nativeEvent.isComposing){if(e.key==='Enter')e.preventDefault();return;}if(createPending.current){if(['Escape','Enter','Tab'].includes(e.key))e.preventDefault();return;}if(e.key==='Tab'&&!primaryModifier(e)&&!e.altKey){e.preventDefault();nestCreator(e.shiftKey);return;}if(e.key==='Enter'&&primaryModifier(e)){quiet(saveNew(e,true));return;}if(e.key==='Escape')cancelCreation();}} placeholder="Enter 继续 · Tab 调整层级 · - 笔记 · o 事件"/><CapturePreview model={capture} data={data} parentId={creator.parentId} show={!!newTitle.trim()} disabled={creating}/>{createError&&<span role="alert">{createError}</span>}{creating&&<span role="status">正在保存…</span>}</div><Button primary disabled={!captureItem(newTitle,creator.itemType).title||busy||creating} type="submit">{creating?'正在保存…':'保存并继续'}</Button><Button type="button" disabled={!captureItem(newTitle,creator.itemType).title||busy||creating} onClick={e=>quiet(saveNew(e,true))}>保存并结束</Button><Button subtle type="button" disabled={creating} onClick={cancelCreation}>{newTitle.trim()?'取消':'关闭'}</Button></form>;
-
- const expansionActions=<><Button subtle aria-label="全部展开" title="全部展开" onClick={()=>setViewExpansion(true)}><ArrowExpand20Regular/>全部展开</Button><Button subtle aria-label="全部折叠" title="全部折叠" onClick={()=>setViewExpansion(false)}><ArrowMinimize20Regular/>全部折叠</Button></>;
+ const creatorRow=creator&&insertion&&<OutlineComposer data={data} creator={creator} capture={capture}
+  form={creatorForm} input={createInput} depth={insertion.depth} path={insertion.path} showPath={insertion.showPath}
+  error={createError} saving={creating} busy={busy} value={newTitle} onCancel={cancelCreation} onNest={nestCreator}
+  onChange={value=>{if(!createPending.current)setNewTitle(value);}} onSave={(event,finish)=>quiet(saveNew(event,finish))}/>;
+ const expansionActions=<><Button subtle className="expand-tool" aria-label="全部展开" title="全部展开" onClick={()=>setViewExpansion(true)}><ArrowExpand20Regular/><span>全部展开</span></Button><Button subtle className="expand-tool" aria-label="全部折叠" title="全部折叠" onClick={()=>setViewExpansion(false)}><ArrowMinimize20Regular/><span>全部折叠</span></Button></>;
  const scopeTitles=useMemo(()=>focus?outlinePath(index,focus).map(node=>node.title):['全部分组'],[index,focus]);
  const scopePath=scopeTitles.join(' / ');
  const scopeCaption=scopeTitles.length>2?`… / ${scopeTitles.at(-1)}`:scopePath;
- const displayOptions=<>{view==='all'&&<label><input type="checkbox" aria-label="显示已完成" checked={showDone} disabled={!canToggleCompleted(filter)} title={!canToggleCompleted(filter)?'结束状态已由筛选条件指定，请在筛选中调整':undefined} onChange={e=>setShowDone(e.target.checked)}/>显示已完成</label>}{canHideEmptyGroups&&<label title="隐藏在当前筛选下没有任务的分组，包含所有层级的子分组"><input type="checkbox" aria-label="隐藏空分组" checked={hideEmptyGroups} onChange={e=>setHideEmptyGroups(e.target.checked)}/>隐藏空分组</label>}</>;
+ const displayOptions=<>{view==='all'&&<label><input type="checkbox" aria-label="显示已完成" checked={showDone} disabled={!canToggleCompleted(filter)} title={!canToggleCompleted(filter)?'结束状态已由筛选条件指定，请在筛选中调整':undefined} onChange={e=>setShowDone(e.target.checked)}/>显示已完成</label>}{canHideEmptyGroups&&<label title="隐藏在当前筛选下没有任务的分组，包含所有层级的子分组"><input type="checkbox" aria-label="隐藏空分组" checked={hideEmptyGroups} onChange={e=>setHideEmptyGroups(e.target.checked)}/>隐藏空分组</label>}<label title="显示估计、已用时长和计划开始"><input type="checkbox" aria-label="显示时间明细" checked={showTimes} onChange={e=>setShowTimes(e.target.checked)}/>显示时间明细</label></>;
  const commonActions=<>{(canUndo||data.redoLabel)&&<><Button subtle disabled={!canUndo||busy} onClick={()=>quiet(undo())} title={data.undoLabel?`撤销：${data.undoLabel} · ${formatShortcut(shortcuts.undo,platform)}`:'没有可撤销的操作'} aria-label="撤销上一步"><ArrowUndo20Regular/></Button><Button subtle disabled={!data.redoLabel||busy} onClick={()=>quiet(run({type:'history.redo'}))} title={data.redoLabel?`重做：${data.redoLabel} · ${formatShortcut(shortcuts.redo,platform)}`:'没有可重做的操作'} aria-label="重做上一步"><ArrowUndo20Regular style={{transform:'scaleX(-1)'}}/></Button></>}{!showDetails&&<Button subtle onClick={()=>setShowDetails(true)}>详情</Button>}</>;
 
- return <section className={`tree-page ${showDetails&&selectedNode?'with-details':''}`} onFocusCapture={e=>{if((e.target as HTMLElement).matches('input,textarea')&&(e.target as HTMLElement).closest('.inline-editor,.task-inspector,.deadline-popover'))setEditing(true);}} onBlurCapture={()=>{requestAnimationFrame(()=>{const el=document.activeElement;if(!el?.matches('input,textarea')||!el.closest('.inline-editor,.task-inspector,.deadline-popover'))setEditing(false);});}} onKeyDown={e=>{if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||e.nativeEvent.getModifierState('AltGraph'))return;if(e.key==='Escape')setMenu(null);}}>
+ return <section data-time-details={showTimes||undefined} className={`tree-page ${showDetails&&selectedNode?'with-details':''}`} onFocusCapture={e=>{if((e.target as HTMLElement).matches('input,textarea')&&(e.target as HTMLElement).closest('.inline-editor,.task-inspector,.deadline-popover'))setEditing(true);}} onBlurCapture={()=>{requestAnimationFrame(()=>{const el=document.activeElement;if(!el?.matches('input,textarea')||!el.closest('.inline-editor,.task-inspector,.deadline-popover'))setEditing(false);});}} onKeyDown={e=>{if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||e.nativeEvent.getModifierState('AltGraph'))return;if(e.key==='Escape')setMenu(null);}}>
   {!reviewRoot&&<WorkspaceContext>
-   <h2 className="context-heading task-view-heading">视图</h2>
-   <nav className="context-nav task-view-nav" aria-label="事项视图">
-    <button className={!activeView&&todayFocus&&!filter.trash?'selected':''} aria-pressed={!activeView&&todayFocus&&!filter.trash} onClick={openTodayFocus}><Star20Filled/><span>当前重点</span><small>{focusCount}</small></button>
-    {([['all','全部任务',TextBulletListTree20Regular],['actions','可执行',Play20Filled],['unplanned','未定开始',Calendar20Regular]] as const).map(([id,label,Icon])=><button key={id} className={builtinViewActive&&view===id?'selected':''} aria-pressed={builtinViewActive&&view===id} onClick={()=>{setActiveView('');setView(id);}}><Icon/><span>{label}</span></button>)}
-    {state.views.map(v=><button key={v.id} className={activeView===v.id?'selected':''} aria-pressed={activeView===v.id} title={v.name} onClick={()=>{setActiveView(v.id);updateFilter(structuredClone(v.filter));}}><Bookmark20Regular/><span>{v.name}</span></button>)}
-    <button className={builtinViewActive&&view==='done'?'selected':''} aria-pressed={builtinViewActive&&view==='done'} onClick={()=>{setActiveView('');setView('done');}}><Checkmark20Regular/><span>已完成</span></button>
-    {(['handed-off','following'] as const).map(kind=><button key={kind} className={!activeView&&responsibilityView===kind?'selected':''} aria-pressed={!activeView&&responsibilityView===kind} onClick={()=>{setActiveView('');updateFilter(withRules({...emptyFilter(),sort:'smart',scopeId:focus},group([condition('status','is','handed-off'),condition('responsibility','is',kind)])));}}><span>{kind==='handed-off'?'已交接':'待他人跟进'}</span></button>)}
-   </nav>
+   <TaskViews filter={filter} activeView={activeView} focusCount={focusCount} starred={todayFocus} responsibility={responsibilityView}
+    onFilter={updateFilter} onView={setActiveView}/>
    <ContentGroups visibleIds={visibleGroupIds}/>
-   <section className="context-section"><nav className="context-nav">
-    <button aria-pressed={!!filter.trash} className={filter.trash?'selected':''} onClick={()=>{setActiveView('');updateFilter({...filter,trash:!filter.trash});}}><Folder20Regular/><span>回收站</span></button>
-    <button onClick={()=>dialog({type:'shortcuts'})}><Keyboard20Regular/><span>快捷键</span></button>
-   </nav></section>
   </WorkspaceContext>}
   <div className="tree-workspace"><div className="outline-workspace">
-   {!reviewRoot&&<header className="tree-page-header"><h1>{inboxView?'收件箱':filter.trash?'回收站':state.views.find(v=>v.id===activeView)?.name??(todayFocus?'当前重点':responsibilityView==='handed-off'?'已交接':responsibilityView==='following'?'待他人跟进':{all:'全部任务',actions:'可执行',unplanned:'未定开始',done:'已完成'}[view]??'事项')}{!inboxView&&<small className="view-scope-title" title={scopePath}> · {scopeCaption}</small>} <span>{inboxView?`${inboxCount} 待整理`:`${match.size} 个事项`}</span></h1><div className="actions">{inboxView&&<InboxReviewControl/>}<label className="outline-search"><Search20Regular/><input aria-label="在事项树中搜索" maxLength={120} placeholder={shortcuts['search-current']?`搜索事项 · ${formatShortcut(shortcuts['search-current'],platform)}`:'搜索事项'} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="清除搜索" onClick={()=>setQuery('')}><Dismiss20Regular/></button>}</label><Button disabled={inboxView&&!inboxAvailable} title={`在「${newPosition.parentId?index.nodes.get(newPosition.parentId)?.title:'最外层'}」中新增${newPosition.afterId?'，位于所选事项之后':''}`} onClick={()=>withOperationEntry('items.toolbar',createHere)}><Add20Regular/>新增事项</Button></div></header>}
-   {!reviewRoot&&<ItemFilters matchCount={match.size} closedMatchCount={closedMatchCount} filter={filter} onChange={updateFilter} activeView={activeView} onView={setActiveView} onTagsChanged={next=>{setFilter(next);setRetained(selected);}} options={displayOptions} trailing={<div className="outline-toolbar"><div className="outline-tools">{commonActions}</div></div>} leading={<div className="layout-switch"><button aria-label="树形视图" aria-pressed={layout==='tree'} onClick={()=>changeLayout('tree')}><TextBulletListTree20Regular/>树形</button><button aria-label="平铺视图" aria-pressed={layout==='flat'} onClick={()=>changeLayout('flat')}><TextBulletListTree20Regular/>平铺</button>{layout==='tree'&&expansionActions}</div>}/>}
+   {!reviewRoot&&<header className="tree-page-header"><h1>{inboxView?'收件箱':filter.trash?'回收站':state.views.find(v=>v.id===activeView)?.name??(todayFocus?'星标':responsibilityView==='handed-off'?'已交接':responsibilityView==='following'?'待他人跟进':{all:'全部任务',actions:'可执行',unplanned:'未定开始',done:'已完成'}[view]??'事项')}{!inboxView&&<small className="view-scope-title" hidden={!focus} title={scopePath}> · {scopeCaption}</small>} <span>{inboxView?`${inboxCount} 待整理`:`${match.size} 个事项`}</span></h1><div className="actions">{inboxView&&<InboxReviewControl/>}<label className="outline-search"><Search20Regular/><input aria-label="在事项树中搜索" maxLength={120} placeholder={searchLabel} title={searchLabel} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="清除搜索" onClick={()=>setQuery('')}><Dismiss20Regular/></button>}</label><Button disabled={inboxView&&!inboxAvailable} title={`在「${newPosition.parentId?index.nodes.get(newPosition.parentId)?.title:'最外层'}」中新增${newPosition.afterId?'，位于所选事项之后':''}`} onClick={()=>withOperationEntry('items.toolbar',createHere)}><Add20Regular/>新增事项</Button></div></header>}
+   {!reviewRoot&&<ItemFilters matchCount={match.size} closedMatchCount={closedMatchCount} filter={filter} onChange={updateFilter} activeView={activeView} onView={setActiveView} onTagsChanged={next=>{setFilter(next);setRetained(selected);}} options={displayOptions} trailing={<div className="outline-toolbar"><div className="outline-tools">{commonActions}</div></div>} leading={<div className="layout-switch"><button aria-label="树形视图" aria-pressed={layout==='tree'} onClick={()=>changeLayout('tree')}><symbols.tree aria-hidden="true"/>树形</button><button aria-label="平铺视图" aria-pressed={layout==='flat'} onClick={()=>changeLayout('flat')}><symbols.flat aria-hidden="true"/>平铺</button>{layout==='tree'&&expansionActions}</div>}/>}
    {batch.size>0&&<div className="batch-toolbar"><strong role="status" aria-live="polite">已选 {batch.size} 条</strong><Button onClick={()=>setBatchAction('tag')}>整理所选…</Button><Button disabled={batch.size<2} onClick={()=>setChainIds(rowIds.filter(id=>batch.has(id)))}>按顺序建立依赖…</Button><Button subtle onClick={()=>selection.clear()}>取消选择</Button><small>{shortcutLabel('Ctrl 单击增减 · Shift 连选 · 筛选变化清除选择')}</small></div>}
    {(reviewRoot||focus&&!inboxView)&&<div className="outline-scope-row"><div className="outline-scope">{reviewRoot?<span>完整子树 · 独立于工作视图筛选</span>:focus?<>{outlinePath(index,focus).map((n,i)=><React.Fragment key={n.id}>{i>0&&<ChevronRight20Regular/>}<button onClick={()=>setFocus(n.id)}>{n.title}</button></React.Fragment>)}<Button subtle aria-label="清除范围" onClick={()=>setFocus(null)}>清除范围</Button></>:null}</div></div>}
    {reviewRoot&&<div className="outline-toolbar"><div className="outline-tools">{displayOptions}{expansionActions}{commonActions}</div></div>}
    {!reviewRoot&&rulesFor(filter).children.some(rule=>rule.kind==='condition'&&rule.field==='itemType')&&<p className="retained-notice">旧保存视图的类型条件继续保留；任务页仅显示任务。<button onClick={()=>workspaceNavigate('notes')}>查看笔记</button><button onClick={()=>workspaceNavigate('reminders')}>查看提醒</button></p>}{filter.trash&&<p className="retained-notice">回收站：选中事项可恢复；原记录、层级和投入仍保留。</p>}{pinned&&<p className="retained-notice" role="status">“{index.nodes.get(pinned)?.title}”不符合当前筛选，暂时保留；选择其他事项后隐藏。</p>}
    {startPrompt&&index.nodes.get(startPrompt)&&<div className="start-prompt"><div><strong>先估计「{index.nodes.get(startPrompt)!.title}」</strong><span>任务总估计与本次 {state.settings.targetMinutes} 分钟目标分别记录</span></div><input type="number" min={1} max={1440} aria-label="开始前的任务估计" value={startEstimate} onChange={e=>setStartEstimate(e.target.value)}/><span>分钟</span><Button primary disabled={busy} onClick={()=>quiet(start(index.nodes.get(startPrompt)!,Number(startEstimate)))}>估计并开始</Button><Button subtle disabled={busy} onClick={()=>quiet(start(index.nodes.get(startPrompt)!))}>稍后估计，先开始</Button><Button subtle aria-label="关闭开始提示" onClick={()=>setStartPrompt(null)}><Dismiss20Regular/></Button></div>}
-   <div className="tree-columns"><span className="col-name">事项与子项进度</span><span className="col-status" title="待启动：尚无投入；进行中：本项或子项已有启动／投入；逾期另行提示">状态</span><span className="col-tags">标签</span><span className="col-estimate" title="原始估计保留；剩余估计在详情中调整">估计</span><span className="col-effort" title="包含子项的投入，每条记录只计一次">投入</span><span className="col-planned" title="打算哪一天开始；不会自动启动计时">计划开始</span><span className="col-deadline">截止时间</span><span className="col-actions" aria-label="操作"/></div>
-   <div className={`outline-scroll ${rowWindow.enabled?'virtual-outline':''}`} ref={scroll} onScroll={e=>{
-    rowWindow.onScroll();
+   <OutlineViewport controls={outlineControls} config={[rowIds,scroll,creatorAfter??null,creatorForm,selected,dragging??activeEditor??(editing?selected:null)]} onScroll={e=>{
     if(reviewRoot||pendingLayoutScroll.current!==null)return;
     const top=e.currentTarget.scrollTop;
     layoutPositions.current[layout]=top;
@@ -322,12 +359,13 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
     if(memory){memory.scrollTop=top;memory.layoutPositions={...layoutPositions.current};}
     scrollSave.schedule(()=>{writeLocal(locationStorageKey,locations.current);const latest=treeMemories.get(workspaceKey);if(latest)writeLocal(workspaceKey,{...latest,completedDefaultVersion:1});});
    }} role="tree" aria-multiselectable="true" aria-label="事项树" onContextMenu={e=>{e.preventDefault();openMenu(null,e.clientX,e.clientY);}}>
-    {rowWindow.slots.map(slot=>{
+    {rowWindow=><>{rowWindow.slots.map(slot=>{
      if(typeof slot!=='number')return <div role="presentation" key={'gap:'+slot.gap} style={{height:slot.height}}/>;
      const {node,depth,position,size}=rows[slot];
      const id=node.id,children=layout==='tree'&&projectedChildren(index,id,keep,!reviewRoot).length>0,timer=timersById.get(id);
      return <React.Fragment key={id}><OutlineItemRow workspace={data.dataPath} node={node} depth={depth} position={position} size={size} index={index}
-      presentation={presentations.get(id)!} today={rowToday} tags={tagsById} sortReason={sortReason} editShortcut={editShortcut}
+      presentation={presentations.get(id)!} hiddenOverdue={children&&collapsed.has(id)?hiddenDeadlines?.get(id)??0:0} today={rowToday} tags={tagsById} sortReason={sortReason} editShortcut={editShortcut}
+      childShortcut={childShortcut} childAriaKey={childAriaKey} draftParent={creator?.parentId===id} canAddChild={canContain(node)&&!batch.size&&!filter.trash}
       rowRefs={rowRefs} actions={rowActions} timer={timer?timer.paused?'paused':'running':null} flat={layout==='flat'} expanded={children?!collapsed.has(id):undefined}
       selected={id===selected} batchSelected={batch.has(id)} batchMode={batch.size>0} tabStop={id===rowWindow.tabStop}
       contextRow={!match.has(id)&&!filtered.groupMatches.has(id)} pinned={pinned===id} noExecution={pathOnlyAction(id)}
@@ -338,7 +376,8 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
     {!state.tasks.length&&!creator&&<div className="tree-empty"><p>右键树中的位置创建事项，或从第一件事开始。</p><Button onClick={()=>create(defaultCaptureParent(state))}>创建第一件事</Button></div>}
     {(!rows.length||!reviewRoot&&!match.size)&&!creator&&<div className="tree-empty"><h3>{inboxView?inboxAvailable?inboxCount?'没有符合条件的内容':'收件箱已整理完':'收件箱暂不可用':'没有符合条件的事项'}</h3><p>{inboxView?inboxAvailable?inboxCount?'可以清除筛选以查看待整理内容。':'新捕获的事项和笔记会出现在这里，可移到合适的归属。':'收件箱已被结束、删除、归档或不再存在；可在全部任务或回收站查找原节点。':'可以清除筛选，或在空白处右键创建事项。'}</p>{!reviewRoot&&<><Button onClick={createHere}>在此新增任务</Button>{focus?<Button onClick={()=>setFocus(null)}>查看全部分组</Button>:<Button onClick={()=>{setActiveView('');updateFilter(emptyFilter());}}>查看全部任务</Button>}</>}</div>}
     {dragging&&<div className="root-drop" data-root-drop="true">拖到这里，移到最外层</div>}
-   </div>
+    </>}
+   </OutlineViewport>
    {chainIds&&<DependencyChainDialog ids={chainIds} onClose={()=>setChainIds(null)} onDone={()=>selection.clear()}/>}
    {batchAction&&<BatchOrganize ids={[...batch].filter(id=>index.nodes.has(id))} initialAction={batchAction} onClose={()=>setBatchAction(null)} onDone={()=>selection.clear()}/>}
    <footer className="outline-footer"><span role="status">{dragging?drop?`${drop.position==='inside'?'作为子项放入':drop.position==='before'?'放到前面':'放到后面'}：${index.nodes.get(drop.id)?.title}`:'拖到行中间成为子项，上下边缘调整顺序':moveMessage||(visibleTasks===match.size?`${match.size} 个事项`:`显示 ${visibleTasks} 行 · 匹配 ${match.size} 个事项`)}</span></footer>

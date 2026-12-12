@@ -1,0 +1,318 @@
+/* A title with nearby context and an optional trailing deadline. The old
+   column grid is no longer used, including in the virtualized outline. */
+.journal-style .workbench .outline-workspace .tree-page-header {
+ min-height:72px;
+ padding:19px 25px 10px;
+ gap:10px;
+}
+.journal-style .workbench .tree-page-header .actions .outline-search {height:32px;width:154px;flex-basis:154px}
+.journal-style .workbench .tree-page-header .actions button.secondary {min-height:32px;padding:4px 10px}
+.journal-style .workbench .outline-workspace .filter-controls {
+ align-items:center;
+ padding:4px 22px 12px;
+ gap:5px;
+}
+.journal-style .workbench .outline-workspace .filter-controls :is(button,select) {min-height:30px;border-radius:7px}
+.journal-style .workbench .outline-workspace .sort-control select {width:155px}
+.journal-style .workbench .outline-workspace .sort-control>svg {display:none}
+.journal-style .workbench .outline-workspace .layout-switch {display:flex;gap:2px;align-items:center;padding-right:0}
+.journal-style .workbench .outline-workspace .layout-switch button {padding:4px 8px;gap:4px;color:var(--text-secondary)}
+.journal-style .workbench .outline-workspace .layout-switch button[aria-pressed=true] {color:var(--text-action);background:var(--accent-soft)}
+.journal-style .application.workbench .outline-workspace .layout-switch .expand-tool {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ min-width:26px;
+ padding-inline:4px;
+}
+.journal-style .application.workbench .outline-workspace .layout-switch .expand-tool svg {display:block}
+.journal-style .workbench .outline-workspace .layout-switch .expand-tool span {display:none}
+.journal-style .workbench .outline-workspace .layout-switch button[aria-pressed]+.expand-tool {margin-left:4px}
+.journal-style .workbench .outline-workspace .filter-controls svg {width:17px;height:17px}
+.journal-style .workbench .outline-workspace .outline-scroll {padding-block:6px 12px;border-top:1px solid var(--line)}
+.journal-style .workbench .outline-workspace .outline-footer {padding-block:6px;min-height:30px}
+.journal-style .workbench .outline-scroll .task-line {
+ display:flex;
+ align-items:center;
+ gap:9px;
+ height:var(--outline-row-height);
+ min-height:var(--outline-row-height);
+ max-height:var(--outline-row-height);
+ contain-intrinsic-block-size:var(--outline-row-height);
+ border:0;
+ border-radius:7px;
+ font-size:var(--type-content);
+ color:var(--ink);
+}
+.journal-style .workbench .outline-scroll .task-line:not(.selected,.batch-selected,.timing,.drop-inside,:hover) {background:transparent;box-shadow:none}
+.journal-style .workbench .outline-scroll .task-line .tree-name {flex:1 1 auto;min-width:0;height:100%;min-height:0}
+.journal-style .workbench .task-line .tree-title {
+ display:flex;
+ align-items:center;
+ min-width:0;
+ gap:8px;
+ padding:0;
+}
+.journal-style .workbench .task-line .tree-title>.editable-value,
+.journal-style .workbench form.inline-creator.in-tree input.draft-name {
+ font-size:var(--type-content);
+ line-height:1.5;
+ letter-spacing:0;
+}
+.journal-style .workbench .task-line .tree-title>.editable-value {
+ flex:0 1 auto;
+ width:auto;
+ min-width:0;
+ max-width:100%;
+ padding-inline:0;
+ color:inherit;
+ text-align:left;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+}
+.journal-style .workbench .task-line .tree-title:has(.inline-editor)>:not(.inline-editor) {display:none}
+.journal-style .workbench .task-line .tree-title .inline-editor {flex:1 1 auto;min-width:0}
+.journal-style .workbench .task-line .tree-title .inline-editor input {font-size:var(--type-content)}
+.journal-style .workbench .task-line.item-group .tree-title>.editable-value,
+.journal-style .workbench .task-line.item-group .note-marker {color:var(--text-action);font-weight:600}
+.journal-style .workbench .task-line.item-task:not(.branch-row,.completed,.muted-row,.context-row) .tree-title>.editable-value {font-weight:400;color:var(--ink)}
+.journal-style .workbench .task-line .tree-title .project-marker,
+.journal-style .workbench .task-line .tree-name>.note-marker {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:0 0 16px;
+ width:16px;
+ margin:0;
+ color:var(--text-secondary);
+}
+.journal-style .workbench .task-line .tree-name .note-marker [data-symbol=group] {color:var(--text-action)}
+.journal-style .workbench .task-line :is(.note-marker,.project-marker) svg {height:17px;width:17px;flex-shrink:0}
+.journal-style .workbench .outline-scroll :is(.tree-name>input[type=checkbox],.draft-marker) {width:16px;height:16px}
+.journal-style .workbench .task-line .tree-chevron .branch-icon {width:15px;height:15px;display:block;color:inherit}
+.journal-style .workbench .outline-scroll .tree-guides {opacity:.3}
+.journal-style .workbench .task-line .tree-title :is(.row-timer,.level-marker,.flat-path,.filter-row-reason,.branch-count,.filter-path-context,.item-status,.tree-tags small,.row-tag),
+.journal-style .workbench .task-line :is(.line-times,.line-times .editable-value,.tree-deadline,.tree-deadline .editable-value,.overdue-label,.child-overdue) {
+ font-size:var(--type-meta);
+ font-weight:400;
+ line-height:1.45;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+.journal-style .workbench .task-line .tree-title>.branch-count,
+.journal-style .workbench .task-line .tree-title>.flat-path {margin-left:0;padding:0;color:var(--text-secondary);background:none}
+.journal-style .workbench .task-line .tree-title .tree-status {
+ display:inline-flex;
+ flex:0 1 auto;
+ align-items:center;
+ gap:4px;
+ padding:0;
+ min-width:0;
+ max-width:14em;
+ color:var(--text-secondary);
+}
+.journal-style .workbench .task-line .tree-title .tree-status[data-quiet] {display:none}
+.journal-style .workbench .task-line .tree-title .tree-status:has(.filter-path-context) {display:none!important}
+.journal-style .workbench .task-line.context-row .tree-title>.editable-value {color:var(--text-secondary);font-weight:500}
+.journal-style .workbench .task-line .tree-title .tree-status .item-status {
+ display:inline-flex;
+ align-items:center;
+ min-width:0;
+ gap:4px;
+ background:none;
+ padding:0;
+ color:var(--text-secondary);
+}
+.journal-style .workbench .task-line .tree-title .tree-status :is(.status-running,.status-progress) {color:var(--text-positive)}
+.journal-style .workbench .task-line .tree-title .item-status svg {width:15px;height:15px;flex:none}
+.journal-style .workbench .task-line .tree-title .item-status.status-group svg {display:none}
+.journal-style .workbench .task-line .tree-title .item-status>span {overflow:hidden;text-overflow:ellipsis}
+.journal-style .workbench .task-line .tree-title .tree-tags {
+ display:flex;
+ align-items:center;
+ flex:0 2 auto;
+ gap:4px;
+ padding:0;
+ min-width:0;
+ max-width:min(270px,40%);
+ color:var(--text-secondary);
+}
+.journal-style .workbench .task-line .tree-title .tree-tags .row-tag {
+ padding:1px 7px;
+ color:var(--text-secondary);
+ background:color-mix(in srgb,var(--text-secondary) 9%,transparent);
+ max-width:10em;
+ min-width:0;
+ border:0;
+ border-radius:6px;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ overflow:hidden;
+}
+.journal-style .workbench .task-line .tree-title .tree-tags .row-tag:is(:hover,:focus-visible) {
+ color:var(--text-action);
+ background:var(--accent-soft);
+}
+.journal-style .workbench .task-line .tree-title .tree-status+.tree-tags {margin-left:0}
+.journal-style .workbench .task-line .add-child {height:25px;width:25px}
+
+/* Keep a single deadline signal. A closed branch shows the matching hidden count. */
+.journal-style .workbench .task-line :is(.tree-deadline,.child-overdue) {
+ display:inline-flex;
+ align-items:center;
+ flex:none;
+ padding:0;
+ gap:4px;
+ margin:0;
+ width:auto;
+ min-width:0;
+}
+.journal-style .workbench .task-line .tree-deadline .editable-value {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ width:auto;
+ max-width:none;
+ min-width:26px;
+ gap:5px;
+ padding:2px 4px;
+ border-radius:5px;
+ opacity:1;
+ color:var(--text-secondary);
+}
+.journal-style .workbench .task-line :is(.tree-deadline,.child-overdue,.line-times) svg {width:16px;height:16px;flex:none}
+.journal-style .workbench .task-line :is(.tree-deadline.overdue .editable-value,.overdue-label,.child-overdue) {
+ color:var(--text-urgent);
+ background:transparent;
+ border:none;
+ padding:0;
+}
+.journal-style .workbench .task-line .tree-deadline .overdue-label {order:1}
+.journal-style .workbench .task-line .tree-deadline .editable-value:is(:focus-visible,:hover) {background:var(--surface-hover)}
+.journal-style .workbench .task-line .line-times {
+ display:none;
+ align-items:center;
+ gap:16px;
+ color:var(--text-secondary);
+ flex:none;
+}
+.journal-style .workbench .tree-page[data-time-details] .task-line .line-times:not(:empty) {display:flex}
+.journal-style .workbench .task-line .line-times :is(.tree-estimate,.tree-date,.tree-effort) {
+ display:inline-flex;
+ align-items:center;
+ gap:4px;
+ min-width:0;
+ padding:0;
+ width:auto;
+ color:inherit;
+ font:inherit;
+ white-space:nowrap;
+}
+.journal-style .workbench .task-line .line-times .editable-value {color:inherit;opacity:1;width:auto;padding-inline:1px}
+.journal-style .workbench .task-line .line-times .tree-effort small {font-size:inherit}
+.journal-style .workbench .task-line:not(.selected,:focus-within) .line-times :is(.tree-estimate,.tree-date):has(.empty-value) {display:none}
+.journal-style .workbench .task-line .tree-effort:empty,
+.journal-style .workbench .task-line .line-times:has(>.tree-effort:only-child:empty),
+.journal-style .workbench .task-line .tree-row-actions:not(:has(button)) {display:none!important}
+.journal-style .workbench .task-line .tree-row-actions {
+ flex:none;
+ display:flex;
+ gap:2px;
+ padding:0;
+ width:auto;
+ min-width:0;
+}
+.journal-style .workbench .task-line .tree-row-actions :is(.row-start,.today-choice) {
+ display:inline-grid;
+ place-items:center;
+ flex:none;
+ height:27px;
+ width:27px;
+ min-height:0;
+ padding:0;
+ color:var(--text-action);
+ border:0;
+ border-radius:7px;
+ background:transparent;
+ opacity:1;
+}
+.journal-style .workbench .task-line .tree-row-actions .today-choice[aria-pressed=true] {color:#d48b12}
+.journal-style .workbench .task-line .tree-row-actions :is(.row-start,.today-choice) svg {width:17px;height:17px}
+.journal-style .workbench .task-line .tree-row-actions button:enabled:is(:hover,:focus-visible) {background:var(--accent-soft)}
+.journal-style .workbench .task-line .tree-row-actions button:disabled {opacity:.4}
+@media (hover:hover) {
+ .journal-style .workbench .task-line:not(:hover,:focus-within,.selected) :is(.tree-deadline:not([data-dated]),.tree-row-actions .today-choice:not([aria-pressed=true]),.tree-row-actions .row-start:not(.active)) {opacity:0}
+ .journal-style .workbench .task-line :is(.tree-deadline,.tree-row-actions button) {transition:opacity var(--motion-feedback) var(--motion-ease),background-color var(--motion-feedback) var(--motion-ease)}
+}
+@container outline (max-width:990px) {
+ .journal-style .workbench .outline-workspace .sort-control>span {display:none}
+ .journal-style .workbench .task-line .tree-title {gap:6px}
+ .journal-style .workbench .task-line .line-times {gap:8px}
+ .journal-style .workbench .task-line .tree-title .tree-tags {display:flex!important;max-width:32%}
+ .journal-style .workbench .task-line .line-times :is(.tree-date,.tree-estimate) {display:inline-flex!important}
+ .journal-style .workbench .task-line .line-times .tree-estimate:has(.empty-value),
+ .journal-style .workbench .task-line .line-times .tree-date:has(.empty-value) {display:none!important}
+}
+@container outline (max-width:780px) {
+ .journal-style .workbench .task-line .tree-title .tree-status[data-state=progress] span>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .journal-style .workbench .task-line .tree-title .tree-tags {max-width:26%}
+ .journal-style .workbench .tree-page[data-time-details] .task-line .line-times .tree-estimate {display:none!important}
+ .journal-style .workbench .task-line .tree-title .tree-tags .row-tag {padding-inline:5px}
+ .journal-style .workbench .outline-workspace .layout-switch button {padding-inline:5px}
+ .journal-style .workbench .outline-workspace .filter-controls {gap:3px;padding-inline:14px}
+ .journal-style .workbench .outline-workspace .sort-control select {width:142px}
+}
+@container outline (max-width:610px) {
+ .journal-style .workbench .outline-workspace .tree-page-header {padding:13px 14px 6px;min-height:60px;flex-wrap:wrap}
+ .journal-style .workbench .outline-workspace .tree-page-header .actions {margin-left:auto}
+ .journal-style .workbench .outline-workspace .tree-page-header .actions .outline-search {width:150px;flex-basis:150px}
+ .journal-style .workbench .outline-workspace .tree-page-header h1>span {display:none}
+ .journal-style .workbench .outline-workspace .filter-controls {padding-block:5px;row-gap:3px}
+ .journal-style .workbench .outline-scroll .task-line {gap:3px}
+ .journal-style .workbench .task-line .tree-title {gap:4px}
+ .journal-style .workbench .task-line .tree-title .tree-tags,
+ .journal-style .workbench .task-line .tree-deadline:not([data-dated]),
+ .journal-style .workbench .task-line .line-times .tree-date {display:none!important}
+ .journal-style .workbench .task-line .line-times .tree-effort:not(:empty) {display:inline-flex!important}
+ .journal-style .workbench .task-line .tree-title .flat-path {max-width:28%}
+ .journal-style .workbench .task-line .tree-row-actions :is(.row-start,.today-choice) {width:23px}
+ .journal-style .workbench .task-line .tree-deadline[data-dated] {display:inline-flex!important}
+ .journal-style .workbench .task-line .tree-deadline .editable-value {gap:2px;padding:0}
+ .journal-style .workbench .task-line .tree-title .tree-status:not([data-quiet]) {display:inline-flex!important;max-width:6em}
+ .journal-style .workbench .task-line .tree-title .tree-status[data-quiet] {display:none}
+}
+@container outline (max-width:575px) {
+ .journal-style .workbench .outline-workspace .filter-controls .sort-control {
+  display:inline-flex;
+  position:relative;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  height:30px;
+  padding-inline:6px;
+  border-radius:7px;
+ }
+ .journal-style .workbench .outline-workspace .sort-control:is(:hover,:focus-within) {background:var(--surface-hover)}
+ .journal-style .workbench .outline-workspace .sort-control:has(:focus-visible) {outline:2px solid var(--text-action)}
+ .journal-style .workbench .outline-workspace .sort-control>svg {display:block;order:-1}
+ .journal-style .workbench .outline-workspace .sort-control>span {display:inline}
+ .journal-style .workbench .outline-workspace .sort-control select {
+  position:absolute;
+  inset:0;
+  width:100%;
+  min-width:0;
+  opacity:0;
+  cursor:pointer;
+ }
+}
+@container outline (max-width:490px) {
+ .journal-style .workbench .task-line .tree-title :is(.tree-status,.flat-path,.branch-count) {display:none!important}
+ .journal-style .workbench .task-line .tree-title .tree-status[data-state=progress]:not([data-quiet]) {display:inline-flex!important}
+ .journal-style .workbench .task-line .tree-title>.add-child {display:inline-flex;flex:0 0 22px;align-items:center;justify-content:center}
+ .journal-style .workbench .task-line .tree-deadline.overdue .overdue-label {position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+ .journal-style .workbench .task-line .tree-deadline.overdue .editable-value {font-weight:600}
+ .journal-style .application.workbench .outline-workspace .layout-switch .expand-tool {min-width:24px;padding-inline:3px}
+ .journal-style .workbench .outline-workspace .filter-controls {padding-inline:10px;gap:2px}
+ .journal-style .workbench .outline-workspace .filter-controls button {padding-inline:4px}
+}

@@ -130,7 +130,7 @@ else if(workspace) {
     let windowsUpdates:ReturnType<typeof windowsUpdateUI>|undefined;
     const refreshTray=()=>tray?.setContextMenu(Menu.buildFromTemplate([
       {label:'打开工作日志',click:show},{label:'显示屏边计时签',enabled:!!service.floatingTimerSnapshot().timers.length||!!service.floatingTimerSnapshot().rest,click:()=>floating.open()},{label:'快速记录',click:()=>capture.open()},{label:'先计时，结束后补充事项',click:()=>performTimer({type:'focus.start-unassigned'})},
-      ...timerMenu(service.snapshot(),performTimer),...breakMenu(service.snapshot(),performTimer),
+      ...timerMenu(service.snapshot(),performTimer,record=>service.sessionDisplayTitle(record)),...breakMenu(service.snapshot(),performTimer),
       {type:'separator'},...(windowsUpdates?[windowsUpdates.menuItem()]:[]),{label:'退出专注记',click:()=>app.quit()}
     ]));
     const reminders=new ReminderWindow(service,()=>changed(),icon,log,id=>{show();win?.webContents.send('journal:open-item',id);},showReceipt,reveal=>{if(reveal)show();},()=>floating?.sync(),()=>{show();win?.webContents.send('journal:open-inbox');});
@@ -147,8 +147,9 @@ else if(workspace) {
       changed:status=>{if(!win?.isDestroyed())win?.webContents.send('sync:changed',status);},journalChanged:changed});
     const trusted=(event:Electron.IpcMainInvokeEvent)=>{if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame)throw new Error('无效的应用请求。');};
     const nowDoing=new NowDoingStore(path.join(dataDir,'now-doing.json'));
+    service.setHandTitlesReader(()=>{try{return nowDoing.read();}catch{return null;}});
     ipcMain.handle('now-doing:read',event=>{trusted(event);return nowDoing.read();});
-    ipcMain.handle('now-doing:change',(event,action:NowDoingChange)=>{trusted(event);return nowDoing.change(action);});
+    ipcMain.handle('now-doing:change',(event,action:NowDoingChange)=>{trusted(event);const result=nowDoing.change(action);changed();return result;});
     const usage=new UsageStore(path.join(dataDir,'usage-records.json'),app.getVersion());
     service.setOperationRecorder((operation,entry,result)=>usage.record({operation,entry,result,version:app.getVersion()}));
     ipcMain.handle('usage:record',(event,value)=>{trusted(event);usage.record(value);});

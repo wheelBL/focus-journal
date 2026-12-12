@@ -1,3 +1,4 @@
+import {useHandStore} from './hand-session';
 import React,{useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {DrinkCoffee20Regular,Play20Filled} from '@fluentui/react-icons';
@@ -12,11 +13,11 @@ export function StopForBreak({sessionId}:{sessionId:string}){
 
 /** Portal reserves its own row above the workspace, so the timer is visible on every page. */
 export function BreakBar(){
- const {data,run,busy,navigate,receiptId}=useJournal(),rest=data.state.settings.rest;
+ const {data,run,busy,navigate,receiptId}=useJournal(),{session:hand}=useHandStore(data.dataPath),rest=data.state.settings.rest;
  const [target,setTarget]=useState<HTMLElement|null>(null);useEffect(()=>setTarget(document.getElementById('rest-workspace')),[]);
  if(!rest||!target||receiptId===rest.sessionId&&rest.phase==='offered')return null;
  const remaining=Math.max(0,Date.parse(data.state.settings.breakUntil??data.now)-Date.parse(data.now)),ready=rest.phase==='ready'||rest.phase==='running'&&remaining===0;
- const next=ready?breakContinuation(data.state):null;
+ const next=ready?breakContinuation(data.state,hand.list):null;
  const perform=(type:string)=>void run({type}).catch(()=>{});
  const choose=async()=>{await run({type:'break.stop'});navigate('projects');};
  return createPortal(<section className={`break-bar ${rest.phase}`} aria-label="休息与下一次专注">

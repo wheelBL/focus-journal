@@ -17,6 +17,9 @@ test('activity captures type conversion, links and reminder recurrence only on r
  assert.deepEqual(parseJournalBackup(s.exportJson()).activities,s.snapshot().state.activities);s.shutdown();
 });
 test('semantic events are bounded and failure classifications never inspect messages',()=>{
+ for(const type of ['work-day.choose','work-day.edit','work-rhythm.set','hand.start','hand.convert','session.next-action']){
+  assert.equal(semanticOperation({type,payload:{title:'personal text',nextAction:'next'}}),type);
+ }
  assert.equal(semanticOperation({type:'outline.patch',payload:{field:'title',value:'secret'}}),'item.rename');assert.equal(semanticOperation({type:'outline.patch',payload:{field:'dueAt',value:null}}),'item.deadline.clear');assert.equal(semanticOperation({type:'outline.patch',payload:{field:'itemType',value:'group'}}),'item.type.group');assert.equal(semanticOperation({type:'outline.patch',payload:{field:'private-secret',value:'private-secret'}}),'outline.patch');assert.equal(semanticOperation({type:'private-secret'}),'unknown.command');
  assert.equal(operationFailure(Object.assign(new Error('secret'),{code:'ENOSPC'})),'failed.storage');assert.equal(operationFailure(new Error('disk full validation conflict')),'failed');assert.equal(operationFailure(new AiError('connection','secret')),'failed.network');
  const store=new Store(),s=new JournalService(store,clock),id=create(s,'private title'),records:unknown[]=[];s.setOperationRecorder((operation,entry,result)=>records.push({operation,entry,result}));

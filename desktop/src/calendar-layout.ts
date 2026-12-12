@@ -62,7 +62,7 @@ export function calendarRange(state:JournalState,dates:string[],visible:Calendar
  if(!dates.length)return result;
  const reminders=visible.includes('reminder')?scheduledItems(state):[],events=visible.includes('event')?recurringEvents(state.tasks,dates[0],dates.at(-1)!):[];
  const completed=new Map<string,number>();for(const task of state.tasks)if(task.completedAt){const date=localDate(task.completedAt);completed.set(date,(completed.get(date)??0)+1);}
- const planIndex=visible.includes('plan')&&state.tasks.some(task=>task.workRhythm?.some(change=>!!change.rule?.time))?outlineIndex(state):null;
+ const planIndex=visible.includes('plan')&&state.tasks.some(task=>task.workRhythm?.some(change=>!!change.rule?.time)||task.workDays?.some(choice=>!!choice.time))?outlineIndex(state):null;
  const plannedDays=new Map<string,ReturnType<typeof workRows>>();
  for(const date of dates){
   const day=sessions.get(date)!,from=Date.parse(`${date}T00:00:00`),to=Date.parse(`${shiftDate(date,1)}T00:00:00`),dayReminders=reminders.filter(task=>localDate(reminderTime(task)!)===date);

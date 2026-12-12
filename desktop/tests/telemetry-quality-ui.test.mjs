@@ -1,6 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {appDom} from './app-dom.mjs';
+test('content menus record their own entry and do not count as task view options',async()=>{
+ const records=[],h=await appDom({usage:{record:async value=>records.push(value)}});
+ try{
+  h.service.execute({type:'outline.create',payload:{kind:'note',parentId:null,title:'测试笔记'}});
+  const id=h.add('测试提醒');
+  h.service.execute({type:'reminder.convert',payload:{id,at:new Date('2026-12-19T10:00').toISOString(),rule:null}});
+  await h.mount();
+  for(const name of ['笔记','提醒']){
+   await h.click(h.label(name));const trigger=h.label(name+'更多操作');
+   await h.click(trigger);await h.click(trigger);
+  }
+  assert.deepEqual(records.filter(r=>r.operation.startsWith('options.')).map(r=>r.entry),['notes.more','notes.more','reminders.more','reminders.more']);
+ }finally{await h.close();}
+});
+
 
 test('rename source survives blur, inspector and row actions, search never records content, and active navigation is a no-op',async()=>{
  const records=[],h=await appDom({usage:{record:async value=>records.push(value)}});h.service.setOperationRecorder((operation,entry,result)=>records.push({operation,entry,result}));
@@ -29,7 +44,7 @@ test('summary displays bounded failure labels and only exact release route infor
   {id:'one',at:'2026-10-31T00:00:00Z',operation:'item.rename',entry:'items.keyboard.rename',result:'failed.validation',version:'0.35.0'},
   {id:'two',at:'2026-10-31T00:00:00Z',operation:'item.rename',entry:'workspace',result:'failed',version:'0.34.0'}
  ]};const h=await appDom({usage:{snapshot:async()=>value,record:async()=>{},configure:async()=>value,clear:async()=>value,export:async()=>null}});
- try{await h.mount();await h.click(h.label('回顾'));await h.click(h.button('活动记录',h.query('[aria-label="回顾方式侧栏"]')));await h.input(h.label('记录类型'),'operations');const page=h.query('.activity-page').textContent;assert.match(page,/失败（未分类）/);assert.match(page,/修改名称 · 未分类 · 0\.34\.0/);assert.match(page,/修改名称 · 事项行快捷改名 · 0\.35\.0/);assert.match(page,/失败（校验）/);assert.match(page,/设计最少 2 步/);assert.match(page,/设计路线未知/);assert.match(page,/不是实际点击次数或耗时/);}finally{await h.close();}
+ try{await h.mount();await h.click(h.label('回顾'));await h.click(h.button('活动记录',h.query('[aria-label="回顾方式侧栏"]')));await h.input(h.label('记录类型'),'operations');const page=h.query('.activity-page').textContent;assert.match(page,/失败（未分类）/);assert.match(page,/修改名称 · 未分类 · 0\.34\.0/);assert.match(page,/修改名称 · 事项行快捷改名 · 0\.35\.0/);assert.match(page,/失败（校验）/);assert.match(page,/设计最少 2 步/);assert.match(page,/设计路线未知/);assert.match(page,/实际点击次数与耗时未采集/);assert.match(page,/最少动作数按对应版本的操作路径估算/);}finally{await h.close();}
 });
 
 test('search records pointer or Tab intent once, ignores focus restoration and key repeats',async()=>{

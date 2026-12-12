@@ -123,3 +123,20 @@ test('AI refreshes dependency previews after confirming an earlier suggestion',a
  let h:ReturnType<typeof setup>;h=setup(async()=>response([{type:'outline.patch',payload:{id:h.child,field:'title',value:'更新名称'}},{type:'dependency.chain',payload:{ids:[h.child,h.other]}}]));
  const state=await h.generate();assert.equal(state.phase,'done');const first=h.assistant.apply({runId:state.id,suggestionId:'1'});assert.equal(first.suggestions[0].state,'applied');assert.match(first.suggestions[1].after,/更新名称/);const next=h.assistant.apply({runId:state.id,suggestionId:'2'});assert.equal(next.suggestions[1].state,'applied');assert.equal(h.journal.snapshot().state.tasks.find(t=>t.id===h.other)?.dependencyPlan?.predecessors[0].id,h.child);
 });
+
+
+test('AI today proposal can be edited, explicitly applied and undone without changing rhythm',async()=>{
+ let h:ReturnType<typeof setup>;h=setup(async()=>response([{type:'work-day.choose',payload:{id:h.child,selected:true,minutes:30}}]));
+ const state=await h.generate();const edited=h.assistant.editSuggestion({runId:state.id,suggestionId:'1',values:{minutes:45}});assert.match(edited.suggestions[0].after,/45 分钟/);
+ const applied=h.assistant.apply({runId:state.id,suggestionId:'1'});assert.equal(applied.suggestions[0].state,'applied');assert.equal(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workDays?.[0]?.minutes,45);assert.equal(applied.suggestions[0].canUndo,true);
+ h.assistant.undoSuggestion({runId:state.id,suggestionId:'1'});assert.equal(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workDays?.length??0,0);
+});
+
+test('AI rhythm proposal refuses confirmation after midnight',async()=>{
+ let h:ReturnType<typeof setup>;h=setup(async()=>response([{type:'work-rhythm.set',payload:{id:h.child,rule:{weekdays:[1,3],minutes:30,time:null,until:null}}}]));const state=await h.generate();h.clock.advance(24*60*60*1000);const result=h.assistant.apply({runId:state.id,suggestionId:'1'});assert.match(result.suggestions[0].error??'',/变化/);assert.equal(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workRhythm,undefined);
+});
+
+
+test('AI weekly rhythm edit is previewed, applied and undone',async()=>{
+ let h:ReturnType<typeof setup>;h=setup(async()=>response([{type:'work-rhythm.set',payload:{id:h.child,rule:{weekdays:[1,3],minutes:30,time:null,until:null}}}]));const state=await h.generate();const edit=h.assistant.editSuggestion({runId:state.id,suggestionId:'1',values:{'rule.weekdays':'2,4','rule.minutes':45}});assert.match(edit.suggestions[0].after,/45 分钟/);const applied=h.assistant.apply({runId:state.id,suggestionId:'1'});assert.equal(applied.suggestions[0].state,'applied');assert.deepEqual(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workRhythm?.at(-1)?.rule?.weekdays,[2,4]);h.assistant.undoSuggestion({runId:state.id,suggestionId:'1'});assert.equal(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workRhythm?.length??0,0);
+});

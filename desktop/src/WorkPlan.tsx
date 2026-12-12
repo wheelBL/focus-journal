@@ -1,13 +1,15 @@
 import {useId,useMemo,useRef,useState} from 'react';
-import {Calendar20Regular,Play20Filled} from '@fluentui/react-icons';
-import {availableToPlan,planActualMs,rhythmOn,shorterRhythm,workPlanFor,workRows} from '../core/work-plan';
+import {ParallelStart} from './ParallelStart';
+import {Play20Filled,CheckmarkSquare20Regular} from '@fluentui/react-icons';
+import {symbols} from './TaskSymbols';
+import {availableToPlan,directActualMs,nextPlannedWorkDay,planActualMs,rhythmOn,shorterRhythm,workPlanFor,workRows} from '../core/work-plan';
 import {outlineIndex,type OutlineIndex} from '../core/outline';
 import {blockedReason} from '../core/item-state';
 import {latestEndedSession,localDate,sessionMsOnDate,shiftDate,type Task,type WorkRhythm} from '../core/types';
 import {useHandSession} from './hand-session';
 import {useItemActions} from './useItemActions';
-import {useDialogAction} from './useDialogAction';
-import {Button,Field,Modal,minuteText,useWorkspaceJournal} from './ui';
+export {WorkRhythmDialog} from './WorkScheduleDialog';
+import {Button,dateLabel,minuteText,timeText,useWorkspaceJournal} from './ui';
 import {useDisclosureMotion} from './motion';
 import './work-plan.css';
 
@@ -19,7 +21,7 @@ export function TodayChoice({task,compact=false}:{task:Task;compact?:boolean}) {
 export function TodayChoiceButton({task,today,compact,disabled,onChange}:{task:Task;today:string;compact?:boolean;disabled:boolean;onChange:(selected:boolean)=>void}) {
  const selected=!!workPlanFor(task,today),label=selected?'取消今天做':'今天做';
  return <button type="button" className={`today-choice ${compact?'compact':''}`} aria-pressed={selected} aria-label={`${label} ${task.title}`} title={label} disabled={disabled} onClick={event=>{event.stopPropagation();onChange(!selected);}}>
-  {compact?<Calendar20Regular aria-hidden="true"/>:label}
+  {compact?<symbols.today data-symbol="today" aria-hidden="true"/>:label}
  </button>;
 }
 
@@ -32,20 +34,51 @@ export function NextStep({task}:{task:Task}) {
 }
 
 export function TodayWorkPlan({rows,index}:{rows:ReturnType<typeof workRows>;index:OutlineIndex}) {
- const {data,dialog,run,busy,date}=useWorkspaceJournal();
+ const {data,dialog,run,busy,date,notify}=useWorkspaceJournal();
  const requestItemAction=useItemActions();
- const actuals=useMemo(()=>new Map(rows.map(({task})=>[task.id,planActualMs(data.state,task.id,date,index)])),[rows,data.state,date,index]);
+ const actuals=useMemo(()=>{
+  const planned=new Set(rows.map(row=>row.task.id));
+  return new Map(rows.map(({task})=>{
+  const total=planActualMs(data.state,task.id,date,index);
+  let parent=task.parentId;while(parent&&!planned.has(parent))parent=index.nodes.get(parent)?.parentId??null;
+  return [task.id,{total,child:Math.max(0,total-directActualMs(data.state,task.id,date,index)),parent}];
+ }));},[rows,data.state,date,index]);
  if(!rows.length)return null;
+ const switching=data.timers.some(timer=>!timer.paused);
+ const wrap=async(task:Task,closed:boolean)=>{
+  const result=await run({type:'work-day.edit',payload:{id:task.id,date,action:closed?'reopen':'close'}});
+  const next=nextPlannedWorkDay(task,shiftDate(date,1));
+  notify(closed?'今天可以继续了':'今天已收尾'+(next?' · 下次'+dateLabel(next.date):'，任务仍保留'),undefined,result.undoReceipt?{type:'history.undo',payload:{receipt:result.undoReceipt}}:undefined);
+ };
  return <section className="work-plan-panel" aria-label="今天做">
-  <h2>今天做</h2>
-  <ul className="work-plan-list">{rows.map(({task,minutes,time})=>{
-   const actual=actuals.get(task.id)??0;
-   const done=task.status==='done',reason=!done&&blockedReason(index,task.id),active=data.timers.find(timer=>timer.taskId===task.id);
-   return <li key={task.id} className={`work-plan-row today-plan-row${done?' is-complete':''}`}>
-    <input type="checkbox" checked={done} aria-label={`完成 ${task.title}`} disabled={busy} onChange={()=>void requestItemAction(task.id,done?'reopen':'done').catch(()=>{})}/>
-    <div className="work-plan-title"><button type="button" className="task-link" onClick={()=>dialog({type:'detail',id:task.id})}>{task.title}</button><NextStep task={task}/>{reason&&<small>{reason}</small>}</div>
-    <small className="work-plan-time">{time&&<time dateTime={time}>{new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} · </time>}{actual>0?`${minuteText(actual)} / `:''}{minutes} 分钟</small>
-    <div className="work-plan-actions" inert={done}><Button subtle disabled={busy||!!reason||!!active&&!active.paused} onClick={()=>void run(active?{type:'focus.resume',payload:{sessionId:active.sessionId}}:{type:'focus.start',payload:{taskId:task.id,skipEstimate:true}}).catch(()=>{})}><Play20Filled/>{active?.paused?'继续':active?'计时中':'开始'}</Button><TodayChoice task={task} compact/></div>
+  <h2><CheckmarkSquare20Regular aria-hidden="true"/>今天做</h2>
+  <ul className="work-plan-list">{rows.map(({task,minutes,time,closed,custom})=>{
+   const {total,child,parent}=actuals.get(task.id)!;
+   const done=task.status==='done',routine=!!rhythmOn(task,date)&&!done;
+   const reason=!done&&blockedReason(index,task.id);
+   const waiting=task.dependencyPlan?.predecessors.map(edge=>index.nodes.get(edge.id)?.record as Task|undefined).find(t=>t&&t.status!=='done');
+   const command={type:'focus.start',payload:{taskId:task.id,skipEstimate:true}};
+   const showEditor=()=>dialog({type:'work-rhythm',initialDate:date,id:task.id});
+   const achieved=total>=minutes*60000;
+   const wrapLabel=closed?'继续今天的安排':'今天到这里';
+   return <li key={task.id} className={'work-plan-row today-plan-row'+(parent?' planned-child':'')+(done||closed?' is-complete':'')}>
+    {routine?<span role="img" aria-label={closed?'今天已收尾':achieved?'已达到今日时长':'已做 '+minuteText(total)}
+      className={'work-day-ring'+(achieved?' achieved':'')} style={{'--portion':Math.min(1,total/(minutes*60000))*360+'deg'} as React.CSSProperties}
+      ><span>{closed?'✓':''}</span></span>:
+     <input type="checkbox" checked={done} aria-label={'完成 '+task.title} disabled={busy} onChange={()=>void requestItemAction(task.id,done?'reopen':'done').catch(()=>{})}/>}
+    <div className="work-plan-title"><button type="button" title={parent?'属于 '+index.nodes.get(parent)?.title:task.title} className="task-link" onClick={()=>dialog({type:'detail',id:task.id})}>{task.title}</button>
+     {waiting&&!closed?<small className="work-wait">等「{waiting.title}」完成后再开始，也可提前做</small>:<NextStep task={task}/>}
+     {reason&&<small>{reason}</small>}
+    </div>
+    <button type="button" className="work-plan-time day-slot-link" disabled={done} aria-label={'调整当天安排 '+task.title} title="修改这一次的时长或时间" onClick={showEditor}>
+     {closed?'今天已收尾':<>{time&&<time dateTime={time}>{timeText(time)} · </time>}{total>0?minuteText(total)+' / ':''}{minutes} 分钟</>}
+     {(child>0||routine||custom)&&<small>{[child>0?'含子项 '+minuteText(child):'',custom?'仅本次':routine?achieved?'今日已达成':'每周安排':''].filter(Boolean).join(' · ')}</small>}
+    </button>
+    <div className="work-plan-actions" inert={done}>
+     {!closed&&<><Button subtle className="action-start" title={switching?'切换计时到这项任务':'开始计时'} aria-label={(switching?'切换到 ':'开始 ')+task.title} disabled={busy||!!reason} onClick={()=>void run(command).catch(()=>{})}><Play20Filled/><span>{switching?'切换':'开始'}</span></Button>
+     {switching&&<ParallelStart command={command} disabled={!!reason} label={'并行计时 '+task.title}/>}</>}
+     {routine?<Button subtle className="day-wrap" aria-label={wrapLabel+' '+task.title} disabled={busy} onClick={()=>void wrap(task,closed).catch(()=>{})}>{wrapLabel}</Button>:<TodayChoice task={task} compact/>}
+    </div>
    </li>;
   })}</ul>
  </section>;
@@ -89,7 +122,7 @@ export function Yesterday({index}:{index:OutlineIndex}) {
   <div id={id} ref={panel} className="yesterday-content" inert={!open} hidden={!present}><ul className="work-plan-list">{outcome.map(item=>{
    const label=item.task?.title??hand.list?.entries.find(entry=>entry.id===item.handId)?.text??hand.list?.formerTitles?.find(entry=>entry.id===item.handId)?.text??(item.handId?'手头记录':'未关联事项');
    const available=item.task&&availableToPlan(item.task,index),already=!!item.task&&!!workPlanFor(item.task,date);
-   return <li key={item.id} className="work-plan-row"><div>{item.task?<button type="button" className="task-link" onClick={()=>dialog({type:'detail',id:item.task!.id})}>{label}</button>:<strong>{label}</strong>}<small>{item.completed?'已完成':item.ms>0?minuteText(item.ms):'暂无记录'}</small></div>
+   return <li key={item.id} className="work-plan-row"><div>{item.task?<button type="button" className="task-link" onClick={()=>dialog({type:'detail',id:item.task!.id})}>{label}</button>:<strong>{label}</strong>}<small>{item.completed?'已完成':item.ms>0?minuteText(item.ms):'暂无记录'}</small>{item.task&&!item.completed&&<NextStep task={item.task}/>}</div>
     {available&&<div className="actions"><Button subtle aria-pressed={already} aria-disabled={busy} onClick={()=>{if(!busy)void run({type:'work-day.choose',payload:{id:item.task!.id,selected:!already}}).catch(()=>{});}}>{already?'取消今天做':'排到今天'}</Button><Button subtle onClick={()=>dialog({type:'manual',taskId:item.task!.id,initialDate:yesterday})}>补记</Button></div>}
    </li>;
   })}</ul></div>
@@ -99,38 +132,6 @@ export function Yesterday({index}:{index:OutlineIndex}) {
 export function WorkRhythmEntry({task}:{task:Task}) {
  const {data,dialog}=useWorkspaceJournal(),rule=rhythmOn(task,localDate(data.now));
  return <Button subtle onClick={()=>dialog({type:'work-rhythm',id:task.id})}>{rule?`每周 ${rule.weekdays.length} 次 · 每次 ${rule.minutes} 分钟`:'安排时间'}</Button>;
-}
-
-export function WorkRhythmDialog({id}:{id:string}) {
- const {data,run,dialog,notify}=useWorkspaceJournal(),task=data.state.tasks.find(item=>item.id===id);
- const today=localDate(data.now),prior=task?rhythmOn(task,today):null;
- const [weekdays,setWeekdays]=useState(prior?.weekdays??[1,3,5]);
- const [minutes,setMinutes]=useState(String(prior?.minutes??data.state.settings.targetMinutes));
- const [time,setTime]=useState(prior?.time??'');
- const [until,setUntil]=useState(prior?.until??'');
- const {perform,dismiss,saving,error}=useDialogAction();
- const close=()=>dismiss(()=>dialog(null));
- const save=async(rule:WorkRhythm|null)=>{
-  if(await perform(()=>run({type:'work-rhythm.set',payload:{id,rule}}))){dialog(null);notify(rule?'已安排以后要做的日子':'已停止后续安排');}
- };
- return <Modal title="安排时间" onClose={close} busy={saving}>
-  <form onSubmit={event=>{event.preventDefault();void save({weekdays,minutes:Number(minutes),time:time||null,until:until||null});}}>
-   <fieldset disabled={saving} className="dialog-fields">
-    <p className="dialog-task-title">{task?.title}</p>
-    <div className="work-weekdays" role="group" aria-label="每周哪几天">{[[1,'一'],[2,'二'],[3,'三'],[4,'四'],[5,'五'],[6,'六'],[0,'日']].map(([value,label])=>{
-     const day=Number(value),selected=weekdays.includes(day);
-     return <Button type="button" primary={selected} key={day} aria-label={`周${label}`} aria-pressed={selected} onClick={()=>setWeekdays(days=>selected?days.filter(d=>d!==day):[...days,day])}>周{label}</Button>;
-    })}</div>
-    <Field label="每次几分钟"><input aria-label="每次几分钟" required type="number" min="1" max="720" value={minutes} onChange={event=>setMinutes(event.target.value)}/></Field>
-    <details open={prior?.time||prior?.until?true:undefined}>
-     <summary>固定时刻或结束日期</summary>
-     <div className="form-grid"><Field label="固定开始时刻"><input aria-label="固定开始时刻" type="time" value={time} onChange={event=>setTime(event.target.value)}/></Field><Field label="安排到哪一天"><input aria-label="安排到哪一天" type="date" min={today} value={until} onChange={event=>setUntil(event.target.value)}/></Field></div>
-    </details>
-    {error&&<p role="alert" className="form-error">{error}</p>}
-   </fieldset>
-   <footer className="modal-actions">{prior&&<Button type="button" subtle disabled={saving} onClick={()=>void save(null)}>停止后续安排</Button>}<Button type="submit" primary disabled={saving||!weekdays.length||!minutes}>保存安排</Button></footer>
-  </form>
- </Modal>;
 }
 
 export function RhythmSuggestion({task}:{task:Task}){

@@ -16,7 +16,7 @@ export function DailyFocusPanel({index,date}:{index:OutlineIndex;date:string}){
  const ordered=useMemo(()=>itemSorter(index,'smart',data.now,false)(items.map(t=>index.nodes.get(t.id)!)),[index,data.now,items]);
  const presentations=useMemo(()=>items.length?itemPresentations(index,data.timers,data.now):null,[index,data.now,data.timers,items]);
  const quiet=(p:Promise<unknown>)=>void p.catch(()=>{});
- return <section className="today-focus-list" aria-label="当前重点清单">
+ return <section className="today-focus-list" aria-label="星标清单">
   <header className="daily-focus-summary"><strong>{items.length?`当前 ${items.length} 件重点`:'选择近期要推进的事项'}</strong>{open.length>0&&<span>{open.length} 件待推进</span>}</header>
   {ordered.map(node=>{
    const task=node.record as typeof open[number],timer=data.timers.find(t=>t.taskId===task.id),blocked=blockedReason(index,task.id);

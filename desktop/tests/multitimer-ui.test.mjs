@@ -33,24 +33,25 @@ test('full app concurrent timers keep tree, Today, dock and summaries synchroniz
  const a=create('写作'),b=create('阅读'),c=create('练习',null);const root=createRoot(query('#root'));
  await action(()=>root.render(React.createElement(App)));
  try{
-  await t.test('tree starts a second timer with a nonblocking reminder and keeps both rows active',async()=>{
+  await t.test('tree defaults to one running timer and explicit parallel keeps both running',async()=>{
    await click(label('任务'));await click(label('开始写作'));clock.advance(10000);await click(label('开始阅读'));
    assert.equal(service.snapshot().timers.length,2);assert.equal(document.querySelectorAll('.outline-row.timing').length,2);
-   assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);assert.equal(label('开始练习').disabled,false);
-   await click(label('暂停写作'));assert.equal(service.snapshot().timers.length,2);await click(label('恢复写作'));
+   assert.ok(service.snapshot().timers.find(t=>t.taskId===a).paused);assert.ok(!service.snapshot().timers.find(t=>t.taskId===b).paused);assert.equal(label('开始练习').disabled,false);
+   await click(label('恢复写作'));assert.ok(service.snapshot().timers.find(t=>t.taskId===b).paused);
+   await click(label('阅读',query('[role=tree]')));await click(label('并行计时 阅读',query('.task-inspector')));assert.equal(service.snapshot().timers.filter(t=>!t.paused).length,2);
   });
   await t.test('inspector pause and stop affect its own timer and summary cannot start rest over another running timer',async()=>{
    await click(label('阅读',query('[role=tree]')));await click(button('暂停',query('.task-inspector')));
    const before=service.snapshot().timers.find(t=>t.taskId===b).durationMs;clock.advance(10000);
    assert.equal(service.snapshot().timers.find(t=>t.taskId===b).durationMs,before);assert.equal(service.snapshot().timers.find(t=>t.taskId===a).durationMs,20000);
-   await click(label('恢复阅读'));assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);
+   await click(label('并行计时 阅读',query('.task-inspector')));assert.equal(service.snapshot().timers.filter(t=>!t.paused).length,2);
    clock.advance(5000);await click(button('结束本次',query('.task-inspector')));assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);
    await click(button('查看小结',label('刚结束的计时')));assert.equal(button('保存并休息 5 分钟',label('结束本次后')).disabled,true);assert.match(label('结束本次后').textContent,/还有 1 个计时器在运行/);await click(button('稍后填写'));
   });
   await t.test('Today preserves the timeline and controls each active card independently',async()=>{
-   await click(label('开始阅读'));await click(label('今日'));
-   assert.ok(card('写作'));assert.ok(card('阅读'));assert.equal(document.querySelectorAll('.parallel-hint').length,1);
-   await click(button('暂停',card('写作')));assert.ok(service.snapshot().timers.find(t=>t.taskId===a).paused);assert.equal(document.querySelectorAll('.parallel-hint').length,0);
+   await click(label('并行计时 阅读',query('.task-inspector')));await click(label('今日'));
+   assert.equal(query('.secondary-session .task-link').textContent,'写作');assert.ok(card('阅读'));assert.equal(document.querySelectorAll('.parallel-hint').length,1);
+   await click(label('暂停 写作',query('.secondary-session')));assert.ok(service.snapshot().timers.find(t=>t.taskId===a).paused);assert.equal(document.querySelectorAll('.parallel-hint').length,0);
    clock.advance(5000);await click(button('结束并完成任务',card('阅读')));assert.equal(service.snapshot().state.tasks.find(t=>t.id===b).status,'done');assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);
    assert.equal(document.querySelector('dialog'),null);assert.ok(card('写作'));assert.ok(document.querySelector('.session-entry'));
    await click(button('恢复专注',card('写作')));
@@ -58,13 +59,18 @@ test('full app concurrent timers keep tree, Today, dock and summaries synchroniz
   await t.test('an unestimated item can start another timer; the expandable dock controls its own entries',async()=>{
    // Selecting another pending task while a timer is running exposes the normal estimate flow.
    await click(label('任务'));await click(label('今天做 练习'));await click(label('今日'));
-   await click(button('开始',label('今天做')));assert.equal(service.snapshot().state.tasks.find(t=>t.id===c).estimateMinutes,null);
-   assert.equal(service.snapshot().timers.length,2);assert.match(query('.toast[role=status]').textContent,/每次只做一件事情/);
+   await click(label('并行计时 练习',label('今天做')));assert.equal(service.snapshot().state.tasks.find(t=>t.id===c).estimateMinutes,null);
+   assert.equal(service.snapshot().timers.length,2);assert.equal(service.snapshot().timers.filter(t=>!t.paused).length,2);
    await click(label('日历'));await click(label('管理所有计时器'));assert.equal(document.querySelectorAll('.dock-timer-row').length,2);
    await click(label('暂停练习计时'));assert.ok(service.snapshot().timers.find(t=>t.taskId===c).paused);assert.ok(!service.snapshot().timers.find(t=>t.taskId===a).paused);
-   await click(label('恢复练习计时'));clock.advance(5000);await click(label('结束练习计时'));assert.equal(document.querySelector('dialog'),null);
+   await click(label('并行计时 练习',label('所有计时器')));clock.advance(5000);await click(label('结束练习计时'));assert.equal(document.querySelector('dialog'),null);
    assert.deepEqual(service.snapshot().timers.map(t=>t.taskId),[a]);const guide=query('.calendar-guide details');await click(query('summary',guide));assert.equal(guide.open,true);assert.match(guide.textContent,/仅真实重叠的时段并排显示，并行投入分别累计/);
    await click(label('结束写作计时'));assert.equal(document.querySelector('dialog'),null);assert.equal(service.snapshot().timers.length,0);assert.equal(document.querySelectorAll('.timer-dock').length,0);
+   const receipt=label('刚结束的计时');assert.equal([...receipt.querySelectorAll('button')].filter(b=>b.textContent.trim()==='暂不休息').length,0);
+   const draft=label('顺手记一句下次从哪开始',receipt);await action(()=>{const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(draft,'下次核对结尾');draft.dispatchEvent(new window.Event('input',{bubbles:true}));});
+   await click(button('收起',receipt));assert.equal(service.snapshot().state.settings.rest,null);assert.equal(document.querySelector('.break-bar.offered'),null);
+   await click(label('今日'));await click(label('日历'));assert.equal(document.querySelector('.break-bar.offered'),null);
+   assert.match([...Object.values(window.localStorage)].join(''),/下次核对结尾/);
   });
   await t.test('recovered sessions are visible individually and preserving records across page switches',async()=>{
    service.execute({type:'focus.start',payload:{taskId:a}});service.execute({type:'focus.start',payload:{taskId:c}});clock.advance(5000);service.suspend();await action(()=>changed());

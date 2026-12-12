@@ -1,0 +1,262 @@
+/* One navigation column. Rows use a shared optical axis, with the first
+   16px reserved for a group disclosure even on rows without children. */
+.journal-style .application.workbench .sidebar {
+ --side-icon:20px;
+ --side-indent:16px;
+ --side-gap:8px;
+ --side-row:33px;
+ --side-subicon:16px;
+ --side-tool:32px;
+ --side-scroll:color-mix(in srgb,var(--text-secondary) 35%,transparent);
+ gap:8px;
+}
+.journal-style .application.workbench .sidebar :is(.top-navigation .nav-item,.context-nav button:not(.group-chevron),.sidebar-bottom .nav-item) {
+ display:flex;
+ align-items:center;
+ justify-content:flex-start;
+ gap:var(--side-gap);
+ height:var(--side-row);
+ min-height:var(--side-row);
+ min-width:0;
+ padding:0 8px 0 var(--side-indent);
+ flex-shrink:0;
+ font-family:inherit;
+ font-size:var(--type-control);
+ font-weight:400;
+ line-height:1.45;
+ letter-spacing:0;
+ text-align:left;
+ border-radius:7px;
+}
+.journal-style .application.workbench .sidebar :is(.nav-item,.context-nav button)>span:not(.ai-nav-running) {
+ font:inherit;
+ letter-spacing:inherit;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+}
+.journal-style .application.workbench .sidebar :is(.nav-item,.context-nav button).selected {
+ font-weight:500;
+ background:var(--shell-selected);
+ color:var(--text-action);
+}
+.journal-style .application.workbench .sidebar :is(.nav-item,.context-nav button:not(.group-chevron),.appearance-quick label,.sidebar-icon-action,.top-search)>svg {
+ display:block;
+ flex:none;
+ width:var(--side-icon);
+ height:var(--side-icon);
+ font-size:var(--side-icon);
+}
+.journal-style .application.workbench .sidebar :is(.nav-count,.task-view-nav small) {
+ font-size:var(--type-meta);
+ margin-left:auto;
+ min-width:20px;
+ line-height:20px;
+ text-align:center;
+}
+.journal-style .application.workbench .sidebar .top-search {
+ padding-inline:calc(var(--side-indent) - 1px) 6px;
+ gap:var(--side-gap);
+}
+.journal-style .application.workbench .sidebar .top-navigation .nav-item {width:100%}
+.journal-style .application.workbench .sidebar .sidebar-content {
+ flex:1;
+ min-height:0;
+ padding-top:0;
+ overflow:auto;
+ scrollbar-gutter:auto;
+ scrollbar-width:thin;
+ scrollbar-color:var(--side-scroll) transparent;
+ overscroll-behavior:contain;
+}
+.journal-style .application.workbench .sidebar #workspace-sidebar:not([hidden]):has(.shared-content-groups) {
+ display:flex;
+ flex-direction:column;
+ height:100%;
+}
+.journal-style .application.workbench .sidebar .context-nav {
+ gap:1px;
+ flex:none;
+}
+.journal-style .application.workbench .sidebar .task-view-nav button[hidden] {display:none}
+.journal-style .application.workbench .sidebar :is(.task-view-heading,.group-section-heading) {
+ display:flex;
+ flex:none;
+ align-items:center;
+ justify-content:space-between;
+ margin:0 0 3px;
+ height:28px;
+}
+.journal-style .application.workbench .sidebar :is(.task-view-heading,.group-section-heading) h2 {
+ margin:0;
+ padding:0;
+ font-size:var(--type-meta);
+ font-weight:600;
+ color:var(--text-secondary);
+}
+.journal-style .application.workbench .sidebar .task-view-heading h2 {padding-left:var(--side-indent)}
+.journal-style .application.workbench .sidebar :is(.task-view-heading,.group-section-heading,.group-scope-summary) button {
+ display:inline-flex;
+ justify-content:center;
+ align-items:center;
+ min-height:28px;
+ gap:3px;
+ padding:0 5px;
+ border:0;
+ background:transparent;
+ border-radius:6px;
+ color:var(--text-secondary);
+ font:inherit;
+ font-size:var(--type-meta);
+}
+.journal-style .application.workbench .sidebar :is(.task-view-heading,.group-section-heading,.group-scope-summary) button:hover {background:var(--shell-hover);color:var(--shell-ink)}
+.journal-style .application.workbench .sidebar :is(.task-view-heading,.group-section-heading,.group-chevron) svg {
+ width:var(--side-subicon);
+ height:var(--side-subicon);
+ flex:none;
+}
+.journal-style .application.workbench .sidebar .task-view-heading button svg {transform:rotate(90deg);transition:transform var(--motion-feedback) var(--motion-ease)}
+.journal-style .application.workbench .sidebar .task-view-heading button[aria-expanded=true] svg {transform:rotate(-90deg)}
+.journal-style .application.workbench .sidebar .group-section-heading .group-section-toggle {
+ width:100%;
+ justify-content:flex-start;
+ gap:0;
+ padding:0;
+}
+.journal-style .application.workbench .sidebar .group-section-heading .group-section-add {width:28px}
+.journal-style .application.workbench .sidebar .group-scope-summary {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ margin-left:var(--side-indent);
+ font-size:var(--type-meta);
+}
+.group-scope-summary>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-scope-summary>button {flex:none}
+
+/* Use the actual free space under views. When there isn't room for at
+   least a few groups, the entire context scrolls as one continuous list. */
+.journal-style .application.workbench .sidebar .shared-content-groups {
+ container:side-groups / size;
+ flex:1 1 0;
+ min-height:0;
+ display:flex;
+ flex-direction:column;
+}
+.journal-style .application.workbench .sidebar .task-view-nav+.shared-content-groups {margin-top:10px}
+.shared-group-body {flex:none;min-height:0}
+.shared-group-list {min-inline-size:0}
+@container side-groups (min-height:165px) {
+ .journal-style .application.workbench .sidebar .shared-group-body:not([hidden]),
+ .journal-style .application.workbench .sidebar .shared-group-body .context-nav {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  flex:0 1 auto;
+ }
+ .shared-group-list {
+  min-height:0;
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:var(--side-scroll) transparent;
+  overscroll-behavior:contain;
+ }
+ .shared-group-create {flex:none}
+}
+.journal-style .application.workbench .sidebar .shared-group-row .group-chevron {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ width:var(--side-indent);
+ min-width:var(--side-indent);
+ flex:0 0 var(--side-indent);
+ color:var(--text-secondary);
+ min-height:var(--side-row);
+ height:var(--side-row);
+ padding:0;
+}
+.journal-style .application.workbench .sidebar .context-nav .shared-group-row>button:last-child {
+ flex:1;
+ min-width:0;
+ padding-left:0;
+}
+.journal-style .application.workbench .sidebar .context-nav .shared-group-row:has(.selected) {
+ background:var(--shell-selected);
+ border-radius:7px;
+}
+.journal-style .application.workbench .sidebar .shared-group-row button.selected {background:transparent}
+
+/* Two rows of tools. A native select keeps theme switching keyboard-accessible. */
+.journal-style .application.workbench .sidebar .sidebar-bottom {
+ flex:none;
+ width:100%;
+ container:side-tools / inline-size;
+ padding-top:7px;
+ margin-top:0;
+ display:flex;
+ flex-direction:column;
+ gap:2px;
+ position:relative;
+}
+.journal-style .workbench .sidebar-bottom :is(.sidebar-quick-actions,.sidebar-app-actions) {display:flex;align-items:center;gap:2px}
+.journal-style .application.workbench .sidebar .sidebar-bottom .nav-item {
+ color:var(--shell-ink);
+ width:auto;
+ flex:1;
+}
+.journal-style .application.workbench .sidebar .sidebar-bottom .sync-shortcut {padding:0;border:0}
+.journal-style .application.workbench .sidebar .sidebar-bottom .sync-shortcut .nav-item {padding-left:7px;flex:none}
+.journal-style .application.workbench .sidebar .sidebar-bottom .sync-shortcut:is([data-phase=error],[data-phase=conflict],[data-phase=unavailable]) .nav-item {color:var(--text-urgent)}
+.journal-style .application.workbench .sidebar .sidebar-bottom :is(.sidebar-icon-action,.appearance-quick label,.nav-item.quit-control) {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ height:var(--side-row);
+ min-height:var(--side-row);
+ width:var(--side-tool);
+ min-width:var(--side-tool);
+ flex:0 0 var(--side-tool);
+ padding:0;
+ gap:0;
+ border:0;
+ border-radius:7px;
+ color:var(--text-secondary);
+ background:transparent;
+}
+.journal-style .application.workbench .sidebar .sidebar-bottom .nav-item.quit-control {margin-left:4px}
+.journal-style .application.workbench .sidebar .sidebar-bottom .quit-control span {display:none}
+.journal-style .application.workbench .sidebar .sidebar-bottom :is(.sidebar-icon-action,.appearance-quick label,.nav-item):hover {background:var(--shell-hover)}
+.journal-style .application.workbench .sidebar .sidebar-bottom .nav-item.quit-control:hover {color:var(--text-urgent)}
+.journal-style .application.workbench .sidebar .sidebar-bottom .appearance-quick label {position:relative}
+.appearance-quick label:has(:focus-visible) {outline:2px solid var(--text-action);outline-offset:-2px}
+.appearance-quick select {position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;font-size:var(--type-control)}
+.appearance-quick p {position:absolute;bottom:100%;inset-inline:0;padding:8px;margin:0;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text-urgent);font-size:var(--type-meta)}
+.journal-style .application.workbench .sidebar .sidebar-quick-actions button[aria-label="AI 助手"] {position:relative}
+.journal-style .application.workbench .sidebar .ai-nav-running {position:absolute;top:5px;left:calc(var(--side-indent) + 14px)}
+@media(max-width:1150px) {
+ .journal-style .application.workbench .sidebar {--side-indent:14px;--side-gap:6px;--side-tool:28px}
+}
+@container side-tools (max-width:180px) {
+ .journal-style .application.workbench .sidebar .sidebar-bottom .sidebar-quick-actions .nav-item,
+ .journal-style .application.workbench .sidebar .sidebar-bottom .sidebar-app-actions .nav-item:not(.quit-control) {padding-right:0}
+ .journal-style .application.workbench .sidebar .sidebar-bottom .sync-shortcut button.nav-item {padding-inline:2px 4px}
+ .journal-style .application.workbench .sidebar .sidebar-app-actions {gap:1px}
+}
+@container side-tools (max-width:155px) {
+ .journal-style .application.workbench .sidebar .sidebar-app-actions {justify-content:space-around}
+ .journal-style .application.workbench .sidebar .sidebar-app-actions button[aria-label="设置"] {padding:0;justify-content:center;flex:0 0 var(--side-tool)}
+ .journal-style .application.workbench .sidebar .sidebar-app-actions button[aria-label="设置"] span {display:none}
+ .journal-style .application.workbench .sidebar .sidebar-bottom .sidebar-quick-actions button.nav-item {padding-inline:4px;gap:4px}
+ .journal-style .application.workbench .sidebar .sidebar-bottom:has(.sync-shortcut[data-phase=working]) .sidebar-quick-actions .sync-shortcut button.nav-item {padding-inline:0}
+ .journal-style .application.workbench .sidebar .sidebar-bottom .sync-shortcut[data-phase=working] .nav-item svg {display:none}
+ .journal-style .application.workbench .sidebar .sidebar-bottom .ai-nav-running {left:19px}
+}
+@media(max-height:760px) {
+ .journal-style .application.workbench .sidebar {--side-row:30px;gap:5px}
+ .journal-style .application.workbench .sidebar .top-navigation .nav-item:is(:nth-child(3),:nth-child(6)) {margin-top:4px}
+ .journal-style .application.workbench .sidebar .task-view-nav+.shared-content-groups {margin-top:5px}
+}
+@media(prefers-reduced-motion:reduce) {
+ .journal-style .application.workbench .sidebar .task-view-heading button svg {transition:none}
+}
+:root[data-motion=reduce] .journal-style .application.workbench .sidebar .task-view-heading button svg {transition:none}

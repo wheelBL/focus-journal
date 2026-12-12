@@ -55,9 +55,9 @@ test('Today keeps the manual working list and single first choice separate from 
   await h.click(h.button('写当前方案',panel()));
   await h.input(h.label('修改正在做的记录',panel()),'继续写方案');await h.click(h.button('保存',panel()));
   assert.equal(h.label('先做 继续写方案',panel()).getAttribute('aria-pressed'),'true');
-  await h.click(h.label('前一天或上一周期'));
+  await h.click(h.label('前一天'));
   assert.equal(document.querySelector('.now-doing'),null);
-  await h.click(h.label('后一天或下一周期'));
+  await h.click(h.label('后一天'));
   await h.click(h.label('移出 继续写方案',panel()));
   assert.equal(panel().querySelectorAll('li').length,1);
   assert.deepEqual(JSON.parse(readFileSync(storeFile,'utf8')),new NowDoingStore(storeFile).read());
@@ -72,16 +72,23 @@ test('Today prioritizes running, paused and unassigned timers, preserving an ind
   await h.mount();const panel=h.query('.now-doing'),execution=()=>h.query('.today-now');
   const before=(a,b)=>!!(a.compareDocumentPosition(b)&window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(h.query('h2',panel).textContent,'手头在做');
-  assert.ok(before(panel,execution()));
+  assert.ok(before(execution(),panel),'空白日先给可继续任务，空的手头输入框在后');
+  assert.ok(execution().matches('.today-next'));
+  assert.ok(h.query('header .today-capture textarea'));
   const input=h.label('现在正在做什么',panel);
   await h.input(input,'手头的等待');await h.click(h.button('添加',panel));await h.click(h.label('先做 手头的等待',panel));
+  assert.equal(document.querySelector('.today-next'),null,'有手头条目就不展示推荐');
+  await h.click(h.button('看看其他可继续的任务'));assert.ok(before(panel,execution()));
+  await h.click(h.button('收起其他任务'));assert.equal(document.querySelector('.today-next'),null);
   await h.input(input,'尚未提交的手记');
   const timer=(type,taskId)=>h.command({type,payload:{taskId,skipEstimate:true}});
   await timer('focus.start',a);assert.ok(before(execution(),panel));
   assert.equal(h.query('.today-page header').nextElementSibling.firstElementChild,execution());
   await timer('focus.pause',a);assert.match(execution().querySelector('h2').textContent,/暂停/);
   await timer('focus.start',b);assert.match(h.query('.today-timer').textContent,/另一项任务/);
-  assert.equal(execution().querySelectorAll('.today-timer').length,2);
+  assert.equal(execution().querySelectorAll('.today-timer').length,1);
+  assert.match(h.query('.secondary-session',execution()).textContent,/第一项任务.*已暂停/);
+  assert.ok(h.label('恢复 第一项任务',execution()));
   await timer('focus.stop',a);await timer('focus.stop',b);
   assert.equal(document.querySelector('.today-now'),null);assert.equal(h.query('.now-doing'),panel);
   assert.equal(input.value,'尚未提交的手记');assert.equal(h.label('先做 手头的等待',panel).getAttribute('aria-pressed'),'true');
@@ -116,15 +123,15 @@ test('Today shows the complete group and task parent path on suggestions and tim
 test('Today omits identical time totals but keeps distinct overlap and untimed totals explained',async()=>{
  const h=await appDom();try{
   const first=h.add('第一件工作'),second=h.add('并行工作');effort(h,first,'09:00','09:30');
-  await h.mount();assert.match(h.query('.today-progress-stats').textContent,/累计投入 30 分钟/);assert.doesNotMatch(h.query('.today-progress-stats').textContent,/去重覆盖/);
+  await h.mount();assert.match(h.query('.today-progress-stats').textContent,/总时长 30 分钟/);assert.doesNotMatch(h.query('.today-progress-stats').textContent,/实际占用/);
   await h.command({type:'calendar.save',payload:{mode:'effort',taskId:second,start:'2026-10-19T09:15',end:'2026-10-19T09:45'}});
-  let stats=h.query('.today-progress-stats');assert.match(stats.textContent,/累计投入 1 小时/);assert.match(stats.textContent,/去重覆盖 45 分钟/);
-  assert.match([...stats.querySelectorAll('[title]')].find(el=>el.textContent.includes('累计投入')).title,/包含并行记录/);
+  let stats=h.query('.today-progress-stats');assert.match(stats.textContent,/总时长 1 小时/);assert.match(stats.textContent,/实际占用 45 分钟/);
+  assert.match([...stats.querySelectorAll('[title]')].find(el=>el.textContent.includes('总时长')).title,/包含并行记录/);
   const overlap=h.service.snapshot().state.sessions.find(session=>session.taskId===second);await h.command({type:'session.delete',payload:{id:overlap.id}});
-  assert.doesNotMatch(h.query('.today-progress-stats').textContent,/去重覆盖/);
+  assert.doesNotMatch(h.query('.today-progress-stats').textContent,/实际占用/);
   await h.command({type:'session.manual',payload:{taskId:second,date:'2026-10-19',minutes:20}});
-  stats=h.query('.today-progress-stats');assert.match(stats.textContent,/累计投入 50 分钟/);assert.match(stats.textContent,/去重覆盖 30 分钟/);
-  assert.match([...stats.querySelectorAll('[title]')].find(el=>el.textContent.includes('去重覆盖')).title,/合并重叠时段.*不包含未指定时间/);
+  stats=h.query('.today-progress-stats');assert.match(stats.textContent,/总时长 50 分钟/);assert.match(stats.textContent,/实际占用 30 分钟/);
+  assert.match([...stats.querySelectorAll('[title]')].find(el=>el.textContent.includes('实际占用')).title,/合并重叠时段.*不包含未指定时间/);
  }finally{await h.close();}
 });
 
@@ -146,7 +153,7 @@ test('Calendar keeps its legend and Now visible while operation instructions are
 test('insignificant wall-clock and monotonic drift does not create identical displayed totals',async()=>{
  const h=await appDom();try{
   const id=h.add('钟表精度差异');h.service.execute({type:'focus.start',payload:{taskId:id,skipEstimate:true}});h.clock.advance(60000);h.clock.mono+=2;h.service.execute({type:'focus.stop',payload:{taskId:id}});
-  await h.mount();assert.match(h.query('.today-progress-stats').textContent,/累计投入 1 分钟/);assert.doesNotMatch(h.query('.today-progress-stats').textContent,/去重覆盖/);
+  await h.mount();assert.match(h.query('.today-progress-stats').textContent,/总时长 1 分钟/);assert.doesNotMatch(h.query('.today-progress-stats').textContent,/实际占用/);
  }finally{await h.close();}
 });
 

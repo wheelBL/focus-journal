@@ -30,8 +30,8 @@ test('daily intention leads automatic siblings and ancestor branches without cha
   const roots=index.children.get(null)!.filter(n=>n.id!=='inbox');
   assert.deepEqual(order.sorted(roots).map(n=>n.id),[parent,urgent]);
   assert.deepEqual(order.sorted(index.children.get(parent)!).map(n=>n.id),[nested,other]);
-  assert.match(order.reason(parent),/因子项「今天要推进」已加入当前重点/);
-  assert.equal(order.reason(focus),'已加入当前重点');
+  assert.match(order.reason(parent),/因子项「今天要推进」已加星标/);
+  assert.equal(order.reason(focus),'已加星标');
   assert.deepEqual(itemSorter(index,'manual',snapshot.now)(roots).map(n=>n.id),[urgent,parent]);
   assert.deepEqual(itemSorter(index,'due',snapshot.now)(roots).map(n=>n.id),[urgent,parent]);
   assert.equal(s.exportJson(),before);assert.equal(snapshot.state.tasks.find(t=>t.id===focus)!.plannedDate,'2026-11-01');

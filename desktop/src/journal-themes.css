@@ -41,7 +41,7 @@ html[data-theme=dark] .journal-style .application.workbench .sidebar-bottom .nav
 html[data-theme=dark] .journal-style :is(.context-heading,.context-help,.sync-shortcut small){color:var(--shell-muted)}
 html[data-theme=dark] .journal-style .nav-count{background:var(--shell-hover);color:#b9ccec}
 html[data-theme=dark] .journal-style :is(.sidebar-content,.workbench .outline-scroll){scrollbar-color:#505967 transparent}
-html[data-theme=dark] .journal-style .workbench .quick-timer-start{background:var(--soft);border-color:#3b485e;color:#a6c8ff}
+
 html[data-theme=dark] .journal-style .workbench .outline-search{background:var(--surface-alt)}
 html[data-theme=dark] .journal-style .sort-control select{background:var(--surface-alt)}
 html[data-theme=dark] .journal-style .layout-switch button[aria-pressed=true]{background:var(--accent-soft);color:#b5d0fc}

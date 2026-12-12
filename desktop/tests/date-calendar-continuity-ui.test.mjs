@@ -16,9 +16,9 @@ test('Today follows midnight without losing a capture draft; explicit history do
  const h=await appDom();try{
   await h.mount();await h.input(h.label('快速添加事项名称'),'跨天仍保留的草稿');
   h.clock.advance(86400000);await h.command({type:'task.select',payload:{id:'inbox'}});
-  assert.equal(h.label('查看日期').value,'2026-10-20');assert.equal(h.label('快速添加事项名称').value,'跨天仍保留的草稿');assert.match(h.query('h1').textContent,/今天/);
+  assert.equal(h.label('查看日期').value,'2026-10-20');assert.equal(h.label('快速添加事项名称').value,'跨天仍保留的草稿');assert.match(h.query('h1').textContent,/今日/);
   await h.input(h.label('查看日期'),'2026-10-18');h.clock.advance(86400000);await h.command({type:'task.select',payload:{id:'inbox'}});
-  assert.equal(h.label('查看日期').value,'2026-10-18');assert.match(h.query('h1').textContent,/这一天/);assert.equal(JSON.parse(window.localStorage.getItem('journal.location')).followToday,false);
+  assert.equal(h.label('查看日期').value,'2026-10-18');assert.match(h.query('h1').textContent,/当日进展/);assert.equal(JSON.parse(window.localStorage.getItem('journal.location')).followToday,false);
   await h.click(h.button('今天',h.query('.date-nav')));assert.equal(h.label('查看日期').value,'2026-10-21');assert.equal(JSON.parse(window.localStorage.getItem('journal.location')).followToday,true);
  }finally{await h.close();}
 });
@@ -71,7 +71,7 @@ test('first visits position this week near now and history near its first effort
   await h.action(()=>scroll().dispatchEvent(new Event('scroll')));
   h.clock.advance(3600000);await h.command({type:'task.select',payload:{id}});
   assert.equal(scroll().scrollTop,13*48,'a timer tick or revision must not move the reader');
-  await h.click(h.label('前一天或上一周期'));assert.equal(scroll().scrollTop,17*48);
+  await h.click(h.label('上一周'));assert.equal(scroll().scrollTop,17*48);
   await h.action(()=>scroll().dispatchEvent(new Event('scroll')));
   await h.click(h.label('任务'));assert.equal(window.localStorage.getItem('journal.calendar.scroll-hours'),null);
  }finally{await h.close();}

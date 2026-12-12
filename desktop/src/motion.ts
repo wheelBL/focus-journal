@@ -7,12 +7,20 @@ const timings=new WeakMap<Document,Timing>();
 const active=new Map<HTMLElement,Animation>();
 export const FLIP_LIMITS={maxVisibleRows:12,maxDistancePx:480,minDistancePx:1} as const;
 
+/** CSS minification may turn 185ms into .185s. WAAPI and setTimeout take milliseconds. */
+export function motionDurationMs(css:string):number{
+ const match=/^(\d*\.?\d+)(ms|s)$/i.exec(css.trim());
+ if(!match)return 0;
+ const duration=Number(match[1])*(match[2].toLowerCase()==='s'?1000:1);
+ return Number.isFinite(duration)?duration:0;
+}
+
 // CSS and WAAPI consume the same tokens. No geometry or style reads on timer ticks.
 function timing(doc:Document){
  let value=timings.get(doc);
  if(!value){
   const s=doc.defaultView!.getComputedStyle(doc.documentElement);
-  const duration=(name:Pace)=>Number.parseFloat(s.getPropertyValue('--motion-'+name))||0;
+  const duration=(name:Pace)=>motionDurationMs(s.getPropertyValue('--motion-'+name));
   value={feedback:duration('feedback'),surface:duration('surface'),reflow:duration('reflow'),easing:s.getPropertyValue('--motion-ease').trim()||'ease-out'};
   timings.set(doc,value);
  }
@@ -116,10 +124,21 @@ export function useOutlineMotion(ref:RefObject<HTMLDivElement|null>,options:Opti
    const translation=offset(el),left=rect.left-translation.x,top=rect.top-translation.y;
    if(top+rect.height<=box.top||top>=box.bottom||!rect.height)continue;
    const id=el.dataset.outlineId??'new-item',before=old.get(id),creator=el.matches('.inline-creator');
-   const name=creator?el:el.querySelector<HTMLElement>('.tree-name')??el;
+   const name=el.querySelector<HTMLElement>('.tree-name')??el;
    const indent=parseFloat(name.style.paddingLeft)||0;
    next.set(id,{element:el,left,top,width:rect.width,height:rect.height,indent,completed:completed.has(id)});
    if(ghosts.current.has(id))effects.push(()=>{const g=ghosts.current.get(id);if(g){active.get(g)?.cancel();g.remove();ghosts.current.delete(id);}});
+   // Keep the input and its caret at the final text position while the marker
+   // moves from the previous level. Interruptions inherit the current offset.
+   if(creator){
+    const marker=el.querySelector<HTMLElement>('.draft-marker');
+    if(marker&&before&&before.indent!==indent){
+     const dx=before.indent+offset(marker).x-indent;
+     if(Math.abs(dx)>=FLIP_LIMITS.minDistancePx&&Math.abs(dx)<=FLIP_LIMITS.maxDistancePx)
+      effects.push(()=>animate(marker,[{transform:'translateX('+dx+'px)'},{transform:'none'}],'reflow'));
+    }else if(!before)effects.push(()=>animate(el,[{opacity:.45},{opacity:1}],'surface'));
+    continue;
+   }
    if(!old.size||el.contains(document.activeElement)&&document.activeElement?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]'))continue;
    if(before?.element===el){
     if(Math.hypot(before.left-left,before.top-top)>=FLIP_LIMITS.minDistancePx){
@@ -128,7 +147,7 @@ export function useOutlineMotion(ref:RefObject<HTMLDivElement|null>,options:Opti
      else effects.push(()=>active.get(el)?.cancel());
     }
     if(Math.abs(before.indent-indent)>=FLIP_LIMITS.minDistancePx){
-     const target=creator?el.firstElementChild as HTMLElement:null,part=target??name;
+     const part=name;
      const dx=before.indent+offset(part).x-indent;
      effects.push(()=>animate(part,[{transform:`translateX(${dx}px)`},{transform:'none'}],'reflow'));
     }

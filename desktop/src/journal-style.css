@@ -20,7 +20,7 @@ html,body,#root{height:100%;margin:0}body.journal-style{min-width:650px;backgrou
 .journal-style .workbench .top-search{position:fixed;left:16px;top:51px;z-index:20;width:188px;min-width:0;height:28px;margin:0;padding:0 8px;background:#e9ecf0;color:#8a919c;border-radius:6px;border:1px solid transparent}
 .journal-style .workbench .top-search:focus-within{border-color:#98baf8;background:#fff}.journal-style .workbench .top-search input{display:block;color:#414956;font-size:12px;padding:3px 0}.journal-style .workbench .top-search input::placeholder{color:#8c949e}
 
-.journal-style .quick-timer-start{margin-left:auto;margin-right:344px;height:28px;min-height:28px;padding:3px 9px;font-size:12px;border:0;color:var(--accent);background:#f4f7fd}
+.journal-style .quick-timer-start{margin-left:auto;margin-right:344px}
 .journal-style .application.workbench .shell{--nav-width:220px;grid-template-columns:220px minmax(0,1fr)}
 .journal-style .application.workbench .sidebar{display:flex;align-items:stretch;padding:202px 12px 10px;border-right:1px solid #e9ebef;background:var(--shell);color:var(--shell-ink)}
 .journal-style .sidebar-toggle{display:none}.journal-style .sidebar-content{scrollbar-gutter:stable;scrollbar-color:#d4d9e1 transparent}
@@ -117,13 +117,11 @@ html,body,#root{height:100%;margin:0}body.journal-style{min-width:650px;backgrou
 /* Keep secondary information readable without restoring a heavy table grid. */
 .journal-style .item-status{font-size:11px;color:#738094}.journal-style .tree-effort,.journal-style .tree-date,.journal-style .tree-deadline{color:#78879a}
 .journal-style .workbench .tree-columns{color:#7e8999;font-size:11px}.journal-style .workbench .tree-title>.editable-value{font-size:13px}.journal-style .workbench .inspector-title{font-size:21px}
-.journal-style .workbench .quick-timer-start{background:#f4f7fd;color:#5f84b8;border:1px solid #e8eef8}
+
 .journal-style:has(.timer-dock) .toast{bottom:92px;max-width:min(620px,calc(100vw - 230px))}
 .journal-style .tree-effort,.journal-style .tree-date,.journal-style .tree-deadline,.journal-style .row-tag,.journal-style .inspector-properties .inspector-field>label,.journal-style .inspector-properties .tag-editor>label{color:#6e7d90}
 .journal-style .today-capture .semantic-capture{margin-top:14px;padding:11px 13px;border-color:#e9edf4;border-radius:8px;background:#fafbfd}
 .journal-style .today-capture .semantic-capture>textarea{font-size:12px;border-color:#e2e8f1;border-radius:5px}
-.journal-style .today-capture .semantic-capture:not(:focus-within)>textarea:placeholder-shown{height:36px;min-height:36px;resize:none}
-.journal-style .today-capture .semantic-capture:not(:focus-within):has(>textarea:placeholder-shown)>.capture-toolbar{display:none}
 .journal-style .today-capture .capture-syntax summary{font-size:10px;color:#7c8ba1;line-height:1.7}
 .journal-style .today-now .task-card.daily-focus-card{border-top:0}
 .settings-fields{border:0;padding:0;margin:0;min-inline-size:0}

@@ -29,7 +29,7 @@ export function CalendarShortRecords({records,grid,hourHeight,presentation}:{rec
  const more=limit<records.length,loadMore=(focus:boolean)=>{if(focus)nextFocus.current=limit;setLimit(v=>Math.min(records.length,v+batch));};
  return <details className="calendar-compact-list" onToggle={event=>{setOpen(event.currentTarget.open);if(!event.currentTarget.open)setLimit(batch);}}><summary>
   <span className="calendar-compact-heading">短记录与提醒（{records.length}）</span>
-  <span className="calendar-compact-preview" data-linked={!!linked||undefined}>{shown.map(entry=>`${entryTimes(entry,'short')} · ${presentation.titleFor(entry)}`).join('　/　')}</span>
+  <span className="calendar-compact-preview" aria-live="polite" data-linked={!!linked||undefined}>{shown.map(entry=>`${entryTimes(entry,'short')} · ${presentation.titleFor(entry)}`).join('　/　')}</span>
  </summary>{open&&<div ref={list} onScroll={event=>{const el=event.currentTarget;if(more&&el.scrollHeight-el.scrollTop-el.clientHeight<32)loadMore(false);}}>
   {records.slice(0,limit).map(entry=>{const key=calendarEntryKey(entry);return <CalendarTimeEntry key={key} entry={entry} compact hourHeight={hourHeight} presentation={presentation} highlighted={active===key}/>;})}
   {more&&<button type="button" className="calendar-more-records" onClick={()=>loadMore(true)}>显示更多短记录（已显示 {limit} / {records.length}）</button>}

@@ -4,11 +4,6 @@
 .journal-style .titlebar .demo-badge{margin-right:14px;white-space:nowrap;font-size:10px}
 .journal-style .workbench .window-controls{height:44px}
 html[data-theme=dark] .journal-style .application.workbench .sidebar-bottom{border-top-color:var(--line)}
-.appearance-quick{font-size:11px;padding:4px 8px 7px;color:var(--muted)}
-.appearance-quick label{display:flex;align-items:center;gap:6px;min-width:0}
-.appearance-quick svg{width:17px;flex:none}
-.appearance-quick select{flex:1;min-width:0;padding:3px 2px;border:0;background:transparent;font-size:11px;color:var(--muted);cursor:pointer}
-.appearance-quick p{font-size:10px;color:var(--danger);line-height:1.5}
 .appearance-quick option{background:var(--surface);color:var(--ink)}
 .journal-style[data-panel]:not([data-panel=main]){min-width:0}
 html.floating-timer-root,.journal-style.floating-timer-body{background:transparent!important}

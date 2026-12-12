@@ -35,7 +35,15 @@ test('progress, urgency, branch progress and leaf affordances remain independent
   h.service.execute({type:'session.manual',payload:{taskId:progress,date:'2026-10-18',minutes:15}});h.service.execute({type:'item.change',payload:{id:paused,action:'pause'}});
   await h.mount();await h.click(h.label('任务'));const row=id=>h.query(`[data-outline-id="${id}"]`);
   assert.equal(row(waiting).querySelector('.tree-status').textContent,'待启动');assert.equal(row(progress).querySelector('.tree-status').textContent,'进行中');assert.equal(row(progress).querySelector('.overdue-label').textContent,'逾期');
-  assert.equal(row(parent).querySelector('.tree-status').textContent,'进行中');assert.equal(row(parent).querySelector('.branch-count').textContent,'0/2');assert.match(row(parent).querySelector('.child-overdue').textContent,/子项逾期 1/);assert.equal(row(waiting).querySelector('.branch-count'),null);assert.ok(row(parent).querySelector('.branch-icon'));
+  assert.equal(row(parent).querySelector('.tree-status').textContent,'进行中');
+  assert.equal(row(parent).querySelector('.branch-count').textContent,'0/2');
+  assert.equal(row(parent).querySelector('.child-overdue'),null,'expanded rows already expose the overdue child');
+  assert.equal(row(waiting).querySelector('.branch-count'),null);
+  assert.ok(row(parent).querySelector('.tree-chevron .branch-icon'));
+  assert.equal(row(parent).querySelector('.tree-title .branch-icon'),null,'the chevron alone expresses nesting');
+  await h.click(h.label('折叠父事项'));
+  assert.match(row(parent).querySelector('.child-overdue').textContent,/子项逾期 1/);
+  await h.click(h.label('展开父事项'));
   assert.equal(row(paused).querySelector('.tree-status').textContent,'已暂停');await h.click(h.label('开始已投入叶子'));assert.equal(row(progress).querySelector('.tree-status').textContent,'正在计时');assert.ok(row(progress).querySelector('.overdue-label'));
  }finally{await h.close();}
 });

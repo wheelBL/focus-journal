@@ -9,7 +9,7 @@ export function searchIndex(state:JournalState){
  for(const node of outline.ordered){
   const parent=node.parentId?outline.nodes.get(node.parentId):undefined;
   const parentPath=parent?paths.get(parent.id)??'':'';
-  paths.set(node.id,parent?.kind==='project'?[parentPath,parent.title].filter(Boolean).join(' / '):parentPath);
+  paths.set(node.id,parent?[parentPath,parent.title].filter(Boolean).join(' / '):parentPath);
   hidden.set(node.id,!!(node.record as Task).deletedAt||!!node.record.archived||!!(node.parentId&&hidden.get(node.parentId)));
  }
  const items:SearchItem[]=state.tasks.map(task=>{const path=paths.get(task.id)||'最外层',names=(task.tagIds??[]).map(id=>tags.get(id)??'');return {task,path,tags:names,text:`${task.title} ${task.description??''} ${path} ${names.join(' ')}`.toLocaleLowerCase(),hidden:hidden.get(task.id)??false,spentMs:outline.stats.get(task.id)?.ownMs??0};});
@@ -17,6 +17,6 @@ export function searchIndex(state:JournalState){
  return {items,notes};
 }
 export function searchMatches(index:ReturnType<typeof searchIndex>,query:string,includeHidden=false){
- const q=query.toLocaleLowerCase();
+ const q=query.trim().toLocaleLowerCase();
  return {items:index.items.filter(item=>(includeHidden||!item.hidden)&&item.text.includes(q)),notes:index.notes.filter(entry=>(includeHidden||!entry.hidden)&&entry.text.includes(q))};
 }
