@@ -6,7 +6,7 @@ import {localDate,type FilterCondition,type FilterField,type ItemFilter} from '.
 import {sortLabels,effectiveSort} from '../core/item-order';
 import {emptyFilter} from '../core/filters';
 import {condition,describeRule,filterSignature,hasRuleField,relative,remapFilterTag,replaceFields,rulesFor,simpleStatusValue,unfinishedRules,withRules} from '../core/filter-rules';
-import {useJournal,Button,Modal,Field} from './ui';
+import {useWorkspaceJournal,Button,Modal,Field} from './ui';
 import {TagManager} from './Tags';
 import {AdvancedFilters} from './AdvancedFilters';
 import {ActionPopover} from './ActionPopover';
@@ -28,7 +28,7 @@ function presetValue(c:FilterCondition|undefined):string{
  return 'custom';
 }
 export function ItemFilters({filter,onChange,activeView,onView,onTagsChanged,matchCount,closedMatchCount=0,leading,options,trailing}:{options?:React.ReactNode;trailing?:React.ReactNode;leading?:React.ReactNode;filter:ItemFilter;onChange:(f:ItemFilter)=>void;activeView:string;onView:(id:string)=>void;onTagsChanged:(f:ItemFilter)=>void;matchCount:number;closedMatchCount?:number}){
- const {data,run,busy,notify}=useJournal(),[open,setOpen]=useState(false),[advanced,setAdvanced]=useState(false),[saveForm,setSaveForm]=useState<{mode:'new'|'rename';name:string}|null>(null),[manager,setManager]=useState(false),[error,setError]=useState(''),[deleting,setDeleting]=useState(false);
+ const {data,run,busy,notify}=useWorkspaceJournal(),[open,setOpen]=useState(false),[advanced,setAdvanced]=useState(false),[saveForm,setSaveForm]=useState<{mode:'new'|'rename';name:string}|null>(null),[manager,setManager]=useState(false),[error,setError]=useState(''),[deleting,setDeleting]=useState(false);
  const [saving,setSaving]=useState(false),savePending=useRef(false);
  const closeSave=()=>{if(!savePending.current)setSaveForm(null);};
  const rules=rulesFor(filter),stored=data.state.views.find(v=>v.id===activeView),dirty=!!stored&&filterSignature(stored.filter)!==filterSignature(filter);

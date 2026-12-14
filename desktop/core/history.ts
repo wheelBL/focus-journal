@@ -1,11 +1,11 @@
 import type {JournalState, Task, Command} from './types';
-import {ruleTagIds,rulesFor} from './filter-rules';
+import {ruleScopeIds,ruleTagIds,rulesFor} from './filter-rules';
 import {isBatchLifecycle} from './batch-model';
 import {assertParentAvailable,openDescendants,outlineIndex} from './outline';
 import {blockedReason} from './item-state';
 
 // Only business fields are reversible. Clock, effort, activity and audit records stay live.
-const fields: (keyof Task)[]=['workRhythm','workDays','handEntryId','focusStartedOn','focusActive','dependencyPlan','title','description','relatedTaskIds','itemType','eventAt','eventEnd','focusDate','isProject','archived','availability','deletedAt','reviewSchedule','reminder','tagIds','outcome','nextAction','parentId','order','reminderRecurrence','recurrence','recurrenceNextId','recurrencePreviousId','estimateMinutes','plannedDate','dueAt','status','completedAt','ownership','completionBy','reminderHistory','groupHistory'];
+const fields: (keyof Task)[]=['workRhythm','workDays','workDeadlines','handEntryId','focusStartedOn','focusActive','dependencyPlan','title','description','relatedTaskIds','itemType','eventAt','eventEnd','focusDate','isProject','archived','availability','deletedAt','reviewSchedule','reminder','tagIds','outcome','nextAction','parentId','order','reminderRecurrence','recurrence','recurrenceNextId','recurrencePreviousId','estimateMinutes','plannedDate','dueAt','status','completedAt','ownership','completionBy','reminderHistory','groupHistory'];
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=<T>(v:T):T=>structuredClone(v);
 type Change={id:string;key:keyof Task;before:unknown;after:unknown};
@@ -49,11 +49,11 @@ export function makeHistoryEntry(before:JournalState,after:JournalState,meta:{la
   const ids=new Set(created.map(t=>t.id));
   for(const item of created){const current=tasksById.get(item.id);
    if(direction==='redo'){if(current)fail();continue;}
-   if(!current||fields.some(k=>!same(current[k],item[k]))||current.startedAt!==item.startedAt||s.tasks.some(t=>!ids.has(t.id)&&(t.parentId===item.id||(t.relatedTaskIds?.includes(item.id)&&!changes.some(c=>c.id===t.id&&c.key==='relatedTaskIds'))||t.recurrencePreviousId===item.id||(t.recurrenceNextId===item.id&&!changes.some(c=>c.id===t.id&&c.key==='recurrenceNextId'))))||s.sessions.some(x=>x.taskId===item.id&&!links.has(x.id))||s.deletedSessions.some(x=>x.taskId===item.id&&!links.has(x.id))||s.estimates.some(x=>x.taskId===item.id)||s.reviews.some(x=>x.taskId===item.id)||s.itemReviews.some(x=>x.itemId===item.id)||s.notes.some(x=>x.taskId===item.id))fail();
+   if(!current||fields.some(k=>!same(current[k],item[k]))||current.startedAt!==item.startedAt||s.tasks.some(t=>!ids.has(t.id)&&(t.parentId===item.id||(t.relatedTaskIds?.includes(item.id)&&!changes.some(c=>c.id===t.id&&c.key==='relatedTaskIds'))||t.recurrencePreviousId===item.id||(t.recurrenceNextId===item.id&&!changes.some(c=>c.id===t.id&&c.key==='recurrenceNextId'))))||s.views.some(v=>v.filter.scopeId===item.id||ruleScopeIds(rulesFor(v.filter)).includes(item.id))||s.sessions.some(x=>x.taskId===item.id&&!links.has(x.id))||s.deletedSessions.some(x=>x.taskId===item.id&&!links.has(x.id))||s.estimates.some(x=>x.taskId===item.id)||s.reviews.some(x=>x.taskId===item.id)||s.itemReviews.some(x=>x.itemId===item.id)||s.notes.some(x=>x.taskId===item.id))fail();
   }
   if(links.size){const records=new Map([...s.sessions,...s.deletedSessions].map(record=>[record.id,record]));for(const [id,link] of links){const record=records.get(id);if(!record||record.taskId!==link[from])fail();else record.taskId=link[to];}}
   for(const c of changes){const task=tasksById.get(c.id)!;if(c[to]===undefined)delete (task as any)[c.key];else (task as any)[c.key]=clone(c[to]);}
-  if(direction==='undo'){s.tasks=s.tasks.filter(t=>!ids.has(t.id));s.projects=s.projects.filter(p=>!ids.has(p.id));if(s.settings.selectedTaskId&&ids.has(s.settings.selectedTaskId))s.settings.selectedTaskId=null;}else s.tasks.push(...clone(created));
+  if(direction==='undo'){s.tasks=s.tasks.filter(t=>!ids.has(t.id));s.projects=s.projects.filter(p=>!ids.has(p.id));s.moves=s.moves.filter(m=>!ids.has(m.itemId)&&!(m.fromParent&&ids.has(m.fromParent))&&!(m.toParent&&ids.has(m.toParent))&&!(m.fromProject&&ids.has(m.fromProject))&&!(m.toProject&&ids.has(m.toProject)));if(s.settings.selectedTaskId&&ids.has(s.settings.selectedTaskId))s.settings.selectedTaskId=null;}else s.tasks.push(...clone(created));
   for(const id of [...changes.filter(c=>c.key==='parentId').map(c=>c.id),...(direction==='redo'?created.map(t=>t.id):[])])assertParentAvailable(s,s.tasks.find(t=>t.id===id)?.parentId??null);
   const indexAfter=outlineIndex(s);for(const timer of active)if(!timer.reason&&blockedReason(indexAfter,timer.id))throw new Error('事项已有变化，且已有执行安排或正在计时，请先结束或处理计时后再撤销或重做。');
   for(const c of changes.filter(c=>c.key==='status'&&(c[to]==='done'||c[to]==='cancelled')))if(openDescendants(s,c.id).length)fail();

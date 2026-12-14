@@ -9,6 +9,7 @@ export const EffortClockContext=createContext<ClockSnapshot|null>(null);
 /** Only clock consumers re-render every second. Workspace data changes on a service revision. */
 export function JournalClock({data,refresh,children}:{data:Snapshot;refresh:()=>Promise<void>;children:React.ReactNode}){
  const context=useContext(AppContext),[clock,setClock]=useState<ClockSnapshot|null>(null),current=useRef(data);current.current=data;
+ const lastClockRef=useRef<{hasActive:boolean;minute:number}>({hasActive:data.timers.length>0||!!data.state.settings.breakUntil,minute:Math.floor(Date.parse(data.now)/60000)});
  useEffect(()=>{
   let stopped=false,inFlight=false,pending=false,forceSnapshot=false,ticks=0;
   const visible=()=>!stopped&&!document.hidden;
@@ -21,7 +22,14 @@ export function JournalClock({data,refresh,children}:{data:Snapshot;refresh:()=>
      // A hide/show during this request queues a fresh read. Never paint the older response first.
      if(!visible()||forceSnapshot)return;
      if(resuming||next.revision!==current.current.revision||localDate(next.now)!==localDate(current.current.now))await refresh();
-     else setClock(next);
+     else {
+      const hasActive=next.timers.length>0||!!current.current.state.settings.breakUntil;
+      const nextMinute=Math.floor(Date.parse(next.now)/60000);
+      if(hasActive||lastClockRef.current.hasActive||nextMinute!==lastClockRef.current.minute){
+       lastClockRef.current={hasActive,minute:nextMinute};
+       setClock(next);
+      }
+     }
     }else if(resuming||current.current.timers.length||current.current.state.settings.breakUntil||++ticks%10===0)await refresh();
    }catch{
     // Returning to the app still catches up through the full snapshot if the small clock read fails.

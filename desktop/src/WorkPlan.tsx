@@ -95,11 +95,11 @@ export function Yesterday({index}:{index:OutlineIndex}) {
  };
  const outcome=useMemo(()=>{
   const planned=workRows(data.state,yesterday,index,'history');
-  const work=new Map<string,{id:string;task?:Task;handId?:string;ms:number;planned:boolean;completed:boolean}>();
+  const work=new Map<string,{id:string;task?:Task;handId?:string;ms:number;closed?:boolean;completed:boolean}>();
   for(const row of planned){
    const {task}=row;
    const completed=!!task.completedAt&&localDate(task.completedAt)===yesterday;
-   work.set(task.id,{id:task.id,task,ms:planActualMs(data.state,task.id,yesterday,index),planned:true,completed});
+   work.set(task.id,{id:task.id,task,ms:planActualMs(data.state,task.id,yesterday,index),closed:row.closed,completed});
   }
   const plannedIds=new Set(work.keys());
   for(const record of data.state.sessions){
@@ -112,17 +112,20 @@ export function Yesterday({index}:{index:OutlineIndex}) {
    const id=record.taskId??(record.handEntryId?`hand:${record.handEntryId}`:'unassigned');
    const existing=work.get(id);
    if(existing)existing.ms+=ms;
-   else work.set(id,{id,task:node?.record as Task|undefined,handId:record.handEntryId,ms,planned:false,completed:false});
+   else work.set(id,{id,task:node?.record as Task|undefined,handId:record.handEntryId,ms,completed:false});
   }
   return [...work.values()];
  },[data.state,yesterday,index]);
  if(!outcome.length)return null;
  const advanced=outcome.filter(item=>item.ms>0||item.completed).length;
- return <section className="yesterday-panel"><button type="button" ref={trigger} onClick={toggle} aria-expanded={open} aria-controls={id}><strong>昨天</strong><span>{advanced>0?`推进 ${advanced} 项`:''}{advanced>0&&advanced<outcome.length?' · ':''}{advanced<outcome.length?`${outcome.length-advanced} 项暂无记录`:''}</span></button>
+ const closed=outcome.filter(item=>item.closed&&!item.ms&&!item.completed).length;
+ const missing=outcome.length-advanced-closed;
+ const summary=[advanced&&`推进 ${advanced} 项`,closed&&`${closed} 项已收尾`,missing&&`${missing} 项暂无记录`].filter(Boolean).join(' · ');
+ return <section className="yesterday-panel"><button type="button" ref={trigger} onClick={toggle} aria-expanded={open} aria-controls={id}><strong>昨天</strong><span>{summary}</span></button>
   <div id={id} ref={panel} className="yesterday-content" inert={!open} hidden={!present}><ul className="work-plan-list">{outcome.map(item=>{
    const label=item.task?.title??hand.list?.entries.find(entry=>entry.id===item.handId)?.text??hand.list?.formerTitles?.find(entry=>entry.id===item.handId)?.text??(item.handId?'手头记录':'未关联事项');
    const available=item.task&&availableToPlan(item.task,index),already=!!item.task&&!!workPlanFor(item.task,date);
-   return <li key={item.id} className="work-plan-row"><div>{item.task?<button type="button" className="task-link" onClick={()=>dialog({type:'detail',id:item.task!.id})}>{label}</button>:<strong>{label}</strong>}<small>{item.completed?'已完成':item.ms>0?minuteText(item.ms):'暂无记录'}</small>{item.task&&!item.completed&&<NextStep task={item.task}/>}</div>
+   return <li key={item.id} className="work-plan-row"><div>{item.task?<button type="button" className="task-link" onClick={()=>dialog({type:'detail',id:item.task!.id})}>{label}</button>:<strong>{label}</strong>}<small>{item.completed?'已完成':item.ms>0?minuteText(item.ms):item.closed?'已收尾':'暂无记录'}</small>{item.task&&!item.completed&&<NextStep task={item.task}/>}</div>
     {available&&<div className="actions"><Button subtle aria-pressed={already} aria-disabled={busy} onClick={()=>{if(!busy)void run({type:'work-day.choose',payload:{id:item.task!.id,selected:!already}}).catch(()=>{});}}>{already?'取消今天做':'排到今天'}</Button><Button subtle onClick={()=>dialog({type:'manual',taskId:item.task!.id,initialDate:yesterday})}>补记</Button></div>}
    </li>;
   })}</ul></div>

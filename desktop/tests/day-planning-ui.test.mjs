@@ -5,6 +5,38 @@ import {workPlanFor,workRows} from '../core/work-plan.ts';
 
 const rule={weekdays:[1,3,5],minutes:45,time:'19:00',until:null};
 const today='2026-10-19',next='2026-10-21';
+test('quiet days only offer other work when a distinct task can actually be shown',async()=>{
+ const h=await appDom();try{
+  await h.mount();
+  await h.input(h.label('现在正在做什么'),'临时阅读');await h.click(h.button('添加',h.query('.now-doing')));
+  const hasOptions=()=>[...h.query('.today-execution').querySelectorAll('button')].some(button=>button.textContent==='看看其他可继续的任务');
+  assert.equal(hasOptions(),false);
+  await h.click(h.label('转成任务 临时阅读'));
+  assert.match(h.query('.now-doing').textContent,/临时阅读/);assert.equal(hasOptions(),false);
+  await h.command({type:'task.save',payload:{title:'别的任务',parentId:null}});
+  await h.click(h.button('看看其他可继续的任务'));
+  assert.match(h.query('.today-next').textContent,/别的任务/);
+  assert.doesNotMatch(h.query('.today-next').textContent,/临时阅读/);
+  await h.click(h.button('收起其他任务'));assert.equal(document.querySelector('.today-next'),null);
+ }finally{await h.close();}
+});
+test('yesterday distinguishes deliberately wrapped plans from progress and unrecorded work without losing manual logging',async()=>{
+ const h=await appDom();try{
+  const id=h.add('备考',null),other=h.add('读书',null);
+  for(const taskId of [id,other])h.service.execute({type:'work-rhythm.set',payload:{id:taskId,rule}});
+  await h.mount();await h.click(h.label('今天到这里 备考'));
+  h.clock.advance(86400000);await h.command({type:'task.select',payload:{id}});
+  const toggle=h.query('.yesterday-panel>button');
+  assert.match(toggle.textContent,/1 项已收尾 · 1 项暂无记录/);assert.doesNotMatch(toggle.textContent,/推进/);
+  await h.click(toggle);
+  const row=h.button('备考',h.query('.yesterday-content')).closest('li');
+  assert.match(row.textContent,/已收尾/);assert.ok(h.button('补记',row));
+  await h.command({type:'session.manual',payload:{taskId:id,date:today,minutes:20}});
+  assert.match(toggle.textContent,/推进 1 项 · 1 项暂无记录/);assert.doesNotMatch(toggle.textContent,/已收尾/);
+  assert.match(row.textContent,/20 分钟/);
+  assert.equal(workPlanFor(h.get(id),today).closed,true);assert.equal(workPlanFor(h.get(id),next).minutes,45);
+ }finally{await h.close();}
+});
 test('Today closes one occurrence without closing the task, whole completion has explicit scope and undo',async()=>{
  const h=await appDom();try{
   const id=h.add('备考',null);

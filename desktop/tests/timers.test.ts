@@ -100,3 +100,26 @@ test('tray menus route pause, resume and stop to the item represented by each en
  for(const entry of menu){const submenu=entry.submenu as import('electron').MenuItemConstructorOptions[];for(const item of submenu)if(item.enabled!==false)(item.click as ()=>void)();}
  const [first,second]=service.snapshot().timers;assert.deepEqual(calls,[{type:'focus.resume',payload:{sessionId:first.sessionId}},{type:'focus.stop',payload:{sessionId:first.sessionId}},{type:'focus.pause',payload:{sessionId:second.sessionId}},{type:'focus.stop',payload:{sessionId:second.sessionId,rest:true}},{type:'focus.stop',payload:{sessionId:second.sessionId}}]);
 });
+
+test('tick bumps currentRevision for item and inbox reminders and skips hand reader when idle',()=>{
+ const {service,clock,ids}=setup();
+ service.execute({type:'inbox-review.settings',payload:{enabled:false,time:'09:00'}});
+ let handReads=0;service.setHandTitlesReader(()=>{handReads++;return {entries:[],firstId:null};});
+ assert.equal(service.reminderSnapshot().alerts.length,0);
+ assert.equal(handReads,0);
+ service.execute({type:'item-reminder.set',payload:{id:ids[0],at:new Date(clock.now()+1000).toISOString()}});
+ const revBeforeItem=service.currentRevision;
+ clock.advance(1000);
+ assert.deepEqual(service.tick(),[]);
+ assert.equal(service.currentRevision,revBeforeItem+1);
+ assert.equal(service.reminderSnapshot().alerts[0].kind,'task');
+ const handReadsBeforeInbox=handReads;
+ service.execute({type:'item-reminder.dismiss',payload:{id:ids[0]}});
+ service.execute({type:'inbox-review.settings',payload:{enabled:true,time:'09:00'}});
+ const revBeforeInbox=service.currentRevision;
+ clock.advance(1000);
+ assert.deepEqual(service.tick(),[]);
+ assert.equal(service.currentRevision,revBeforeInbox+1);
+ assert.equal(service.reminderSnapshot().alerts[0].kind,'inbox');
+ assert.ok(handReads>=handReadsBeforeInbox);
+});

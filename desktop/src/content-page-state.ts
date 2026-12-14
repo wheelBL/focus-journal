@@ -3,14 +3,24 @@ import type {JournalState,Task} from '../core/types';
 import {contentOutline} from './content-outline-model';
 import {outlineIndex} from '../core/outline';
 import {isGroup} from '../core/item-kind';
-import {readLocal,writeLocal} from './workspace-state';
+import {writeLocal} from './workspace-state';
+
+function readMemory<T>(key:string,fallback:T,allowNull:boolean):T{
+ try{
+  const raw=window.localStorage.getItem(key);
+  if(raw===null)return fallback;
+  const parsed=JSON.parse(raw);
+  return parsed===null&&!allowNull?fallback:parsed as T;
+ }catch{return fallback;}
+}
 
 /** Write at the edit boundary so a module unmount never drops a draft. */
 export function useContentMemory<T>(key:string,initial:T){
- const [value,setValue]=useState<T>(()=>readLocal(key,initial));
+ const allowNull=initial===null;
+ const [value,setValue]=useState<T>(()=>readMemory(key,initial,allowNull));
  const current=useRef(value);
- useEffect(()=>{const sync=(event:Event)=>{if((event as CustomEvent).detail===key){current.current=readLocal(key,current.current);setValue(current.current);}};window.addEventListener('journal:content-memory',sync);return()=>window.removeEventListener('journal:content-memory',sync);},[key]);
- const update=useCallback((next:T|((previous:T)=>T))=>{const previous=readLocal(key,current.current),result=typeof next==='function'?(next as (p:T)=>T)(previous):next;current.current=result;writeLocal(key,result);setValue(result);window.dispatchEvent(new CustomEvent('journal:content-memory',{detail:key}));},[key]);
+ useEffect(()=>{const sync=(event:Event)=>{if((event as CustomEvent).detail===key){current.current=readMemory(key,current.current,allowNull);setValue(current.current);}};window.addEventListener('journal:content-memory',sync);return()=>window.removeEventListener('journal:content-memory',sync);},[key,allowNull]);
+ const update=useCallback((next:T|((previous:T)=>T))=>{const previous=readMemory(key,current.current,allowNull),result=typeof next==='function'?(next as (p:T)=>T)(previous):next;current.current=result;writeLocal(key,result);setValue(result);window.dispatchEvent(new CustomEvent('journal:content-memory',{detail:key}));},[key,allowNull]);
  return [value,update] as const;
 }
 

@@ -30,6 +30,7 @@ import {Add20Regular,Timer20Regular,Settings20Regular,Keyboard20Regular,Search20
 import {api,isDesktop} from './api';
 import {AppContext,Button,Modal,useJournal,type DialogSpec} from './ui';
 import {localDate,type Snapshot,type Command} from '../core/types';
+import {ModuleErrorBoundary} from './DeferredModule';
 import {modules,SearchResults} from './module-registry';
 import {DeferredDialogs as Dialogs} from './DeferredDialogs';
 import {TimerDock} from './TimerDock';
@@ -56,7 +57,7 @@ export default function App(){
  const dismissReceipt=useCallback(()=>setReceiptId(null),[]);
  const [previewId,setPreviewId]=useState<string|null>(null),[previewIds,setPreviewIds]=useState<string[]>([]);
  const previewOrigin=useRef<HTMLElement|null>(null);
- const preview=useCallback((id:string)=>{previewOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPreviewIds(old=>old.includes(id)?old:[...old,id]);setPreviewId(id);},[]);
+ const preview=useCallback((id:string)=>{previewOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPreviewIds(old=>[...old.filter(x=>x!==id),id].slice(-3));setPreviewId(id);},[]);
  useLayoutEffect(()=>{
   if(!previewId||document.querySelector('dialog[open]'))return;
   document.querySelector<HTMLButtonElement>('.external-detail-drawer:not([hidden]) .related-return button')?.focus({preventScroll:true});
@@ -73,7 +74,7 @@ export default function App(){
    const main=mainRef.current;scrolled.current=new Set([...scrolled.current].filter(el=>main.contains(el)));
    searchScroll.current=[main,...scrolled.current].map(element=>({element,top:element.scrollTop,left:element.scrollLeft}));
   }
-  if(query&&!value)returnFromSearch.current=true;
+  if(query&&!value){returnFromSearch.current=true;setSidebarOpen(false);}
   if(previewId&&value!==query)setPreviewId(null);
   setQuery(value);
  };
@@ -162,6 +163,21 @@ export default function App(){
  useEditActions({view,query,dialogOpen:!!dialog,data,busy,run,notify});
  const navigate=useCallback((id:string)=>{if(id!==view||query)recordOperation('navigation.'+id,operationEntry());if(id==='projects'&&window.sessionStorage.getItem('journal-locate'))setLocationRevision(value=>value+1);if(id!=='settings')clearSettingsSection();returnFromSearch.current=false;setQuery('');setPreviewId(null);setView(id);setSidebarOpen(false);},[view,query]);
  const shortcuts=useShortcuts(),shortcutFocus=useRef(false);
+ const pendingSearchFocus=useRef<'select'|'resume'|null>(null);
+ const focusSearch=(input:HTMLInputElement,select:boolean)=>{
+  if(input===searchRef.current&&!sidebarOpen&&window.matchMedia?.('(max-width: 740px)').matches){
+   pendingSearchFocus.current=select?'select':'resume';
+   setSidebarOpen(true);
+   return;
+  }
+  shortcutFocus.current=true;
+  try{input.focus();if(select)input.select();}finally{shortcutFocus.current=false;}
+ };
+ useLayoutEffect(()=>{
+  if(!sidebarOpen||!pendingSearchFocus.current||!searchRef.current)return;
+  const request=pendingSearchFocus.current;pendingSearchFocus.current=null;
+  focusSearch(searchRef.current,request==='select');
+ },[sidebarOpen]);
  useEffect(()=>{
   let intent:'pointer'|'tab'|null=null,pointerTarget:EventTarget|null=null,timer:ReturnType<typeof setTimeout>|undefined;
   const clear=()=>{intent=null;pointerTarget=null;if(timer)clearTimeout(timer);timer=undefined;};
@@ -173,6 +189,23 @@ export default function App(){
  },[]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
   if(e.isComposing||e.defaultPrevented||dialog||document.querySelector('dialog[open],[role="dialog"]')||(e.target instanceof HTMLElement&&e.target.closest('[data-shortcut-recorder],[data-ai-workspace]')))return;
+  if(query&&searchRef.current&&mainRef.current&&e.keyCode!==229&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&
+     (e.key==='ArrowDown'||e.key==='ArrowUp')&&e.target instanceof HTMLElement){
+   const field=searchRef.current,fromField=e.target===field;
+   const row=e.target.closest<HTMLElement>('.search-page [data-search-item]');
+   if(!fromField&&!row)return;
+   if(fromField&&e.key==='ArrowUp')return;
+   const results=mainRef.current.querySelector('.search-page[aria-busy="false"]');
+   if(!results||results.closest('[inert],[hidden]'))return;
+   const rows=Array.from(results.querySelectorAll<HTMLElement>('[data-search-item]'));
+   const position=row?rows.indexOf(row):-1;
+   if(!rows.length||(!fromField&&position<0))return;
+   e.preventDefault();
+   if(position===0&&e.key==='ArrowUp'){focusSearch(field,false);return;}
+   const next=rows[position+(e.key==='ArrowUp'?-1:1)]?.querySelector<HTMLButtonElement>('.task-link');
+   if(next){setSidebarOpen(false);next.focus({preventScroll:true});next.scrollIntoView({block:'nearest'});}
+   return;
+  }
   const action=shortcutAction(e,shortcuts,desktopPlatform());
   if(!action||['undo','redo','create-sibling','create-child','rename','toggle-timer','stop-timer','complete','delete'].includes(action))return;
   e.preventDefault();
@@ -180,13 +213,13 @@ export default function App(){
   if(action==='search-current'||action==='search-global'){
    const labels:Record<string,string>={projects:'在事项树中搜索',inbox:'在事项树中搜索',notes:'搜索笔记',reminders:'搜索提醒'};
    const local=!query&&action==='search-current'&&labels[view]?mainRef.current?.querySelector<HTMLInputElement>(`input[aria-label="${labels[view]}"]`):null;
-   const target=local??searchRef.current;if(target){recordOperation('search.open',local?'search.current.shortcut':'search.global.shortcut');shortcutFocus.current=true;try{target.focus();target.select();}finally{shortcutFocus.current=false;}}
+   const target=local??searchRef.current;if(target){recordOperation('search.open',local?'search.current.shortcut':'search.global.shortcut');focusSearch(target,true);}
   }else if(action==='create'){recordOperation('shortcut.invoke','shortcut.create');withOperationEntry('shortcut.create',()=>{if(['projects','notes','reminders','inbox'].includes(view)&&!query)window.dispatchEvent(new Event('journal:new-item'));else setDialog({type:'task',entry:'shortcut.create'});});}
   else if(action==='help'){recordOperation('shortcut.invoke','shortcut.help');setDialog({type:'shortcuts'});}
   else if(action==='settings')withOperationEntry('shortcut.settings',()=>navigate('settings'));
   else if(action==='quit'){if(!busyRef.current){recordOperation('shortcut.invoke','shortcut.quit');window.dispatchEvent(new Event('journal:quit-request'));}}
   else if(action.startsWith('navigate-'))withOperationEntry('shortcut.navigation',()=>navigate(action.slice(9)));
- };window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);},[dialog,view,query,shortcuts,navigate]);
+ };window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);},[dialog,view,query,shortcuts,navigate,sidebarOpen]);
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
    if(e.key!=='Escape'||e.defaultPrevented||e.isComposing||e.keyCode===229||e.repeat||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||dialog)return;
@@ -202,7 +235,7 @@ export default function App(){
  useEffect(()=>api.onOpenInbox?.(()=>{window.sessionStorage.removeItem('journal-locate');window.sessionStorage.removeItem('journal-open-inbox');navigate('inbox');}),[navigate]);
  const context=React.useMemo(()=>data?{data,run,dialog:openDialog,notify,busy,date,setDate,navigate,receiptId,dismissReceipt}:null,[data,run,notify,busy,date,navigate,openDialog,receiptId,dismissReceipt]);
  const reviewCount=React.useMemo(()=>data?reviewQueue(data.state,localDate(data.now)).length:0,[data?.state,data?.now]);
- const Current=modules.find(m=>m.id===view)!.View;
+ const currentModule=modules.find(m=>m.id===view)!,Current=currentModule.View;
  const locatePreview=(id:string)=>{const task=data?.state.tasks.find(t=>t.id===id);if(!task||!data)return;const target=task.itemType==='note'?'notes':task.itemType==='reminder'?'reminders':task.itemType==='event'?'calendar':'projects';setContentScope(data.dataPath,contentGroupId(data.state,id));if(target==='projects')window.sessionStorage.setItem('journal-locate',id);else window.sessionStorage.setItem('journal-content-locate',JSON.stringify({id,module:target}));if(target==='calendar'&&task.eventAt)setDate(localDate(task.eventAt));setLocationRevision(n=>n+1);navigate(target);};
  useEnterMotion(stageRef,query?'search':view);
  return <SyncFormBoundary><div className={`application workbench content-navigation ${sidebarOpen?'sidebar-open':''} ${aiLayout.open?'ai-is-open':''} ${aiLayout.open&&aiLayout.expanded?'ai-is-expanded':''} ${aiLayout.open&&aiLayout.detail?'ai-is-detail':''}`} style={{'--ai-panel-width':`${aiLayout.width}px`} as React.CSSProperties}>
@@ -221,7 +254,7 @@ export default function App(){
     </div>
    </div>
   </aside>{sidebarOpen&&<button className="sidebar-backdrop" aria-label="收起侧栏" onClick={()=>setSidebarOpen(false)}/>}
-   <main ref={mainRef} onScrollCapture={e=>{const el=e.target;if(!query&&el instanceof HTMLElement&&el!==mainRef.current){scrolled.current.add(el);}}} className={`main ${query?'is-searching':''}`} id="main-content" tabIndex={-1}>{error&&<div className="error-banner" role="alert">{error}<Button onClick={()=>void refresh()}>重试</Button></div>}{data?<AppContext.Provider value={context!}><HandSessionContext.Provider value={handSessions}><HandSessionLoader path={data.dataPath}/><JournalClock data={data} refresh={refresh}><BreakBar/><div ref={stageRef} className="workspace-origin" hidden={aiLayout.open&&aiLayout.detail} inert={aiLayout.open&&aiLayout.detail}><div className="workspace-screen" hidden={!!query} inert={!!query}><Current key={`${view}-${locationRevision}`}/></div>{query&&<SearchResults query={query}/>}</div><AiWorkspace request={aiRequest} slot={aiSlot} view={view} onLayout={setAiLayout} onSettings={()=>{requestSettingsSection('ai');navigate('settings');}}/>{createPortal(<div className="workbench content-preview-surface">{previewIds.map(id=><div key={id} className="external-detail-drawer" hidden={previewId!==id} inert={previewId!==id} aria-label="内容预览"><RelatedDetail id={id} onLocate={locatePreview} onClose={()=>{setPreviewId(current=>current===id?null:current);if(previewOrigin.current?.isConnected)previewOrigin.current.focus({preventScroll:true});}}/></div>)}</div>,document.body)}{dialog&&<Dialogs key={`${dialog.type}-${dialog.id??'new'}`} spec={dialog}/>}{(view!=='today'||date!==localDate(data.now)||query||aiLayout.open&&aiLayout.detail)&&<LiveDock/>}{receipt?.page===view&&(view!=='today'||query||date!==today||aiLayout.open&&aiLayout.detail)&&<FocusFinish floating/>}</JournalClock></HandSessionContext.Provider></AppContext.Provider>:!error&&<div className="loading">正在打开工作日志…</div>}</main><div ref={setAiSlot} className="ai-workspace-slot" hidden={!aiLayout.open}/>
+   <main ref={mainRef} onScrollCapture={e=>{const el=e.target;if(!query&&el instanceof HTMLElement&&el!==mainRef.current){scrolled.current.add(el);}}} className={`main ${query?'is-searching':''}`} id="main-content" tabIndex={-1}>{error&&<div className="error-banner" role="alert">{error}<Button onClick={()=>void refresh()}>重试</Button></div>}{data?<AppContext.Provider value={context!}><HandSessionContext.Provider value={handSessions}><HandSessionLoader path={data.dataPath}/><JournalClock data={data} refresh={refresh}><BreakBar/><div ref={stageRef} className="workspace-origin" hidden={aiLayout.open&&aiLayout.detail} inert={aiLayout.open&&aiLayout.detail}><div className="workspace-screen" hidden={!!query} inert={!!query}><ModuleErrorBoundary label={currentModule.name} resetKey={`${view}-${locationRevision}`}><Current key={`${view}-${locationRevision}`}/></ModuleErrorBoundary></div>{query&&<SearchResults query={query}/>}</div><ModuleErrorBoundary label="AI 助手" resetKey={String(aiRequest?.sequence??0)}><AiWorkspace request={aiRequest} slot={aiSlot} view={view} onLayout={setAiLayout} onSettings={()=>{requestSettingsSection('ai');navigate('settings');}}/></ModuleErrorBoundary>{createPortal(<div className="workbench content-preview-surface">{previewIds.map(id=><div key={id} className="external-detail-drawer" hidden={previewId!==id} inert={previewId!==id} aria-label="内容预览"><ModuleErrorBoundary label="关联内容" resetKey={id}><RelatedDetail id={id} onLocate={locatePreview} onClose={()=>{setPreviewId(current=>current===id?null:current);if(previewOrigin.current?.isConnected)previewOrigin.current.focus({preventScroll:true});}}/></ModuleErrorBoundary></div>)}</div>,document.body)}{dialog&&<Dialogs key={`${dialog.type}-${dialog.id??'new'}`} spec={dialog}/>}{(view!=='today'||date!==localDate(data.now)||query||aiLayout.open&&aiLayout.detail)&&<LiveDock/>}{receipt?.page===view&&(view!=='today'||query||date!==today||aiLayout.open&&aiLayout.detail)&&<FocusFinish floating/>}</JournalClock></HandSessionContext.Provider></AppContext.Provider>:!error&&<div className="loading">正在打开工作日志…</div>}</main><div ref={setAiSlot} className="ai-workspace-slot" hidden={!aiLayout.open}/>
   </div>
 
 

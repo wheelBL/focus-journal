@@ -8,24 +8,28 @@ import {useItemActions} from './useItemActions';
 import {useDialogAction} from './useDialogAction';
 import {restUnavailableReason} from './rest-availability';
 import {useNextStepDraft} from './next-step-draft';
-import {Button,Field,Modal,minuteText,timeText,useJournal,useWorkspaceJournal} from './ui';
+import {Button,Field,Modal,minuteText,timeText,useWorkspaceJournal} from './ui';
 
 export function SummaryForm({id}:{id:string}){
- const {data,run,dialog,notify}=useJournal(),{session:hand}=useHandStore(data.dataPath),requestState=useItemActions();
+ const {data,run,dialog,notify}=useWorkspaceJournal(),{session:hand}=useHandStore(data.dataPath),requestState=useItemActions();
  const session=data.state.sessions.find(s=>s.id===id),task=data.state.tasks.find(t=>t.id===session?.taskId);
- const sessions=useWorkspaceJournal().data.state.sessions,taskId=task?.id;
+ const sessions=data.state.sessions,taskId=task?.id;
  const canSetNext=useMemo(()=>!!taskId&&task?.status==='open'&&latestEndedSession(sessions,s=>s.taskId===taskId)?.id===id,[sessions,taskId,task?.status,id]);
- const [summary,setSummary]=useState(session?.summary??''),[remaining,setRemaining]=useState('');
+ const [summaryDraft,setSummaryDraft]=useState<string|null>(null),[remaining,setRemaining]=useState('');
+ // A clean editor follows the journal. Esc must not save an old snapshot over a newer summary.
+ const summary=summaryDraft??session?.summary??'';
  const currentNext=task?.nextAction??'';
  const nextDraft=useNextStepDraft(data.dataPath,id,currentNext);
  const nextAction=nextDraft.text.trim();
- const changedNext=canSetNext&&!!nextAction&&nextAction!==currentNext;
+ const nextConflict=canSetNext&&nextDraft.conflict;
+ const changedNext=canSetNext&&!nextConflict&&!!nextAction&&nextAction!==currentNext;
  const {perform,dismiss,saving,error}=useDialogAction();
  const persist=(rest=false)=>run({type:'session.summary',payload:{id,summary,remainingMinutes:remaining===''?null:Number(remaining),rest,...(changedNext?{nextAction,expectedNextAction:nextDraft.base}:{})}});
- const save=async(rest=false)=>{if(await perform(()=>persist(rest))){if(canSetNext)nextDraft.clear();dialog(null);notify('小结已保存',id);}};
+ const clearSavedDraft=()=>{if(canSetNext&&!nextConflict)nextDraft.clear();};
+ const save=async(rest=false)=>{if(await perform(()=>persist(rest))){clearSavedDraft();dialog(null);notify(nextConflict?'小结已保存，下一步草稿已保留':'小结已保存',id);}};
  const complete=()=>perform(async()=>{
   await persist();
-  if(canSetNext)nextDraft.clear();
+  clearSavedDraft();
   const completed=await requestState(task!.id,'done');
   if(completed)dialog(null);
   notify(completed?'小结已保存，事项已完成':'小结已保存',id);
@@ -38,9 +42,9 @@ export function SummaryForm({id}:{id:string}){
   <div className="saved-heading"><CheckmarkCircle20Filled/><div><h3>已记录 {minuteText(session.durationMs)}</h3><p>{timeText(session.start)}–{timeText(session.end)} · {task?task.status==='done'?'任务已完成':'任务继续进行':session.handEntryId?'手头在做':'未关联事项'}</p></div></div>
   <p className="dialog-task-title">{sessionTitle(data.state,session.taskId,session,hand.list)}</p>
   <p className="muted">时间已经保存。选择「稍后填写」也会保存已填的内容。</p>
-  <Field label="本次推进了什么"><textarea autoFocus aria-label="本次推进了什么" rows={3} maxLength={2000} value={summary} onChange={e=>setSummary(e.target.value)} placeholder="留下可回顾的结果，而不只是一个时长"/></Field>
+  <Field label="本次推进了什么"><textarea autoFocus aria-label="本次推进了什么" rows={3} maxLength={2000} value={summary} onChange={e=>setSummaryDraft(e.target.value===session.summary?null:e.target.value)} placeholder="留下可回顾的结果，而不只是一个时长"/></Field>
   {canSetNext&&<Field label="下次从哪开始（可选）" hint={currentNext?'留空会保留现有的下一步。':undefined}><input aria-label="下次从哪开始" maxLength={2000} value={nextDraft.exists?nextDraft.text:currentNext} onChange={e=>nextDraft.edit(e.target.value)} placeholder={currentNext||'例如，先核对第 3 条报价'}/></Field>}
-  {canSetNext&&nextDraft.conflict&&<p role="status">下一步已更新为「{currentNext||'空白'}」。<Button type="button" subtle onClick={nextDraft.acceptCurrent}>继续使用草稿</Button></p>}
+  {nextConflict&&<p role="status">下一步已更新为「{currentNext||'空白'}」。保存小结会保留这条更新和你的草稿。<Button type="button" subtle onClick={nextDraft.acceptCurrent}>继续使用草稿</Button></p>}
   {!canSetNext&&nextDraft.text&&<Field label="这次留下的下一步草稿"><textarea rows={2} readOnly value={nextDraft.text}/></Field>}
   {task&&<Field label="估计还需要多少分钟（可选）" hint={`原估计 ${task.estimateMinutes??'未填写'} 分钟将继续保留。`}><input type="number" min={0} max={1440} value={remaining} onChange={e=>setRemaining(e.target.value)}/></Field>}
   {error&&<p role="alert" className="form-error">{error}</p>}
@@ -50,7 +54,7 @@ export function SummaryForm({id}:{id:string}){
 }
 
 export function SessionRecord({id}:{id:string}){
- const {data,dialog}=useJournal(),{session:hand}=useHandStore(data.dataPath),record=data.state.sessions.find(s=>s.id===id);
+ const {data,dialog}=useWorkspaceJournal(),{session:hand}=useHandStore(data.dataPath),record=data.state.sessions.find(s=>s.id===id);
  const endDate=record?.end?localDate(record.end):null;
  return <Modal title="本次记录" onClose={()=>dialog(null)}>
   {record?<><h3>{sessionTitle(data.state,record.taskId,record,hand.list)}</h3>

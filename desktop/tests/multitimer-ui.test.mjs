@@ -34,9 +34,12 @@ test('full app concurrent timers keep tree, Today, dock and summaries synchroniz
  await action(()=>root.render(React.createElement(App)));
  try{
   await t.test('tree defaults to one running timer and explicit parallel keeps both running',async()=>{
-   await click(label('任务'));await click(label('开始写作'));clock.advance(10000);await click(label('开始阅读'));
+   await click(label('任务'));assert.equal(label('开始阅读').textContent,'开始');
+   await click(label('开始写作'));clock.advance(10000);
+   assert.equal(label('切换到 阅读').textContent,'切换');assert.match(label('切换到 阅读').title,/暂停当前计时/);
+   await click(label('切换到 阅读'));
    assert.equal(service.snapshot().timers.length,2);assert.equal(document.querySelectorAll('.outline-row.timing').length,2);
-   assert.ok(service.snapshot().timers.find(t=>t.taskId===a).paused);assert.ok(!service.snapshot().timers.find(t=>t.taskId===b).paused);assert.equal(label('开始练习').disabled,false);
+   assert.ok(service.snapshot().timers.find(t=>t.taskId===a).paused);assert.ok(!service.snapshot().timers.find(t=>t.taskId===b).paused);assert.equal(label('切换到 练习').disabled,false);
    await click(label('恢复写作'));assert.ok(service.snapshot().timers.find(t=>t.taskId===b).paused);
    await click(label('阅读',query('[role=tree]')));await click(label('并行计时 阅读',query('.task-inspector')));assert.equal(service.snapshot().timers.filter(t=>!t.paused).length,2);
   });

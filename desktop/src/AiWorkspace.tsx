@@ -26,7 +26,7 @@ export function AiWorkspace({request,slot,view,onLayout,onSettings}:{request:AiW
  const focusComposer=useCallback(()=>{requestAnimationFrame(()=>panelRef.current?.querySelector<HTMLTextAreaElement>('textarea[aria-label="给 AI 的问题"]')?.focus({preventScroll:true}));},[]);
  const back=()=>{setDetailId(null);setOpen(true);focusComposer();};
  const close=()=>{const target=origin.current;setOpen(false);setDetailId(null);requestAnimationFrame(()=>{if(target?.isConnected&&!target.closest('[hidden],[inert]'))target.focus({preventScroll:true});});};
- const showItem=(id:string)=>{setVisited(ids=>ids.includes(id)?ids:[...ids,id]);setDetailId(id);setExpanded(false);};
+ const showItem=(id:string)=>{setVisited(ids=>[...ids.filter(x=>x!==id),id].slice(-3));setDetailId(id);setExpanded(false);};
  const clampWidth=(next:number,max:number)=>Math.max(380,Math.min(max,Math.round(next)));
  // Preview directly in the grid. Persist one width when released; cancellation restores the previous preference.
  const finishDrag=useCallback((commit:boolean,position?:number)=>{

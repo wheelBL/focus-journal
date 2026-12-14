@@ -2,12 +2,12 @@ import {useHandStore} from './hand-session';
 import React from 'react';
 import {sessionTitle} from '../core/session-label';
 import {localDate,type Session} from '../core/types';
-import {useJournal,Button,Modal,minuteText,timeText} from './ui';
+import {useWorkspaceJournal,Button,Modal,minuteText,timeText} from './ui';
 import {useDialogAction} from './useDialogAction';
 import './effort-trash.css';
 
 export function DiscardEffortConfirmation({record,summary,onCancel,onDiscard,cancelLabel='返回补充'}:{record:Session;summary?:string;onCancel:()=>void;onDiscard:()=>void;cancelLabel?:string}){
- const {data,run,notify}=useJournal(),{session:hand}=useHandStore(data.dataPath),action=useDialogAction();
+ const {data,run,notify}=useWorkspaceJournal(),{session:hand}=useHandStore(data.dataPath),action=useDialogAction();
  const discard=async()=>{
   if(await action.perform(()=>run({type:'session.delete',payload:{id:record.id,...summary===undefined?{}:{summary}}}))){
    notify('这段时长已移入“已删除投入”',undefined,{type:'session.restore',payload:{id:record.id}});onDiscard();
@@ -24,7 +24,7 @@ export function DiscardEffortConfirmation({record,summary,onCancel,onDiscard,can
 }
 
 export function DiscardEffortDialog({id}:{id:string}){
- const {data,dialog,busy}=useJournal(),record=data.state.sessions.find(s=>s.id===id);
+ const {data,dialog,busy}=useWorkspaceJournal(),record=data.state.sessions.find(s=>s.id===id);
  const close=()=>{if(!busy)dialog(null);};
  return <Modal title="放弃这段投入" onClose={close} busy={busy}>
   {record?.status==='ended'?<DiscardEffortConfirmation record={record} cancelLabel="保留记录" onCancel={close} onDiscard={()=>dialog(null)}/>:<><p>这段投入已更新，请返回查看。</p><Button onClick={close}>返回</Button></>}
@@ -32,7 +32,7 @@ export function DiscardEffortDialog({id}:{id:string}){
 }
 
 export function DeletedEffortDialog({close}:{close:()=>void}){
- const {data,run,notify}=useJournal(),{session:hand}=useHandStore(data.dataPath),action=useDialogAction();
+ const {data,run,notify}=useWorkspaceJournal(),{session:hand}=useHandStore(data.dataPath),action=useDialogAction();
  const records=[...data.state.deletedSessions].sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
  const restore=async(record:Session)=>{
   if(await action.perform(()=>run({type:'session.restore',payload:{id:record.id}})))notify(record.taskId===null?(record.handEntryId?'手头记录投入已恢复':'投入已恢复，可在待补充事项中继续关联'):'投入已恢复，事项累计时间已更新');

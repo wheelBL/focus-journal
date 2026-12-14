@@ -1,4 +1,4 @@
-/* Keep the title as the only tab stop. Its hit area covers the path, icon and elapsed time. */
+/* The title covers the path, icon and elapsed time. The timer has its own target. */
 .journal-style .workbench .search-page .page-header {align-items:center;flex-wrap:wrap;gap:8px 20px;margin-bottom:16px}
 .journal-style .workbench .search-page .page-header>div {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .journal-style .workbench .search-page .page-header :is(p,label) {margin:0;font-size:var(--type-meta)}
@@ -9,7 +9,7 @@
 }
 .journal-style .workbench .search-page .project-task:is(:hover,:focus-within) {background:var(--surface-hover)}
 .journal-style .workbench .search-page .project-task:active {background:var(--accent-soft)}
-.journal-style .workbench .search-page .project-task:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:-2px}
+.journal-style .workbench .search-page .project-task:has(.task-link:focus-visible) {outline:2px solid var(--accent);outline-offset:-2px}
 .journal-style .workbench .search-page .project-task>svg {align-self:flex-start;margin-top:2px;width:19px;height:19px;flex:none;color:var(--text-secondary)}
 .journal-style .workbench .search-page .project-task>[data-symbol=note] {color:var(--text-positive)}
 .journal-style .workbench .search-page .project-task>[data-symbol=group] {color:var(--text-action)}
@@ -24,6 +24,16 @@
  font-size:var(--type-meta);line-height:1.5;color:var(--text-secondary);margin:2px 0 0;
 }
 .journal-style .workbench .search-page .project-task>span {font-variant-numeric:tabular-nums;white-space:nowrap}
+.journal-style .workbench .search-page .search-timer {
+ position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;justify-content:center;
+ min-height:32px;min-width:32px;padding:4px 8px;gap:4px;color:var(--text-action);font-size:var(--type-meta);
+}
+.journal-style .workbench .search-page .search-timer svg {width:17px;height:17px}
+.journal-style .workbench .search-page .search-timer:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:740px){
+ .journal-style .workbench .search-page .project-task {gap:6px}
+ .journal-style .workbench .search-page .search-timer>span {display:none}
+}
 .journal-style .workbench .sidebar .top-search button {align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:6px}
 .journal-style .workbench .sidebar .top-search button:hover {background:var(--shell-hover);color:var(--shell-ink)}
 .journal-style .workbench .sidebar .top-search input {flex:1;min-width:0}
@@ -82,5 +92,5 @@
  .journal-style .workbench .execution-home .deleted-effort-entry span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 }
 @media (forced-colors:active) {
- .journal-style .workbench .search-page .project-task:has(:focus-visible) {outline-color:Highlight}
+ .journal-style .workbench .search-page .project-task:has(.task-link:focus-visible) {outline-color:Highlight}
 }

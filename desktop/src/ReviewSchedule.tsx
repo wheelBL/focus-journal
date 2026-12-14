@@ -1,11 +1,11 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {localDate,shiftDate,type ReviewSchedule as Schedule} from '../core/types';
 import {nextReviewDate} from '../core/item-reviews';
-import {Button,Field,Modal,useJournal} from './ui';
+import {Button,Field,Modal,useWorkspaceJournal} from './ui';
 import {useDialogAction} from './useDialogAction';
 
 export function ReviewScheduleEditor({id,expanded=false,putAside=false,onSaved,onSavingChange}:{id:string;expanded?:boolean;putAside?:boolean;onSaved?:()=>void;onSavingChange?:(saving:boolean)=>void}){
- const {data,run,notify,busy}=useJournal(),task=data.state.tasks.find(t=>t.id===id)!,schedule=task.reviewSchedule;
+ const {data,run,notify,busy}=useWorkspaceJournal(),task=data.state.tasks.find(t=>t.id===id)!,schedule=task.reviewSchedule;
  const [enabled,setEnabled]=useState(putAside||(schedule?.enabled??false)),[next,setNext]=useState(schedule?.nextDate??shiftDate(localDate(data.now),7)),[unit,setUnit]=useState<Schedule['interval']['unit']>(schedule?.interval.unit??'weeks'),[count,setCount]=useState(schedule?.interval.count??1),[pause,setPause]=useState(putAside),action=useDialogAction(),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{setEnabled(putAside||(schedule?.enabled??false));setNext(schedule?.nextDate??shiftDate(localDate(data.now),7));setUnit(schedule?.interval.unit??'weeks');setCount(schedule?.interval.count??1);setPause(putAside);},[id,JSON.stringify(schedule),putAside]);
@@ -20,4 +20,4 @@ export function ReviewScheduleEditor({id,expanded=false,putAside=false,onSaved,o
  </fieldset></form>;
  return expanded?form:<details className="regular-review-settings"><summary onClick={e=>{if(action.saving)e.preventDefault();}}>定期审视{schedule?.enabled?` · ${schedule.nextDate}${schedule.nextDate&&schedule.nextDate<=localDate(data.now)?' · 需要重新判断':''}`:' · 未开启'}</summary>{form}{data.state.itemReviews.some(r=>r.itemId===id)&&<details className="item-review-history"><summary>审视记录</summary>{data.state.itemReviews.filter(r=>r.itemId===id).slice().reverse().slice(0,10).map(r=><p key={r.id}>{localDate(r.reviewedAt)} {r.undoneAt?'· 已撤销':'· 已审视'}<br/>{r.note||'未填写说明'}<br/><small>当次安排：{r.nextDate??'结束安排'}</small></p>)}</details>}</details>;
 }
-export function ReviewScheduleDialog({id,putAside=false}:{id:string;putAside?:boolean}){const {data,dialog}=useJournal(),[saving,setSaving]=useState(false),pending=useRef(false);const savingChanged=(value:boolean)=>{pending.current=value;setSaving(value);};return <Modal title={`${putAside?'暂时放下':'定期审视'} · ${data.state.tasks.find(t=>t.id===id)?.title??''}`} onClose={()=>{if(!pending.current)dialog(null);}} busy={saving}><ReviewScheduleEditor id={id} expanded putAside={putAside} onSavingChange={savingChanged} onSaved={()=>dialog(null)}/></Modal>;}
+export function ReviewScheduleDialog({id,putAside=false}:{id:string;putAside?:boolean}){const {data,dialog}=useWorkspaceJournal(),[saving,setSaving]=useState(false),pending=useRef(false);const savingChanged=(value:boolean)=>{pending.current=value;setSaving(value);};return <Modal title={`${putAside?'暂时放下':'定期审视'} · ${data.state.tasks.find(t=>t.id===id)?.title??''}`} onClose={()=>{if(!pending.current)dialog(null);}} busy={saving}><ReviewScheduleEditor id={id} expanded putAside={putAside} onSavingChange={savingChanged} onSaved={()=>dialog(null)}/></Modal>;}

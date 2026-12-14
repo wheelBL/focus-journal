@@ -97,6 +97,42 @@ test('named session summary retains edits on defer and survives external session
  }finally{await h.close();}
 });
 
+test('deferring a conflicting next step keeps both the journal value and the editable draft',async()=>{
+ const h=await appDom();try{
+  const taskId=h.add('准备设计稿');await h.mount();await h.command({type:'focus.start',payload:{taskId}});h.clock.advance(60000);
+  await h.click(h.button('结束本次',h.query('.task-card')));
+  const id=h.service.snapshot().state.sessions[0].id;
+  await h.input(h.label('顺手记一句下次从哪开始'),'核对标题');
+  await h.click(h.button('查看小结',h.label('刚结束的计时')));
+  await h.input(h.label('本次推进了什么'),'已完成草图');
+  await h.command({type:'session.next-action',payload:{id,expected:'',nextAction:'先确认范围'}});
+  assert.match(h.query('dialog').textContent,/先确认范围/);
+  await escape(h);
+  assert.equal(document.querySelector('dialog')===null,true,'Esc should save the summary without forcing a next-step overwrite');
+  assert.equal(h.service.snapshot().state.sessions[0].summary,'已完成草图');
+  assert.equal(h.get(taskId).nextAction,'先确认范围');
+  assert.equal(h.label('顺手记一句下次从哪开始').value,'核对标题');
+  await h.click(h.button('查看小结',h.label('刚结束的计时')));
+  await h.click(h.button('继续使用草稿',h.query('dialog')));
+  await h.click(h.button('保存小结'));
+  assert.equal(h.get(taskId).nextAction,'核对标题');
+  assert.equal(h.label('顺手记一句下次从哪开始').value,'');
+ }finally{await h.close();}
+});
+
+test('an untouched summary follows external edits and does not revert them on close',async()=>{
+ const h=await appDom();try{
+  const taskId=h.add('整理反馈');await h.mount();await h.command({type:'focus.start',payload:{taskId}});h.clock.advance(60000);
+  await h.click(h.button('结束本次',h.query('.task-card')));
+  await h.click(h.button('查看小结',h.label('刚结束的计时')));
+  const id=h.service.snapshot().state.sessions[0].id;
+  await h.command({type:'session.summary',payload:{id,summary:'外部补入的进展'}});
+  assert.equal(h.label('本次推进了什么').value,'外部补入的进展');
+  await escape(h);
+  assert.equal(h.service.snapshot().state.sessions[0].summary,'外部补入的进展');
+ }finally{await h.close();}
+});
+
 test('a saved next step is visible the next day and one click continues the right task',async()=>{
  const h=await appDom();try{
   const quote=h.add('核对供应商报价'),mail=h.add('回邮件');

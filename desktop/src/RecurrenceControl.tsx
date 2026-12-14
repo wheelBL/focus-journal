@@ -5,12 +5,12 @@ import type {Task,Recurrence} from '../core/types';
 import {isEvent,isReminder,isTask} from '../core/item-kind';
 import {recurrenceBase,recurrenceLabel,nextOccurrence,validateRecurrence} from '../core/recurrence';
 import {localDate} from '../core/types';
-import {useJournal,Button,Field,Modal} from './ui';
+import {useWorkspaceJournal,Button,Field,Modal} from './ui';
 import {useDialogAction} from './useDialogAction';
 import './recurrence.css';
 
 export function RecurrenceControl({task,initialOpen=false,onSavingChange}:{task:Task;initialOpen?:boolean;onSavingChange?:(saving:boolean)=>void}){
- const {data,run,busy,notify}=useJournal(),[open,setOpen]=useState(initialOpen),[converting,setConverting]=useState(false),action=useDialogAction(),active=useRef(true);
+ const {data,run,busy,notify}=useWorkspaceJournal(),[open,setOpen]=useState(initialOpen),[converting,setConverting]=useState(false),action=useDialogAction(),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const base=isReminder(task)&&task.reminder?localDate(task.reminder.at):recurrenceBase(task,data.now);
  const initial=():Recurrence=>task.recurrence??{mode:'calendar',unit:'day',interval:1,anchor:base,weekdays:[new Date(`${base}T12:00:00`).getDay()],until:null};
@@ -39,7 +39,7 @@ export function RecurrenceControl({task,initialOpen=false,onSavingChange}:{task:
  </section>;
 }
 export function RecurrenceDialog({id}:{id:string}){
- const {data,dialog}=useJournal(),task=data.state.tasks.find(t=>t.id===id),[saving,setSaving]=useState(false),pending=useRef(false);
+ const {data,dialog}=useWorkspaceJournal(),task=data.state.tasks.find(t=>t.id===id),[saving,setSaving]=useState(false),pending=useRef(false);
  const savingChanged=(value:boolean)=>{pending.current=value;setSaving(value);};
  return <Modal title="重复安排" onClose={()=>{if(!pending.current)dialog(null);}} busy={saving}>{task&&<><h3>{task.title}</h3><RecurrenceControl task={task} initialOpen onSavingChange={savingChanged}/></>}</Modal>;
 }

@@ -39,3 +39,22 @@ test('native hand reminders and break continuation use retained local titles and
  service.execute({type:'break.continue'});assert.equal(service.snapshot().state.sessions.at(-1)?.handEntryId,'native-hand');assert.equal(service.floatingTimerSnapshot().timers[0].title,titles.formerTitles[0].text);
  assert.equal(service.exportJson().includes(titles.formerTitles[0].text),false);service.shutdown();
 });
+
+test('NowDoingStore serves repeated reads from memory cache and updates immediately on change',async()=>{
+ const {mkdtempSync,rmSync,unlinkSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const path=await import('node:path');
+ const {NowDoingStore}=await import('../electron/now-doing-store');
+ const dir=mkdtempSync(path.join(tmpdir(),'journal-now-doing-cache-'));
+ try{
+  const file=path.join(dir,'now-doing.json'),store=new NowDoingStore(file);
+  assert.deepEqual(store.read().entries,[]);
+  const added=store.change({type:'add',text:'缓存条目'});
+  assert.equal(added.entries.length,1);
+  // Deleting the backing file must not fail or reset reads served from the instance cache.
+  unlinkSync(file);
+  assert.equal(store.read().entries[0].text,'缓存条目');
+  const next=store.change({type:'add',text:'第二条'});
+  assert.equal(next.entries.length,2);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

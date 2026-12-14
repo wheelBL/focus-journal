@@ -4,12 +4,12 @@ import {localDate} from '../core/types';
 import {isTask} from '../core/item-kind';
 import {reminderTime} from '../core/item-reminders';
 import {validateRecurrence} from '../core/recurrence';
-import {Button,Field,Modal,localDateTimeInput,useJournal} from './ui';
+import {Button,Field,Modal,localDateTimeInput,useWorkspaceJournal} from './ui';
 import {ReminderTimeField} from './ItemReminder';
 import {useDialogAction} from './useDialogAction';
 
 export function ReminderConvertDialog({id,onClose,initialRule}:{id:string;onClose?:()=>void;initialRule?:Recurrence}){
- const {data,run,dialog}=useJournal(),task=data.state.tasks.find(t=>t.id===id),action=useDialogAction(),active=useRef(true);
+ const {data,run,dialog}=useWorkspaceJournal(),task=data.state.tasks.find(t=>t.id===id),action=useDialogAction(),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const initial=task?localDateTimeInput(reminderTime(task))||(!task.plannedDate&&task.dueAt&&task.dueAt.length>10?localDateTimeInput(task.dueAt):'')||`${task.plannedDate??(task.dueAt?localDate(task.dueAt):localDate(data.now))}T09:00`:'';
  const [at,setAt]=useState(initial),[repeat,setRepeat]=useState(!!initialRule||!!task?.recurrence),[accepted,setAccepted]=useState(false);

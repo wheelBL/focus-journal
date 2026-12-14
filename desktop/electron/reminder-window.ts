@@ -17,6 +17,13 @@ export class ReminderWindow{
  private cueId=0;
  private state:ReminderWindowState={alerts:[],settings:{sound:true,volume:60,repeatSeconds:30},preview:false,cue:null};
  private awaiting=new Map<number,{resolve:()=>void;reject:(e:Error)=>void;timeout:ReturnType<typeof setTimeout>}>();
+ private audioListener=(event:Electron.IpcMainEvent,id:unknown,error:unknown)=>{
+  if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)return;
+  if(typeof id!=='number')return;
+  const message=typeof error==='string'?error.slice(0,250):undefined;
+  this.log(message?'reminder-audio-error':'reminder-audio-playing',{cueId:id,error:message});
+  const pending=this.awaiting.get(id);if(pending){clearTimeout(pending.timeout);this.awaiting.delete(id);message?pending.reject(new Error(message)):pending.resolve();}
+ };
  constructor(private service:JournalService,private changed:()=>void,private icon:string,private log:(event:string,details?:unknown)=>void,private openItem:(id:string)=>void=()=>{},private openSession:(id:string)=>void=()=>{},private openJournal:(reveal?:boolean)=>void=()=>{},private presentationChanged:()=>void=()=>{},private openInbox:()=>void=()=>{}){
   const trusted=(event:Electron.IpcMainInvokeEvent|Electron.IpcMainEvent)=>{if(!this.window||event.sender!==this.window.webContents||event.senderFrame!==this.window.webContents.mainFrame)throw new Error('无效的提醒窗口请求。');};
   ipcMain.handle('reminder:snapshot',event=>{trusted(event);return this.state;});
@@ -43,12 +50,7 @@ export class ReminderWindow{
    this.service.execute({type:ending?'focus.stop':`reminder.${action}`,payload:{sessionId,rest:action==='stop-rest'}});this.changed();
    if(ending)this.openSession(alert.sessionId);
   });
-  ipcMain.on('reminder:audio-result',(event,id:unknown,error:unknown)=>{
-   trusted(event);if(typeof id!=='number')return;
-   const message=typeof error==='string'?error.slice(0,250):undefined;
-   this.log(message?'reminder-audio-error':'reminder-audio-playing',{cueId:id,error:message});
-   const pending=this.awaiting.get(id);if(pending){clearTimeout(pending.timeout);this.awaiting.delete(id);message?pending.reject(new Error(message)):pending.resolve();}
-  });
+  ipcMain.on('reminder:audio-result',this.audioListener);
  }
  private async ensure(){
   if(this.disposed)return;if(this.loading)return this.loading;if(this.window&&!this.window.isDestroyed())return;
@@ -66,7 +68,7 @@ export class ReminderWindow{
  sync(){
   if(this.disposed)return;
   const actual=this.service.reminderSnapshot().alerts;
-  if(!actual.length&&!this.mode&&!this.window){this.cadence.clear();return;}
+  if(!actual.length&&!this.mode&&(!this.window||(!this.window.isVisible()&&!this.state.alerts.length))){this.cadence.clear();return;}
   void this.ensure().then(()=>this.render()).catch(e=>this.log('reminder-window-error',String(e)));
  }
  isPresenting(){return this.mode==='card'||this.service.reminderSnapshot().alerts.length>0;}
@@ -111,6 +113,9 @@ export class ReminderWindow{
  }
  private endPreview(){this.mode=null;this.previewSettings=null;this.state.cue=null;this.render();}
  dispose(){
-  this.disposed=true;this.cadence.clear();for(const p of this.awaiting.values()){clearTimeout(p.timeout);p.reject(new Error('应用已退出。'));}this.awaiting.clear();this.window?.destroy();this.window=null;
+  this.disposed=true;this.cadence.clear();for(const p of this.awaiting.values()){clearTimeout(p.timeout);p.reject(new Error('应用已退出。'));}this.awaiting.clear();
+  for(const channel of ['reminder:snapshot','reminder:action'])ipcMain.removeHandler(channel);
+  ipcMain.removeListener?.('reminder:audio-result',this.audioListener);
+  this.window?.destroy();this.window=null;
  }
 }

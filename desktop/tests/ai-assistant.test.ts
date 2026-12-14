@@ -139,9 +139,20 @@ test('AI work proposals validate scope, values and local date while allowing rev
 });
 
 
-test('AI context excludes hand work and its effort from all aggregates',()=>{
- const s=snapshot();s.state.tasks.push(task('hand',null,{handEntryId:'private-hand',title:'PRIVATE_HAND'}));s.state.sessions.push(session('hand-session','child','2026-10-22T00:00:00Z','2026-10-22T01:00:00Z',{handEntryId:'private-hand',summary:'PRIVATE_HAND_EFFORT'}));
- const context=buildAiContext(s,{kind:'all'}),data=JSON.parse(context.content);assert.equal(context.content.includes('PRIVATE_HAND'),false);assert.equal(context.ids.has('hand'),false);assert.equal(data.items.find((t:any)=>t.id==='child').spentMinutes,0);assert.equal(data.items.find((t:any)=>t.id==='child').todayBranchMinutes,0);
+test('AI context excludes unconverted hand sessions while including formal tasks converted from hand work',()=>{
+ const s=snapshot();
+ s.state.tasks.push(task('converted',null,{handEntryId:'converted-hand',title:'已转正任务'}),task('converted-child','converted',{title:'已转正子任务'}));
+ s.state.sessions.push(
+  {...session('unconverted-hand','child','2026-10-22T00:00:00Z','2026-10-22T00:40:00Z',{handEntryId:'private-hand',summary:'PRIVATE_HAND_EFFORT'}),taskId:null},
+  session('converted-session','converted','2026-10-22T01:00:00Z','2026-10-22T01:30:00Z',{handEntryId:'converted-hand',summary:'转正后投入'})
+ );
+ const context=buildAiContext(s,{kind:'all'}),data=JSON.parse(context.content);
+ assert.equal(context.content.includes('PRIVATE_HAND_EFFORT'),false);
+ assert.ok(context.ids.has('converted'));
+ assert.ok(context.ids.has('converted-child'));
+ const convertedItem=data.items.find((t:any)=>t.id==='converted');
+ assert.equal(convertedItem.spentMinutes,30);
+ assert.equal(data.items.find((t:any)=>t.id==='child').spentMinutes,0);
 });
 
 

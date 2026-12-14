@@ -180,6 +180,7 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const hiddenDeadlines=useMemo(()=>layout==='tree'&&collapsed.size&&!filter.trash
   ?foldedDeadlines(index,match,presentations):null,[layout,collapsed.size,filter.trash,index,match,presentations]);
  const previousRows=useRef(rows);
+ const completingRow=useRef<HTMLDivElement|null>(null);
  useEffect(()=>{
   const prior=previousRows.current;
   previousRows.current=rows;
@@ -187,14 +188,27 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
   if(creator)return;
   const item=selected?index.nodes.get(selected)?.record as Task|undefined:undefined;
   if(selected&&keep.has(selected)&&(reviewRoot||!item||!isInformation(item)||isGroup(item)))return;
-  const at=item?.status==='done'?prior.findIndex(row=>row.node.id===selected):-1;
+  const source=completingRow.current;
+  const keyboard=!!source&&source.dataset.outlineId===selected&&!source.isConnected;
+  const at=item?.status==='done'||keyboard?prior.findIndex(row=>row.node.id===selected):-1;
   if(at>=0){
    // Completing an item should not send a reader back to the first row.
    const nearby=rows.find((row,i)=>i>=at&&match.has(row.node.id))??rows.findLast(row=>match.has(row.node.id));
-   if(nearby){setSelected(nearby.node.id);return;}
+   if(nearby){
+    setSelected(nearby.node.id);
+    if(keyboard&&document.activeElement===document.body)focusRow(nearby.node.id,true);
+    return;
+   }
   }
   setSelected(rows.find(r=>match.has(r.node.id))?.node.id??rows[0]?.node.id??null);
  },[selected,keep,rows,match,creator,index,reviewRoot]);
+ // Consume the keyboard hand-off once, including failed saves and commands that opened a dialog.
+ const wasBusy=useRef(false);
+ useEffect(()=>{
+  if(busy){wasBusy.current=true;return;}
+  if(wasBusy.current){wasBusy.current=false;completingRow.current=null;return;}
+  if(completingRow.current&&completingRow.current.dataset.outlineId!==selected)completingRow.current=null;
+ },[busy,selected,rows]);
  useEffect(()=>()=>{if(hover.current)clearTimeout(hover.current.timer);},[]);
  const selectable=useMemo(()=>rows.filter(r=>match.has(r.node.id)).map(r=>r.node.id),[rows,match]);
  const rowIds=useMemo(()=>rows.map(r=>r.node.id),[rows]),selection=useOutlineSelection(selectable,JSON.stringify({...filter,sort:undefined})),{batch}=selection;
@@ -225,7 +239,7 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const motionSignature=useMemo(()=>smallMotion?rows.map(r=>`${r.node.id}:${r.depth}:${collapsed.has(r.node.id)}:${r.node.title}`).join('|')+JSON.stringify(creator):'',[smallMotion,rows,collapsed,creator]);
  const completedSignature=useMemo(()=>[...completed].join('|'),[completed]);
  useOutlineMotion(scroll,{signature:motionSignature,completed,completedSignature,enabled:smallMotion,dragging:!!dragging});
- const focusRow=(id:string)=>{if(scroll.current?.closest('[hidden],[inert]'))return;outlineControls.current?.reveal(id);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(scroll.current?.closest('[hidden],[inert]')||document.activeElement?.closest('input,textarea,select,[contenteditable=true]'))return;rowRefs.current.get(id)?.focus();rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});}));};
+ const focusRow=(id:string,onlyIfUnfocused=false)=>{if(scroll.current?.closest('[hidden],[inert]'))return;outlineControls.current?.reveal(id);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(onlyIfUnfocused&&document.activeElement!==document.body)return;if(scroll.current?.closest('[hidden],[inert]')||document.activeElement?.closest('input,textarea,select,[contenteditable=true]'))return;rowRefs.current.get(id)?.focus();rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});}));};
  const select=(id:string)=>{if(id!==selected){if(pinned)notify('已离开编辑事项；它不符合当前条件，已从视图移出。');setRetained(null);}setSelected(id);};
  const selectRow=(id:string,e?:React.MouseEvent)=>{if(e?.shiftKey&&selected)selection.range(id,selected);else if(e&&primaryModifier(e))selection.toggle(id,selected);else selection.select(id);select(id);rowRefs.current.get(id)?.focus();};
  const reveal=(id:string)=>{setCollapsed(previous=>{const next=new Set(previous);for(const n of outlinePath(index,id))next.delete(n.id);return next;});requestAnimationFrame(()=>{if(scroll.current?.closest('[hidden],[inert]'))return;outlineControls.current?.reveal(id);requestAnimationFrame(()=>{if(!scroll.current?.closest('[hidden],[inert]'))rowRefs.current.get(id)?.scrollIntoView({block:'nearest'});});});};
@@ -276,7 +290,10 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const keyboard=(e:React.KeyboardEvent<HTMLDivElement>,node:OutlineNode)=>{
   if(e.nativeEvent.isComposing||e.nativeEvent.keyCode===229||e.nativeEvent.getModifierState('AltGraph'))return;
   if(!(e.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]')){if(primaryModifier(e)&&e.key.toLowerCase()==='a'){e.preventDefault();selection.all();return;}if(primaryModifier(e)&&(isMac()?e.shiftKey&&e.key.toLowerCase()==='x':e.key===' ')){e.preventDefault();selection.toggle(node.id,selected);return;}if(e.key==='Escape'&&batch.size){e.preventDefault();selection.clear();return;}}
-  const action=outlineKeyAction(e);if(!action)return;e.preventDefault();e.stopPropagation();
+  const action=outlineKeyAction(e);if(!action)return;
+  if(layout==='flat'&&(action==='indent'||action==='outdent'))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.repeat&&(action==='complete'||action==='delete'))return;
   if(pathOnlyAction(node.id)&&(action==='toggle-timer'||action==='stop-timer'||action==='complete'&&batch.size<2))return;
   if(action==='create-child'){if(!e.repeat)insertChild(node);return;}
   if(action==='create-sibling'){
@@ -288,7 +305,14 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
   if(['indent','outdent','move-up','move-down'].includes(action)){quiet(moveWithKey(node,({'indent':'in','outdent':'out','move-up':'up','move-down':'down'} as const)[action as 'indent'|'outdent'|'move-up'|'move-down']));return;}
   if(action==='toggle-timer'||action==='stop-timer'){if(busy||e.repeat||isInformation(node.record as Task))return;const timer=data.timers.find(t=>t.taskId===node.id);if(action==='stop-timer'){if(timer)quiet(stop(node.id));}else quiet(start(node));return;}
   if((action==='complete'||action==='delete')&&batch.size>1){setBatchAction(action==='delete'?'delete':[...batch].every(id=>(index.nodes.get(id)?.record as Task)?.status!=='open')?'open':'done');return;}
-   if(action==='complete'||action==='delete'){if(busy)return;const task=node.record as Task;if(task.deletedAt){notify('此事项在回收站中，可从右键菜单恢复。');return;}if(action==='complete'&&isInformation(task))return;setRetained(null);quiet(requestState(node.id,action==='delete'?'delete':task.status==='open'?'done':'reopen'));return;}
+  if(action==='complete'||action==='delete'){
+   if(busy)return;
+   const task=node.record as Task;
+   if(task.deletedAt){notify('此事项在回收站中，可从右键菜单恢复。');return;}
+   if(action==='complete'&&isInformation(task))return;
+   completingRow.current=action==='complete'&&document.activeElement===e.currentTarget?e.currentTarget:null;
+   setRetained(null);quiet(requestState(node.id,action==='delete'?'delete':task.status==='open'?'done':'reopen'));return;
+  }
   const at=rows.findIndex(r=>r.node.id===node.id),children=layout==='tree'?projectedChildren(index,node.id,keep,!reviewRoot):[];let next:string|undefined;
   if(action==='next')next=rows[at+1]?.node.id;
   if(action==='previous')next=rows[at-1]?.node.id;
@@ -309,6 +333,7 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
  const pointerEnd=(e:React.PointerEvent)=>{const current=pointer.current;pointer.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);if(current?.started){if(current.drop)quiet(withOperationEntry('items.drag',()=>move(current.id,current.drop!.id,current.drop!.position)));else if(current.root)quiet(withOperationEntry('items.drag',()=>move(current.id,null,'root')));}endDrag();};
  const responsibility=rulesFor(filter).children.find(c=>c.kind==='condition'&&c.field==='responsibility'&&c.op==='is');const responsibilityView=responsibility?.kind==='condition'?String(responsibility.value):'';
  const timersById=useMemo(()=>new Map(data.timers.map(timer=>[timer.taskId,timer])),[data.timers]);
+ const hasRunningTimer=data.timers.some(timer=>!timer.paused);
  const tagsById=useMemo(()=>new Map(state.tags.map(tag=>[tag.id,tag])),[state.tags]);
  const rowToday=localDate(data.now),editShortcut=shortcuts.rename?formatShortcut(shortcuts.rename,platform):null;
  // Every event on a memoized row consults the last committed projection, including offscreen selection and filters.
@@ -366,7 +391,7 @@ export function Projects({reviewRoot}:{reviewRoot?:string}){
      return <React.Fragment key={id}><OutlineItemRow workspace={data.dataPath} node={node} depth={depth} position={position} size={size} index={index}
       presentation={presentations.get(id)!} hiddenOverdue={children&&collapsed.has(id)?hiddenDeadlines?.get(id)??0:0} today={rowToday} tags={tagsById} sortReason={sortReason} editShortcut={editShortcut}
       childShortcut={childShortcut} childAriaKey={childAriaKey} draftParent={creator?.parentId===id} canAddChild={canContain(node)&&!batch.size&&!filter.trash}
-      rowRefs={rowRefs} actions={rowActions} timer={timer?timer.paused?'paused':'running':null} flat={layout==='flat'} expanded={children?!collapsed.has(id):undefined}
+      rowRefs={rowRefs} actions={rowActions} timer={timer?timer.paused?'paused':'running':null} switching={!timer&&hasRunningTimer} flat={layout==='flat'} expanded={children?!collapsed.has(id):undefined}
       selected={id===selected} batchSelected={batch.has(id)} batchMode={batch.size>0} tabStop={id===rowWindow.tabStop}
       contextRow={!match.has(id)&&!filtered.groupMatches.has(id)} pinned={pinned===id} noExecution={pathOnlyAction(id)}
       dragging={dragging===id} drop={drop?.id===id?drop.position:null} renameSignal={rename.id===id?rename.signal:0} renameEntry={rename.entry} busy={busy}/>

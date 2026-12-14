@@ -14,8 +14,8 @@ export function inboxItems(state:JournalState){
  while(node){if(visited.has(node.id))return [];visited.add(node.id);const t=node.record as import('./types').Task;if(t.deletedAt||t.archived||t.status!=='open')return [];if(node.parentId&&!nodes.has(node.parentId))return [];node=node.parentId?nodes.get(node.parentId):undefined;}
  return state.tasks.filter(t=>t.parentId==='inbox'&&t.status==='open'&&!t.deletedAt&&!t.archived);
 }
-export function inboxReviewDue(state:JournalState,now:string){
- const settings=inboxReviewSettings(state),today=localDate(now);if(!settings.enabled||!inboxItems(state).length)return false;
+export function inboxReviewDue(state:JournalState,now:string,count=inboxItems(state).length){
+ const settings=inboxReviewSettings(state),today=localDate(now);if(!settings.enabled||!count)return false;
  if(settings.pendingDate){return settings.snoozedUntil!==null&&Date.parse(settings.snoozedUntil)<=Date.parse(now);}
  return settings.lastHandledDate!==today&&now>=new Date(`${today}T${settings.time}:00`).toISOString();
 }

@@ -1,12 +1,12 @@
 import React,{useState} from 'react';
 import {Speaker220Regular,Alert20Regular} from '@fluentui/react-icons';
 import {api} from './api';
-import {Button,Field,useJournal} from './ui';
+import {Button,Field,useWorkspaceJournal} from './ui';
 import {reminderSettings} from '../core/reminders';
 import {useSettingsAction} from './useSettingsAction';
 
 export function ReminderSettingsSection(){
- const {data,run,notify,busy}=useJournal(),[settings,setSettings]=useState(()=>reminderSettings(data.state.settings)),action=useSettingsAction();
+ const {data,run,notify,busy}=useWorkspaceJournal(),[settings,setSettings]=useState(()=>reminderSettings(data.state.settings)),action=useSettingsAction();
  const preview=async(mode:'sound'|'card')=>{if(!api.previewReminder)return;await action.perform(()=>api.previewReminder!(settings,mode),()=>{if(mode==='sound')notify('已播放试听；请按实际听感调整音量。');});};
  return <section id="settings-reminders" className="settings-section"><h2>到时提醒</h2><p>到时显示持续置顶卡片，保持原来的键盘输入焦点，计时继续。可结束本次、5 分钟后再提醒，或继续且本次不再提醒。</p>
   <form aria-busy={action.saving} onSubmit={e=>{e.preventDefault();void action.perform(()=>run({type:'reminder.settings',payload:{settings}}),()=>notify('提醒设置已保存'));}}><fieldset disabled={busy||action.saving} className="settings-fields">

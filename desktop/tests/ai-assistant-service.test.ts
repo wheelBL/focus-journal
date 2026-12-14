@@ -140,3 +140,55 @@ test('AI rhythm proposal refuses confirmation after midnight',async()=>{
 test('AI weekly rhythm edit is previewed, applied and undone',async()=>{
  let h:ReturnType<typeof setup>;h=setup(async()=>response([{type:'work-rhythm.set',payload:{id:h.child,rule:{weekdays:[1,3],minutes:30,time:null,until:null}}}]));const state=await h.generate();const edit=h.assistant.editSuggestion({runId:state.id,suggestionId:'1',values:{'rule.weekdays':'2,4','rule.minutes':45}});assert.match(edit.suggestions[0].after,/45 分钟/);const applied=h.assistant.apply({runId:state.id,suggestionId:'1'});assert.equal(applied.suggestions[0].state,'applied');assert.deepEqual(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workRhythm?.at(-1)?.rule?.weekdays,[2,4]);h.assistant.undoSuggestion({runId:state.id,suggestionId:'1'});assert.equal(h.journal.snapshot().state.tasks.find(t=>t.id===h.child)?.workRhythm?.length??0,0);
 });
+
+test('short dummy API keys do not corrupt JSON keys or schema fields during persistence',async()=>{
+ const {parseConversation}=await import('../core/ai-conversation');
+ for(const key of ['id','1','done']){
+  const journal=new JournalService(new Store(),new Clock()),saved:any[]=[];
+  const id=journal.execute({type:'outline.create',payload:{kind:'task',title:'本地模型任务',parentId:null}}).state.tasks.at(-1)!.id;
+  const assistant=new AiAssistantService(journal,async()=>({baseUrl:'http://localhost:11434/v1',model:'local',apiKey:key}),async()=>response([{type:'outline.patch',payload:{id,field:'description',value:`说明 ${key}`}}],{text:`回答 ${key}`}),()=>{},undefined,{load:()=>null,save:v=>saved.push(structuredClone(v))});
+  const res=await assistant.generate({scope:{kind:'all'},prompt:'测试'});
+  assert.equal(res.phase,'done');assert.equal(res.historyError??null,null);assert.ok(saved.length>0);
+  const last=saved.at(-1);assert.equal(last.version,2);
+  const conv=parseConversation(last.conversations[0]);
+  assert.equal(conv.turns[0].id,res.id);assert.equal(conv.turns[0].phase,'done');assert.equal(conv.turns[0].scope.kind,'all');
+  const turns=assistant.storageSafeTurns()!;assert.equal(turns[0].id,res.id);assert.equal(turns[0].suggestions[0].state,'pending');
+  assistant.dispose();journal.shutdown();
+ }
+});
+
+test('cross-chunk secret redaction and 60ms stream throttling emit leading chunk and complete text cleanly',async()=>{
+ const journal=new JournalService(new Store(),new Clock()),saved:any[]=[];
+ const secret='split-secret-token-xyz';
+ const emitted:{phase:string;text:string}[]=[];
+ const assistant=new AiAssistantService(journal,async()=>({baseUrl:'https://model.example/v1',model:'m',apiKey:secret}),async(_c,req)=>{
+  for(let i=0;i<20;i++)req.onDelta?.({text:i===0?'开头 split-sec':i===1?'ret-token-xyz ':'块 '});
+  assert.equal(emitted.filter(e=>e.phase==='running'&&e.text).length,1);
+  await new Promise(r=>setTimeout(r,75));
+  return response([],{text:`开头 ${secret} ${'块 '.repeat(18)}`});
+ },()=>{},undefined,{load:()=>null,save:v=>saved.push(structuredClone(v))});
+ assistant.subscribe(s=>emitted.push({phase:s.phase,text:s.text}));
+ const res=await assistant.generate({scope:{kind:'all'},prompt:'流式测试'});
+ const runningTexts=emitted.filter(e=>e.phase==='running'&&e.text);
+ assert.equal(runningTexts.length,2);
+ assert.ok(!runningTexts[1].text.includes(secret));
+ assert.ok(runningTexts[1].text.includes('[已隐藏]'));
+ assert.equal(res.phase,'done');
+ assert.ok(!res.text.includes(secret));
+ assert.ok(res.text.includes('[已隐藏]'));
+ assert.equal(JSON.stringify(saved).includes(secret),false);
+ assistant.dispose();journal.shutdown();
+});
+
+test('cancelling an in-flight generation records AI usage exactly once',async()=>{
+ const wait=deferred<AiCompletion>(),usage:any[]=[];
+ const journal=new JournalService(new Store(),new Clock());
+ const assistant=new AiAssistantService(journal,async()=>connection,async()=>wait.promise,()=>{},r=>usage.push(r));
+ const pending=assistant.generate({scope:{kind:'all'},prompt:'取消一次'});
+ await new Promise(r=>setTimeout(r,0));
+ assistant.cancel();
+ wait.resolve(response([],{text:'晚到结果'}));
+ await pending;
+ assert.equal(usage.length,1);assert.equal(usage[0].phase,'cancelled');
+ assistant.dispose();journal.shutdown();
+});

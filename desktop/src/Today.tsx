@@ -41,20 +41,22 @@ export function Today(){
  },[state.tasks,state.sessions,planIds]);
  const activeIds=useMemo(()=>new Set(timers.flatMap(timer=>timer.taskId?[timer.taskId]:[])),[timers]);
  const visiblePlan=rows.filter(({task})=>!activeIds.has(task.id));
- const hasHand=hand.list?.entries.some(entry=>!hiddenHandIds.has(entry.id))??false;
+ const visibleHandIds=useMemo(()=>new Set(hand.list?.entries.filter(entry=>!hiddenHandIds.has(entry.id)).map(entry=>entry.id)),[hand.list,hiddenHandIds]);
+ const hasHand=visibleHandIds.size>0;
  const hasPlan=visiblePlan.some(({task,closed})=>!closed&&task.status!=='done'&&
   !(task.plannedDate&&task.plannedDate>date)&&!task.dependencyPlan?.predecessors.some(edge=>state.tasks.find(t=>t.id===edge.id)?.status!=='done'));
  const suggestions=useMemo(()=>{
-  if(!model||timers.length||hasPlan||hasHand&&!showSuggestions||!hand.list&& !hand.readFailed)return [];
-  const candidates=model.available.filter(task=>task.id!=='inbox'&&!planIds.has(task.id)&&!rhythmOn(task,date)&&!task.workDays?.some(choice=>choice.date===date&&choice.minutes===null));
+  if(!model||timers.length||hasPlan||!hand.list&&!hand.readFailed)return [];
+  const candidates=model.available.filter(task=>task.id!=='inbox'&&!planIds.has(task.id)&&!(task.handEntryId&&visibleHandIds.has(task.handEntryId))
+   &&!rhythmOn(task,date)&&!task.workDays?.some(choice=>choice.date===date&&choice.minutes===null));
   const started=candidates.filter(task=>task.startedAt);
-  if(started.length)return started.slice(0,showSuggestions?2:1);
+  if(started.length)return started.slice(0,hasHand?2:1);
   const next=model.next&&candidates.find(task=>task.id===model.next!.id);
   return next?[next]:candidates.slice(0,1);
- },[model,timers.length,hasPlan,hasHand,showSuggestions,hand.list,hand.readFailed,planIds,date]);
+ },[model,timers.length,hasPlan,hasHand,visibleHandIds,hand.list,hand.readFailed,planIds,date]);
  const history=useMemo(()=>{const state=data.state;return [...[...state.notes,...[...state.tasks.filter(t=>isNote(t)&&!t.deletedAt&&!t.archived),...recurringEvents(state.tasks,date,date)].map(t=>({id:t.id,kind:isEvent(t)?'event' as const:'note' as const,text:t.title,taskId:t.id,createdAt:isEvent(t)?t.eventAt!.length===10?`${t.eventAt}T00:00:00`:t.eventAt!:t.createdAt}))].filter(n=>localDate(n.createdAt)===date).map(n=>({id:n.id,at:n.createdAt,note:n,session:null as Session|null})),...state.sessions.filter(s=>s.status==='ended'&&sessionMsOnDate(s,date)>0).map(s=>({id:s.id,at:s.start??`${s.date}T23:59:00`,note:null,session:s}))].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));},[data.state,date]);
  const dueReviews=useMemo(()=>isToday?reviewQueue(state,date):[],[state,isToday,date]);
- const continuation=model&&suggestions.length>0&&<section className="today-now today-next" aria-label="当前执行"><div className="today-section-heading"><h2>建议继续</h2></div>{suggestions.map(task=><TaskCard key={task.id} task={task} index={model.index} previousSession={latestEndedSession(state.sessions,session=>session.taskId===task.id&&session.durationMs>0)}/>)}</section>;
+ const continuation=model&&suggestions.length>0&&(!hasHand||showSuggestions)&&<section className="today-now today-next" aria-label="当前执行"><div className="today-section-heading"><h2>建议继续</h2></div>{suggestions.map(task=><TaskCard key={task.id} task={task} index={model.index} previousSession={latestEndedSession(state.sessions,session=>session.taskId===task.id&&session.durationMs>0)}/>)}</section>;
  return <section className="page today-page execution-home" onPointerDownCapture={holdComposer}>
   <header className="page-header"><div className="today-day"><h1>{isToday?<symbols.today className="today-sun" aria-hidden="true"/>:<Calendar24Regular aria-hidden="true"/>}{isToday?'今日':'当日进展'}</h1><DateNav/></div>
    <div className="header-actions">
@@ -69,7 +71,7 @@ export function Today(){
      <TodayWorkPlan rows={visiblePlan} index={model.index}/>
      {!hasHand&&continuation}
      <NowDoing key={data.dataPath} dataPath={data.dataPath} hiddenIds={hiddenHandIds}/>
-     {!timers.length&&!hasPlan&&hasHand&&<Button subtle aria-expanded={showSuggestions} onClick={()=>setSuggestions(open=>!open)}>{showSuggestions?'收起其他任务':'看看其他可继续的任务'}</Button>}
+     {hasHand&&suggestions.length>0&&<Button subtle aria-expanded={showSuggestions} onClick={()=>setSuggestions(open=>!open)}>{showSuggestions?'收起其他任务':'看看其他可继续的任务'}</Button>}
      {hasHand&&continuation}
      {!timers.length&&!visiblePlan.length&&!hasHand&&!suggestions.length&&hand.list&&<div className="actions"><Button subtle onClick={()=>navigate('projects')}>去任务列表</Button></div>}
     </div>

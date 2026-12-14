@@ -11,6 +11,63 @@ test('packaged CSS seconds and development milliseconds drive identical Web Anim
 
 const row=(h,id)=>h.query('[data-outline-id="'+id+'"]');
 const draft=h=>h.query('.inline-creator');
+
+test('keyboard completion follows the next visible task without repeating on a held Space',async()=>{
+ const h=await appDom();
+ try{
+  const a=h.add('先做第一件',null),b=h.add('再做第二件',null),c=h.add('最后一件',null);
+  await h.mount();await h.click(h.label('任务'));await h.input(h.label('视图排序'),'manual');
+  await h.click(row(h,b));await h.key(document.activeElement,' ');
+  await h.action(()=>{});
+  assert.equal(h.get(b).status,'done');
+  assert.equal(document.activeElement.dataset.outlineId,c);
+  assert.equal(row(h,c).getAttribute('aria-selected'),'true');
+  await h.key(document.activeElement,' ',{repeat:true});
+  assert.equal(h.get(c).status,'open');
+  await h.key(document.activeElement,' ');
+  await h.action(()=>{});
+  assert.equal(document.activeElement.dataset.outlineId,a);
+  await h.key(document.activeElement,'z',{ctrlKey:true});
+  assert.equal(h.get(c).status,'open');
+ }finally{await h.close();}
+});
+
+test('a delayed completion never pulls focus out of the search box',async()=>{
+ const h=await appDom();
+ try{
+  const task=h.add('延迟完成',null);h.add('继续处理',null);
+  await h.mount();await h.click(h.label('任务'));await h.click(row(h,task));
+  const original=window.journal.command;
+  let finish;
+  const gate=new Promise(resolve=>{finish=resolve;});
+  window.journal.command=async command=>{
+   if(command.type==='task.status')await gate;
+   return original(command);
+  };
+  await h.key(document.activeElement,' ');
+  const search=h.label('在事项树中搜索');
+  await h.action(()=>search.focus());await h.action(finish);await h.action(()=>{});
+  assert.equal(h.get(task).status,'done');
+  assert.ok(document.activeElement===search);
+ }finally{await h.close();}
+});
+
+test('flat rows leave Tab navigation to the browser and keep the child shortcut',async()=>{
+ const h=await appDom();
+ try{
+  const id=h.add('可创建子项',null);
+  await h.mount();await h.click(h.label('任务'));await h.click(h.button('平铺'));
+  await h.click(row(h,id));
+  for(const shiftKey of [false,true]){
+   const event=new KeyboardEvent('keydown',{key:'Tab',shiftKey,bubbles:true,cancelable:true});
+   await h.action(()=>row(h,id).dispatchEvent(event));
+   assert.equal(event.defaultPrevented,false);
+  }
+  await h.key(row(h,id),'Insert',{ctrlKey:true});
+  assert.equal(draft(h).dataset.parentId,id);
+  assert.ok(document.activeElement===h.label('新事项名称'));
+ }finally{await h.close();}
+});
 async function configure(h,chord){
  await h.action(()=>{
   window.localStorage.setItem('journal.shortcuts.v1',JSON.stringify({'create-child':chord}));

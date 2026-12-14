@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowSync20Regular} from '@fluentui/react-icons';
 import {api} from './api';
-import {Button,Field,useJournal} from './ui';
+import {Button,Field,useWorkspaceJournal} from './ui';
 import type {SyncStatus,SyncSummary} from '../core/sync-types';
 
 function useSync(){
@@ -43,7 +43,7 @@ export function SyncShortcut({open,notify}:{open:()=>void;notify:(text:string)=>
  </button></div>;
 }
 export function SyncSettingsSection(){
- const {notify}=useJournal(),{status,setStatus,loading,error:readError,refresh}=useSync();
+ const {notify}=useWorkspaceJournal(),{status,setStatus,loading,error:readError,refresh}=useSync();
  const [repository,setRepository]=useState(''),[username,setUsername]=useState(''),[branch,setBranch]=useState('focus-journal'),[token,setToken]=useState(''),[working,setWorking]=useState(false),[error,setError]=useState(''),[choice,setChoice]=useState<'local'|'remote'|null>(null),[disconnecting,setDisconnecting]=useState(false);
  const edited=useRef(false),pending=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);

@@ -82,13 +82,13 @@ function ItemTimerControls({task,index,onStart,onStop}:{task:Task;index:OutlineI
 }
 
 function ItemEffort({node,index}:{node:OutlineNode;index:OutlineIndex}){
- const {data,dialog}=useJournal(),[scope,setScope]=useState<'own'|'branch'>('own'),children=index.children.get(node.id)??[],ids=branchIds(index,node.id),stats=index.stats.get(node.id)!;
+ const {data,dialog}=useWorkspaceJournal(),[scope,setScope]=useState<'own'|'branch'>('own'),children=index.children.get(node.id)??[],ids=branchIds(index,node.id),stats=index.stats.get(node.id)!;
  const records=data.state.sessions.filter(s=>scope==='own'?s.taskId===node.id:(s.taskId!==null&&ids.has(s.taskId))).slice().sort((a,b)=>(b.start??b.date).localeCompare(a.start??a.date));
  return <section className="inspector-records"><div className="inspector-metrics effort-metrics"><div><span>{isGroup(node.record as Task)?'历史直接投入':'本项累计'}</span><strong>{minuteText(stats.ownMs)}</strong></div>{children.length>0&&<div><span>含子项合计</span><strong>{minuteText(stats.totalMs)}</strong></div>}</div><div className="record-tools">{children.length>0&&<label>记录范围<select aria-label="投入记录范围" value={scope} onChange={e=>setScope(e.target.value as 'own'|'branch')}><option value="own">仅本项</option><option value="branch">含全部子项</option></select></label>}{!isGroup(node.record as Task)&&<Button onClick={()=>dialog({type:'manual',taskId:node.id})}>补记本项投入</Button>}</div>{records.length?records.map(r=><article key={r.id}><div><strong>{data.state.tasks.find(t=>t.id===r.taskId)?.title}</strong><span>{minuteText(r.durationMs)}</span></div><small>{r.start?`${localDate(r.start)} ${timeText(r.start)}–${r.end?timeText(r.end):'进行中'}`:`${r.date} · 未指定具体时间`}</small><p>{r.summary||'尚未填写推进内容'}</p><div className="actions"><Button subtle onClick={()=>dialog({type:'summary',id:r.id})}>补充进展</Button>{r.status==='ended'&&<Button subtle onClick={()=>dialog({type:'manual',id:r.id})}>校正</Button>}</div></article>):<p className="inspector-empty">{isGroup(node.record as Task)?'此范围没有历史投入记录。':'此范围还没有投入记录。开始计时或补记后会显示在这里。'}</p>}</section>;
 }
 
 function ItemRetrospective({task}:{task:Task}){
- const {data,dialog}=useJournal(),review=data.state.reviews.find(r=>r.taskId===task.id),estimates=data.state.estimates.filter(e=>e.taskId===task.id),notes=data.state.notes.filter(n=>n.taskId===task.id);
+ const {data,dialog}=useWorkspaceJournal(),review=data.state.reviews.find(r=>r.taskId===task.id),estimates=data.state.estimates.filter(e=>e.taskId===task.id),notes=data.state.notes.filter(n=>n.taskId===task.id);
  return <section className="inspector-review"><EstimateFacts id={task.id}/>{review?<><h3>具体成果</h3><p>{review.outcome||'尚未填写'}</p><h3>差异与原因</h3><p>{review.reason||'尚未填写'}</p><h3>下次调整与收获</h3><p>{review.adjustment||'尚未填写'}</p></>:<p className="muted">保留最初判断，再用实际投入调整接下来的安排。</p>}<Button onClick={()=>dialog({type:'review',id:task.id})}>记录复盘与调整</Button>{estimates.length>0&&<details className="inspector-history"><summary>剩余估计历史 · {estimates.length}</summary>{estimates.map(e=><p key={e.id}>{localDate(e.createdAt)} · {e.remainingMinutes} 分钟<br/>{e.reason}</p>)}</details>}{notes.length>0&&<details className="inspector-history"><summary>相关记录 · {notes.length}</summary>{notes.map(n=><p key={n.id}>{n.text}</p>)}</details>}</section>;
 }
 
@@ -96,7 +96,7 @@ function BranchControls({node,index,onSelect}:{node:OutlineNode;index:OutlineInd
  const [open,setOpen]=useState(false),children=index.children.get(node.id)??[];
  return children.length>0?<details className="inspector-children" onToggle={e=>setOpen(e.currentTarget.open)}><summary>直接子项 · {children.length}</summary>{(open||children.length<400)&&children.map(n=><button key={n.id} onClick={()=>onSelect(n.id)}><ItemSymbol task={n.record as Task}/><span>{n.title}</span></button>)}</details>:null;
 }
-function ReviewChangeSummary({id}:{id:string}){const {data}=useJournal(),changes=reviewChanges(data.state,id);return <p className="review-change-summary">{changes?`自上次审视以来：新增 ${changes.created} 项、完成 ${changes.completed} 项、${changes.records} 条投入记录有变化。`:'尚无上次审视记录。'}<small>没有记录不表示没有推进。</small></p>;}
+function ReviewChangeSummary({id}:{id:string}){const {data}=useWorkspaceJournal(),changes=reviewChanges(data.state,id);return <p className="review-change-summary">{changes?`自上次审视以来：新增 ${changes.created} 项、完成 ${changes.completed} 项、${changes.records} 条投入记录有变化。`:'尚无上次审视记录。'}<small>没有记录不表示没有推进。</small></p>;}
 
 /** Reminder time and repetition are edited together, directly in this detail. */
 function ItemArrangements({task,canPlan}:{task:Task;canPlan:boolean}){

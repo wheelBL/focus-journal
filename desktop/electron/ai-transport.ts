@@ -30,8 +30,8 @@ function requestBody(connection:AiConnection,request:AiCompletionRequest){
  const maxTokens=request.maxTokens??4096;
  if(!Number.isInteger(maxTokens)||maxTokens<1||maxTokens>16384)throw new AiError('configuration','AI 输出长度设置无效。');
  let body:string;
- const openAiGpt6=new URL(connection.baseUrl).hostname==='api.openai.com'&&/^gpt-6(?:[.-]|$)/i.test(connection.model);
- try{body=JSON.stringify({model:connection.model,messages:request.messages,stream:true,...openAiGpt6?{max_completion_tokens:maxTokens,reasoning_effort:'none'}:{max_tokens:maxTokens},...request.tools?.length?{tools:request.tools,tool_choice:'auto'}:{}});}catch{throw new AiError('configuration','AI 请求内容无法序列化。');}
+ const host=new URL(connection.baseUrl).hostname,openAiGpt6=host==='api.openai.com'&&/^gpt-6(?:[.-]|$)/i.test(connection.model),openAiCompletionTokens=host==='api.openai.com'&&/^(?:o[134]|gpt-[56])(?:[.-]|$)/i.test(connection.model);
+ try{body=JSON.stringify({model:connection.model,messages:request.messages,stream:true,...openAiCompletionTokens?{max_completion_tokens:maxTokens}:{max_tokens:maxTokens},...openAiGpt6?{reasoning_effort:'none'}:{},...request.tools?.length?{tools:request.tools,tool_choice:'auto'}:{}});}catch{throw new AiError('configuration','AI 请求内容无法序列化。');}
  if(body.length>MAX_REQUEST_CHARS)throw new AiError('limit','发送内容过多，请缩小事项或日期范围后重试。');
  return body;
 }
@@ -67,7 +67,7 @@ export async function chatCompletion(connection:AiConnection,request:AiCompletio
  try{
   return await Promise.race([abortPromise,(async()=>{
    if(controller.signal.aborted)throw new AiError('cancelled','已停止 AI 请求；工作记录未修改。');
-   const response=await fetchImpl(config.baseUrl+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream, application/json',...config.apiKey?{Authorization:`Bearer ${config.apiKey}`}:{}} ,body,signal:controller.signal,redirect:'error'});
+   const response=await fetchImpl(config.baseUrl+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Accept:'text/event-stream, application/json',...config.apiKey?{Authorization:`Bearer ${config.apiKey}`}:{}} ,body,signal:controller.signal,redirect:'error',credentials:'omit'});
    if(controller.signal.aborted){void response.body?.cancel().catch(()=>{});throw new AiError('cancelled','已停止 AI 请求；工作记录未修改。');}
    if(!response.ok){void response.body?.cancel().catch(()=>{});throw statusError(response.status);}
    if(!response.body)throw protocolError();

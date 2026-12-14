@@ -11,14 +11,14 @@ import {isEvent,isInformation,isReminder,type ItemType} from '../core/item-kind'
 import {blockedReason} from '../core/item-state';
 import type {OutlineIndex,OutlineNode} from '../core/outline';
 import type {Task} from '../core/types';
-import {useJournal} from './ui';
+import {useWorkspaceJournal} from './ui';
 
 export type OutlineMenuState={id:string|null;x:number;y:number};
 /** Context actions only; all mutations go through the workspace command callbacks. */
 export function OutlineMenu({allowExecution=true,menu,index,close,create,rename,patch,stateAction,undo,restoreFocus,scopeId}:{allowExecution?:boolean;scopeId?:string|null;menu:OutlineMenuState;index:OutlineIndex;close:()=>void;create:(parentId:string|null,afterId?:string|null,type?:ItemType)=>void;rename:(id:string)=>void;patch:(node:OutlineNode,field:string,value:unknown)=>Promise<unknown>;stateAction:(id:string,action:'done'|'reopen'|'pause'|'resume'|'cancel'|'delete'|'restore')=>Promise<unknown>;undo:()=>Promise<unknown>;restoreFocus:()=>void}){
  const toggleFocus=useDailyFocus();
  const shortcuts=useShortcuts(),hint=(action:ShortcutAction)=>shortcuts[action]?<kbd>{formatShortcut(shortcuts[action],desktopPlatform()).replace(/ \+ /g,' ')}</kbd>:null;
- const {data,run,dialog,busy}=useJournal(),ref=useRef<HTMLDivElement>(null),node=menu.id?index.nodes.get(menu.id):undefined;
+ const {data,run,dialog,busy}=useWorkspaceJournal(),ref=useRef<HTMLDivElement>(null),node=menu.id?index.nodes.get(menu.id):undefined;
  const task=node?.record as Task|undefined,information=isInformation(task),open=task?.status==='open'&&!task.deletedAt;
  const insideScope=!!node&&node.id===scopeId,childDisabled=!!task&&!open;
  const siblingParent=insideScope?node.id:node?.parentId??null,siblingAnchor=insideScope?null:node?.id;

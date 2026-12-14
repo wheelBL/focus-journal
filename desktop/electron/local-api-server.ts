@@ -20,7 +20,14 @@ const fail=(status:number,code:string,message:string):never=>{throw new HttpErro
 const object=(value:unknown):Record<string,unknown>=>{if(!value||typeof value!=='object'||Array.isArray(value))return fail(400,'invalid_request','请求应为 JSON 对象。');return value as Record<string,unknown>;};
 const integer=(value:unknown,fallback:number,max:number)=>{if(value===undefined||value===null)return fallback;const n=Number(value);if(!Number.isInteger(n)||n<0||n>max)return fail(400,'invalid_pagination','分页参数无效。');return n;};
 const hash=(value:string)=>createHash('sha256').update(value).digest();
-const fingerprint=(value:unknown):string=>JSON.stringify(value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,JSON.parse(fingerprint(v))])):Array.isArray(value)?value.map(v=>JSON.parse(fingerprint(v))):value);
+const MAX_FINGERPRINT_DEPTH=32;
+const fingerprint=(value:unknown,depth=0):string=>{
+ if(depth>MAX_FINGERPRINT_DEPTH)throw new HttpError(400,'invalid_request','请求结构层级过深。');
+ if(value===null||typeof value!=='object')return JSON.stringify(value);
+ if(Array.isArray(value))return `[${value.map(v=>fingerprint(v,depth+1)).join(',')}]`;
+ const entries=Object.entries(value as Record<string,unknown>).filter(([,v])=>v!==undefined).sort(([a],[b])=>a<b?-1:a>b?1:0);
+ return `{${entries.map(([k,v])=>`${JSON.stringify(k)}:${fingerprint(v,depth+1)}`).join(',')}}`;
+};
 async function readBody(req:IncomingMessage){
  if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return fail(415,'json_required','请使用 application/json。');
  return new Promise<unknown>((resolve,reject)=>{
@@ -37,10 +44,10 @@ async function readBody(req:IncomingMessage){
 export async function startLocalApi(options:Options):Promise<RunningLocalApi>{
  const epoch=randomUUID(),replays=new Map<string,{hash:string;body:Record<string,unknown>;status:number}>(),sync=new ApiSyncJobs(options.sync);
  let active=true,port=options.port;
- const revision=(s:Snapshot)=>`${epoch}:${s.revision??0}`;
+ const revision=(s:Pick<Snapshot,'revision'>)=>`${epoch}:${s.revision??0}`;
  const base=()=>`http://127.0.0.1:${port}/v1`;
  const send=(res:ServerResponse,status:number,value:unknown,rev?:string)=>{if(res.destroyed)return;res.statusCode=status;if(rev)res.setHeader('ETag',`"${rev}"`);res.end(JSON.stringify(value));};
- const envelope=(s:Snapshot,data:unknown)=>({revision:revision(s),now:s.now,data});
+ const envelope=(s:Pick<Snapshot,'revision'|'now'>,data:unknown)=>({revision:revision(s),now:s.now,data});
  const ensureActive=()=>{if(!active)fail(503,'api_stopped','接口已关闭，请重新连接。');};
  const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:5000},async(req,res)=>{
   res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -103,46 +110,53 @@ export async function startLocalApi(options:Options):Promise<RunningLocalApi>{
     try{options.audit?.({at:after.now,requestId:key,type:(input as {type:string}).type,changedItemIds:items.changed,changedSessionIds:sessions.changed});}catch{/* Do not retry an already committed command. */}
     send(res,200,body,revision(after));return;
    }
-   const s=options.service.snapshot();let data:unknown;
+   let s:Pick<Snapshot,'revision'|'now'>|null=null,data:unknown;
    if(req.method==='POST'&&path==='/v1/items/query'){
+    listParams([]);
     const input=object(await readBody(req));ensureActive();if(!timingSafeEqual(hash(auth.slice(7)),hash(options.token())))fail(401,'unauthorized','访问密钥已更新。');for(const key of Object.keys(input))if(!['filter','offset','limit'].includes(key))fail(400,'invalid_request','筛选请求字段无效。');
-    try{data=summarize(s,validateFilter(input.filter,s.state),input.offset,input.limit);}catch(e){if(e instanceof HttpError)throw e;throw new HttpError(400,'invalid_filter',e instanceof Error?e.message:'筛选条件无效。');}
+    const snap=options.service.snapshot();s=snap;
+    try{data=summarize(snap,validateFilter(input.filter,snap.state),input.offset,input.limit);}catch(e){if(e instanceof HttpError)throw e;throw new HttpError(400,'invalid_filter',e instanceof Error?e.message:'筛选条件无效。');}
    }else if(req.method==='GET'){
-    if(path==='/v1/status'){listParams([]);data={application:'专注记',appVersion:options.version,apiVersion:'v1',access:options.access(),localDate:localDate(s.now),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,commands:Object.fromEntries(Object.entries(controlCommands).map(([key,d])=>[key,d.description]))};}
+    if(path==='/v1/status'){listParams([]);s=options.service.clockSnapshot();data={application:'专注记',appVersion:options.version,apiVersion:'v1',access:options.access(),localDate:localDate(s.now),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,commands:Object.fromEntries(Object.entries(controlCommands).map(([key,d])=>[key,d.description]))};}
     else if(path==='/v1/openapi.json'){listParams([]);send(res,200,controlOpenApi(base()));return;}
     else if(path==='/v1/items'){
      listParams(['query','status','focus','scopeId','viewId','offset','limit']);
-     const saved=params.get('viewId')?s.state.views.find(v=>v.id===params.get('viewId')):undefined;
+     const snap=options.service.snapshot();s=snap;
+     const saved=params.get('viewId')?snap.state.views.find(v=>v.id===params.get('viewId')):undefined;
      if(params.has('viewId')&&!saved)fail(404,'view_not_found','视图不存在。');
      let f=saved?structuredClone(saved.filter):withRules(emptyFilter(),group([condition('status','is','open')]));
      if(params.has('query'))f.query=params.get('query')!;
      if(params.has('scopeId'))f.scopeId=params.get('scopeId');
      if(saved&&['status','focus'].some(key=>params.has(key)))fail(400,'invalid_query','使用保存视图时不要同时覆盖状态或重点条件。');
      if(!saved){const rules=[];const status=params.get('status')??'open';if(!['open','done','cancelled','handed-off','all'].includes(status))fail(400,'invalid_query','status 应为 open、done、cancelled、handed-off 或 all。');if(status!=='all')rules.push(condition('status','is',status));if(params.has('focus')){if(!['current','today'].includes(params.get('focus')!))fail(400,'invalid_query','focus 支持 current 或兼容别名 today。');rules.push(condition('focusActive','is',true));}f=withRules(f,group(rules));}
-     try{f=validateFilter(f,s.state);}catch{fail(400,'invalid_filter','范围或查询条件无效。');}data=summarize(s,f,params.get('offset'),params.get('limit'));
+     try{f=validateFilter(f,snap.state);}catch{fail(400,'invalid_filter','范围或查询条件无效。');}data=summarize(snap,f,params.get('offset'),params.get('limit'));
     }else if(/^\/v1\/items\/[^/]+$/.test(path)){
      listParams([]);let id:string;try{id=decodeURIComponent(path.slice('/v1/items/'.length));}catch{fail(400,'invalid_id','事项 ID 无效。');}
-     const task=s.state.tasks.find(t=>t.id===id);if(!task)fail(404,'item_not_found','事项不存在。');
-     const index=outlineIndex(s.state);data={item:task,path:outlinePath(index,id!).map(n=>({id:n.id,title:n.title})),childIds:(index.children.get(id!)??[]).map(n=>n.id),effort:index.stats.get(id!),estimate:task!.itemType==='note'||task!.itemType==='event'||task!.itemType==='group'?null:estimateProgress(s.state,id!),estimates:s.state.estimates.filter(e=>e.taskId===id),reviews:s.state.reviews.filter(r=>r.taskId===id),blockedReason:blockedReason(index,id!),dependencyStatus:deriveDependencyStatuses(s.state).get(id!)??null};
-    }else if(path==='/v1/timers'){listParams([]);data={timers:s.timers,rest:s.state.settings.rest??null,breakUntil:s.state.settings.breakUntil};}
+     const snap=options.service.snapshot();s=snap;
+     const task=snap.state.tasks.find(t=>t.id===id);if(!task)fail(404,'item_not_found','事项不存在。');
+     const index=outlineIndex(snap.state);data={item:task,path:outlinePath(index,id!).map(n=>({id:n.id,title:n.title})),childIds:(index.children.get(id!)??[]).map(n=>n.id),effort:index.stats.get(id!),estimate:task!.itemType==='note'||task!.itemType==='event'||task!.itemType==='group'?null:estimateProgress(snap.state,id!),estimates:snap.state.estimates.filter(e=>e.taskId===id),reviews:snap.state.reviews.filter(r=>r.taskId===id),blockedReason:blockedReason(index,id!),dependencyStatus:deriveDependencyStatuses(snap.state).get(id!)??null};
+    }else if(path==='/v1/timers'){listParams([]);const timers=options.service.timerStatusSnapshot();s=timers;data={timers:timers.timers,rest:timers.rest,breakUntil:timers.breakUntil};}
     else if(path==='/v1/sessions'){
      listParams(['taskId','from','to','offset','limit','deleted']);if(params.has('deleted')&&!['true','false'].includes(params.get('deleted')!))fail(400,'invalid_filter','deleted 应为 true 或 false。');const from=params.get('from'),to=params.get('to');
      try{if(from)day(from);if(to)day(to);}catch{fail(400,'invalid_date','from/to 应为有效的 YYYY-MM-DD。');}
      if(from&&to&&from>to)fail(400,'invalid_date','结束日期不能早于开始日期。');
-     const taskId=params.get('taskId');let sessions=(params.get('deleted')==='true'?s.state.deletedSessions:s.state.sessions).filter(r=>!taskId||r.taskId===taskId);
+     const snap=options.service.snapshot();s=snap;
+     const taskId=params.get('taskId');let sessions=(params.get('deleted')==='true'?snap.state.deletedSessions:snap.state.sessions).filter(r=>!taskId||r.taskId===taskId);
      // Segment dates, rather than session start alone, preserve cross-midnight effort.
      sessions=sessions.filter(r=>{const dates=new Set([r.date,...r.segments.flatMap(seg=>[localDate(seg.start),localDate(seg.end)])]);if(!from&&!to)return true;if([...dates].some(d=>(!from||d>=from)&&(!to||d<=to)&&sessionMsOnDate(r,d)>0))return true;return !!from&&sessionMsOnDate(r,from)>0||!!to&&sessionMsOnDate(r,to)>0;});
      data=page(sessions.sort((a,b)=>(b.start??b.date).localeCompare(a.start??a.date)));
-    }else if(path==='/v1/tags'){listParams([]);data=s.state.tags;}
-    else if(path==='/v1/views'){listParams([]);data=s.state.views;}
-    else if(path==='/v1/sync/status'){listParams([]);data=sync.status();}
-    else if(/^\/v1\/sync\/operations\/[a-f0-9-]{36}$/.test(path)){listParams([]);data=sync.get(path.slice('/v1/sync/operations/'.length));}
+    }else if(path==='/v1/tags'){listParams([]);const snap=options.service.snapshot();s=snap;data=snap.state.tags;}
+    else if(path==='/v1/views'){listParams([]);const snap=options.service.snapshot();s=snap;data=snap.state.views;}
+    else if(path==='/v1/sync/status'){listParams([]);s=options.service.clockSnapshot();data=sync.status();}
+    else if(/^\/v1\/sync\/operations\/[a-f0-9-]{36}$/.test(path)){listParams([]);s=options.service.clockSnapshot();data=sync.get(path.slice('/v1/sync/operations/'.length));}
     else fail(404,'not_found','接口不存在。');
    }else fail(404,'not_found','接口不存在或请求方法不支持。');
-   send(res,200,envelope(s,data),revision(s));
+   if(!s)fail(404,'not_found','接口不存在。');
+   send(res,200,envelope(s!,data),revision(s!));
   }catch(e){
    const error=e instanceof HttpError||e instanceof ApiSyncError?e:new HttpError(500,'internal_error','接口请求未完成，请检查应用状态。');
    if(error.status===401)res.setHeader('WWW-Authenticate','Bearer');
+   if(error.status===413)res.setHeader('Connection','close');
    send(res,error.status,{error:{code:error.code,message:error.message}});
   }
  });

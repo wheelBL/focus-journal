@@ -12,7 +12,7 @@ export async function fetchAiModels(input:{baseUrl:string;apiKey:string},options
  let rejectAbort:(error:AiError)=>void=()=>{};const aborted=new Promise<never>((_,reject)=>{rejectAbort=reject;});
  const onAbort=()=>{void reader?.cancel().catch(()=>{});rejectAbort(stopped());};controller.signal.addEventListener('abort',onAbort,{once:true});if(controller.signal.aborted)onAbort();
  try{return await Promise.race([aborted,(async()=>{
-  if(controller.signal.aborted)throw stopped();const response=await (options.fetch??fetch)(baseUrl+'/models',{method:'GET',headers:{Accept:'application/json',...apiKey?{Authorization:`Bearer ${apiKey}`}:{}} ,redirect:'error',signal:controller.signal});
+  if(controller.signal.aborted)throw stopped();const response=await (options.fetch??fetch)(baseUrl+'/models',{method:'GET',headers:{Accept:'application/json',...apiKey?{Authorization:`Bearer ${apiKey}`}:{}} ,redirect:'error',credentials:'omit',signal:controller.signal});
   if(controller.signal.aborted){void response.body?.cancel().catch(()=>{});throw stopped();}
   if(!response.ok){void response.body?.cancel().catch(()=>{});if(response.status===401||response.status===403)throw new AiError('authentication','服务拒绝了模型列表访问，请检查密钥与权限。');if(response.status===429)throw new AiError('rate_limit','模型列表请求达到限制，请稍后重试。');if(response.status===404)throw new AiError('configuration','未找到模型列表接口，请检查服务地址。');throw new AiError('unavailable','无法读取模型列表，请检查服务地址后重试。');}
   if(!/application\/(?:[\w.+-]*\+)?json/i.test(response.headers.get('content-type')??'')||!response.body){void response.body?.cancel().catch(()=>{});throw new AiError('protocol','服务未返回可识别的模型列表。');}

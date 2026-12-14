@@ -6,10 +6,16 @@ function Loading({label,error,retry}:ModuleLoading){
 }
 
 /** A failed optional screen must not unmount the clock, navigation or other modules. */
-class ModuleErrorBoundary extends React.Component<{label:string;children:ReactNode;fallback:(state:ModuleLoading)=>ReactNode},{failed:boolean}>{
+export class ModuleErrorBoundary extends React.Component<{label:string;resetKey?:string;children:ReactNode;fallback?:(state:ModuleLoading)=>ReactNode},{failed:boolean}>{
  state={failed:false};
  static getDerivedStateFromError(){return {failed:true};}
- render(){return this.state.failed?this.props.fallback({label:this.props.label,error:'render',retry:()=>this.setState({failed:false})}):this.props.children;}
+ componentDidCatch(error:Error){console.error(`[ModuleErrorBoundary:${this.props.label}]`,error);}
+ componentDidUpdate(prevProps:{resetKey?:string}){if(this.state.failed&&prevProps.resetKey!==this.props.resetKey)this.setState({failed:false});}
+ render(){
+  if(!this.state.failed)return this.props.children;
+  const retry=()=>this.setState({failed:false});
+  return this.props.fallback?this.props.fallback({label:this.props.label,error:'render',retry}):<Loading label={this.props.label} error="render" retry={retry}/>;
+ }
 }
 
 /** Load only when visited, share successful imports, and permit retry after a failed import. */

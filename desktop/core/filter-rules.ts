@@ -213,6 +213,7 @@ export function describeRule(r:FilterRule,state:JournalState,now?:string):string
  return `${fieldLabels[r.field]} ${operatorLabels[r.op]} ${value}`.trim();
 }
 export function ruleTagIds(r:FilterRule):string[]{return r.kind==='group'?r.children.flatMap(ruleTagIds):r.field==='tags'&&Array.isArray(r.value)?r.value:[];}
+export function ruleScopeIds(r:FilterRule):string[]{return r.kind==='group'?r.children.flatMap(ruleScopeIds):r.field==='scope'&&typeof r.value==='string'?[r.value]:[];}
 export function remapFilterTag(f:ItemFilter,oldId:string,newId:string|null):ItemFilter{
  const visit=(r:FilterRule):FilterRule|null=>{
   if(r.kind==='group'){const children=r.children.flatMap(c=>{const updated=visit(c);return updated?[updated]:[];});return children.length||!r.children.length?group(children,r.mode):null;}

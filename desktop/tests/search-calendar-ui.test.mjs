@@ -2,6 +2,61 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {appDom} from './app-dom.mjs';
 
+test('title hits lead inherited path matches, and the search keyboard route keeps focus and the original query',async()=>{
+ const h=await appDom();try{
+  const parent=h.add('备考资料',null);
+  for(let n=1;n<=60;n++)h.add('章节 '+n,parent);
+  const id=h.add('备考',null);
+  await h.mount();
+  const field=h.label('搜索全部内容');
+  await h.action(()=>field.focus());
+  await h.input(field,'  备考  ');
+  const first=h.query('.search-page .task-link');
+  assert.equal(first.textContent,'备考');
+  for(const extra of [{isComposing:true},{keyCode:229},{shiftKey:true},{altKey:true}]){
+   await h.key(field,'ArrowDown',extra);assert.equal(document.activeElement,field);
+  }
+  await h.key(field,'ArrowDown');assert.equal(document.activeElement,first);
+  await h.key(first,'ArrowDown');assert.equal(document.activeElement.textContent,'备考资料');
+  await h.key(document.activeElement,'ArrowUp');assert.equal(document.activeElement,first);
+  await h.key(first,'ArrowUp');assert.equal(document.activeElement,field);
+  await h.key(field,'ArrowDown');
+  for(const extra of [{isComposing:true},{repeat:true},{keyCode:229}]){
+   await h.key(first,'Enter',{ctrlKey:true,...extra});assert.equal(h.service.snapshot().timer,null);
+  }
+  await h.key(first,'Enter',{ctrlKey:true});
+  assert.equal(h.service.snapshot().timer?.taskId,id);
+  assert.equal(document.activeElement,first);assert.equal(field.value,'  备考  ');
+  assert.equal(document.querySelector('.external-detail-drawer:not([hidden])'),null);
+  await h.key(first,'Escape');assert.equal(field.value,'');
+ }finally{await h.close();}
+});
+
+test('global results switch, pause and resume the same sessions without exposing actions on unavailable rows',async()=>{
+ const h=await appDom();try{
+  const group=h.service.execute({type:'outline.create',payload:{kind:'group',title:'样本分组',parentId:null}}).state.tasks.at(-1).id;
+  const a=h.add('样本甲',group),b=h.add('样本乙',group),done=h.add('样本完成',group),paused=h.add('样本暂缓',group);
+  const child=h.add('样本子项',paused),note=h.add('- 样本说明',group),gone=h.add('样本移除',group);
+  h.service.execute({type:'task.status',payload:{id:done,status:'done'}});
+  h.service.execute({type:'item.change',payload:{id:paused,action:'pause'}});
+  h.service.execute({type:'item.change',payload:{id:gone,action:'delete'}});
+  await h.mount();const field=h.label('搜索全部内容');
+  await h.input(field,'   ');assert.equal(document.querySelectorAll('[data-search-item]').length,0);
+  await h.input(field,'样本');await h.click(h.query('.search-page input[type=checkbox]'));
+  const row=id=>h.query('[data-search-item="'+id+'"]');
+  for(const id of [group,done,paused,child,note,gone])assert.equal(row(id).querySelector('.search-timer'),null);
+  const act=async(id,name)=>h.click(h.label(name,row(id)));
+  await act(a,'开始 样本甲');const first=h.service.snapshot().timer.sessionId;h.clock.advance(65000);
+  await act(b,'切换到 样本乙');
+  assert.equal(h.service.snapshot().timers.find(t=>t.sessionId===first).paused,true);
+  assert.equal(h.service.snapshot().timers.filter(t=>!t.paused).length,1);
+  await act(b,'暂停 样本乙');await act(a,'恢复 样本甲');
+  assert.equal(h.service.snapshot().timers.find(t=>!t.paused).sessionId,first);
+  assert.equal(h.service.snapshot().timers.length,2);
+  assert.equal(field.value,'样本');assert.equal(document.querySelector('dialog[open]'),null);
+ }finally{await h.close();}
+});
+
 test('grouped search hits keep their full path and Escape returns through one layer at a time',async()=>{
  const h=await appDom();try{
   const create=(kind,title,parentId=null)=>h.service.execute({type:'outline.create',payload:{kind,title,parentId}}).state.tasks.at(-1).id;

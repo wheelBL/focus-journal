@@ -29,7 +29,7 @@ export class FloatingTimerWindow {
   screen.on('display-removed',this.displayChanged);screen.on('display-metrics-changed',this.displayChanged);
  }
  private read(){const source=this.service.floatingTimerSnapshot();this.state={...this.state,...source,selectedId:selectFloatingTimer(source,this.state.selectedId)};}
- private visible(){return this.visibility.visible(this.state,this.main.isVisible()&&!this.main.isMinimized(),this.reminderVisible());}
+ private visible(){return this.visibility.visible(this.state,this.main.isVisible()&&!this.main.isMinimized(),false)&&!this.reminderVisible();}
  open(){this.visibility.open();this.sync();}
  tooltip(){this.read();if(!this.state.selectedId)return '专注记 · 点击打开工作日志';const view=floatingReadout(this.state),count=this.state.timers.length;return `专注记 · ${view.title.slice(0,36)}\n${view.label} ${view.value}${count>1?` · ${count} 项计时`:''}`;}
  private hide(){this.visibility.hide(this.state);this.state.expanded=false;this.win?.hide();}
@@ -62,7 +62,7 @@ export class FloatingTimerWindow {
  }
  sync(){
   if(this.disposed)return;this.read();
-  if(!this.visible()){this.win?.hide();return;}
+  if(!this.visible()){if(this.win?.isVisible())this.win.hide();return;}
   void this.ensure().then(()=>{
    // Window load is asynchronous. Recheck minimize/restore, hide, quit and alerts after it finishes.
    if(this.disposed)return;this.read();const win=this.win;if(!win||win.isDestroyed())return;

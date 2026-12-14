@@ -33,7 +33,7 @@ import { performance } from 'node:perf_hooks';
 import {attachTag,renameTag,deleteTag,tagName} from './organizing';
 import {historyLabel,makeHistoryEntry,type HistoryEntry} from './history';
 import {validateFilter,tagKey} from './filters';
-import { emptyState, latestEndedSession, localDate, shiftDate, taskMs, type Command, type JournalState, type JournalStore, type Session, type Snapshot, type WorkClock } from './types';
+import { emptyState, latestEndedSession, localDate, shiftDate, taskMs, type Command, type JournalState, type JournalStore, type Session, type Snapshot, type Task, type WorkClock } from './types';
 import {assertOutline,assertParentAvailable,branchIds,ensureOutlineFields,inheritedProjects,migrateOutline,moveBranch,moveRelative,openDescendants,outlineIndex,syncProjectOwnership} from './outline';
 import {availableToPlan,chooseWorkDay,editWorkDay,slotTime,workRule} from './work-plan';
 
@@ -41,6 +41,8 @@ const realClock: WorkClock={now:()=>Date.now(),monotonic:()=>performance.now()};
 export class JournalService {
   private state: JournalState;
   private revision=0;
+  private reminderIndexCache:{rev:number;inboxCount:number;scheduled:Task[]}|null=null;
+  get currentRevision(){return this.revision;}
   private anchor: number;
   private checkpointAt: number;
   private history:HistoryEntry[]=[];
@@ -122,16 +124,36 @@ export class JournalService {
     for(const active of sessions)if(active.status==='running'){const segment=active.segments.at(-1)!;segment.durationMs+=delta;segment.end=now;active.durationMs+=delta;active.updatedAt=now;}
     return {revision:this.revision,now,sessions,timers:sessions.map(a=>({sessionId:a.id,taskId:a.taskId,durationMs:a.durationMs,targetMinutes:a.targetMinutes,...a.targetOffsetMs!==undefined?{targetOffsetMs:a.targetOffsetMs}:{},paused:a.status==='paused',recovered:a.recovered}))};
   }
-  reminderSnapshot(){const clock=this.clockSnapshot();return {alerts:pendingReminders(this.state,clock.sessions,this.handTitlesReader?.()),settings:reminderSettings(this.state.settings)};}
+  timerStatusSnapshot(){
+    const clock=this.clockSnapshot();
+    return {revision:clock.revision,now:clock.now,timers:clock.timers,rest:structuredClone(this.state.settings.rest??null),breakUntil:this.state.settings.breakUntil};
+  }
+  private cachedReminderTopology(){
+    if(this.reminderIndexCache?.rev!==this.revision){
+      this.reminderIndexCache={rev:this.revision,inboxCount:inboxItems(this.state).length,scheduled:scheduledItems(this.state)};
+    }
+    return this.reminderIndexCache;
+  }
+  reminderSnapshot(){
+    const clock=this.clockSnapshot(),topo=this.cachedReminderTopology();
+    const rest=this.state.settings.rest,inbox=inboxReviewSettings(this.state);
+    const hasSessionAlert=clock.sessions.some(s=>s.status==='running'&&s.reminder?.state==='pending');
+    const hasBreakAlert=rest?.phase==='ready'&&rest.notify;
+    const hasInboxAlert=inbox.enabled&&!!inbox.pendingDate&&!inbox.snoozedUntil&&topo.inboxCount>0;
+    const hasItemAlert=topo.scheduled.some(t=>effectiveItemReminder(t)!.state==='pending');
+    if(!hasSessionAlert&&!hasBreakAlert&&!hasInboxAlert&&!hasItemAlert)return {alerts:[],settings:reminderSettings(this.state.settings)};
+    return {alerts:pendingReminders(this.state,clock.sessions,this.handTitlesReader?.()),settings:reminderSettings(this.state.settings)};
+  }
   private handTitlesReader?:()=>NowDoingList|null;
   setHandTitlesReader(read:()=>NowDoingList|null){this.handTitlesReader=read;}
   sessionDisplayTitle(session:Pick<Session,'taskId'|'handEntryId'>){return sessionTitle(this.state,session.taskId,session,this.handTitlesReader?.());}
   floatingTimerSnapshot(){return floatingTimerSource(this.state,this.clockSnapshot(),this.handTitlesReader?.());}
   tick(): string[] {
-    const s=this.state,running=this.clockSnapshot().sessions.filter(x=>x.status==='running'),reminders:string[]=[];
+    const s=this.state,clock=this.clockSnapshot(),running=clock.sessions.filter(x=>x.status==='running'),reminders:string[]=[];
+    const topo=this.cachedReminderTopology();
     const due=new Set(running.filter(x=>(!x.reminded&&x.durationMs>=timerTargetMs(x))||(x.reminder?.state==='snoozed'&&Date.parse(x.reminder.snoozedUntil!)<=this.clock.now())).map(x=>x.id));
-    const itemDue=new Set(scheduledItems(s).filter(t=>['scheduled','snoozed'].includes(effectiveItemReminder(t)!.state)&&Date.parse(reminderTime(t)!)<=this.clock.now()).map(t=>t.id));
-    const inboxDue=inboxReviewDue(s,this.iso());
+    const itemDue=new Set(topo.scheduled.filter(t=>['scheduled','snoozed'].includes(effectiveItemReminder(t)!.state)&&Date.parse(reminderTime(t)!)<=this.clock.now()).map(t=>t.id));
+    const inboxDue=topo.inboxCount>0&&inboxReviewDue(s,clock.now,topo.inboxCount);
     const restDue=!!s.settings.breakUntil&&Date.parse(s.settings.breakUntil)<=this.clock.now();
     if(due.size||itemDue.size||restDue||inboxDue)this.commit(draft=>{
       for(const session of this.active(draft))if(due.has(session.id)){
@@ -253,8 +275,8 @@ export class JournalService {
         case 'hand.convert': {
           const handEntryId=required(p.handEntryId,100);
           if(s.tasks.some(task=>task.handEntryId===handEntryId&&!task.deletedAt))throw Error('这条记录已经转为任务。');
-          const title=required(p.title,500);
-          const item=createCapture(s,{destination:'inbox',draft:{title:title.slice(0,120),description:title.length>120?title:'',itemType:'task',parentQuery:null,tagNames:[],plannedDate:null,dueAt:null,estimateMinutes:null,remindAt:null,eventAt:null,eventEnd:null}},now);
+          const title=required(p.title,500),inbox=defaultCaptureParent(s);
+          const item=createCapture(s,{...(inbox?{destination:'inbox'}:{parentId:null}),draft:{title:title.slice(0,120),description:title.length>120?title:'',itemType:'task',parentQuery:null,tagNames:[],plannedDate:null,dueAt:null,estimateMinutes:null,remindAt:null,eventAt:null,eventEnd:null}},now);
           item.handEntryId=handEntryId;
           const records=[...s.sessions,...s.deletedSessions].filter(record=>record.handEntryId===handEntryId&&record.taskId===null);
           for(const record of records)record.taskId=item.id;
@@ -514,7 +536,7 @@ export class JournalService {
   exportCsv() {
     const s=this.live();const cell=(v:unknown)=>{let t=String(v??'');if(/^[=+@\-\t\r]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';};
     const rows:unknown[][]=[['日期','项目','任务','开始时间','结束时间','实际分钟','记录方式','进展']];
-    for(const record of s.sessions){const task=s.tasks.find(t=>t.id===record.taskId);rows.push([record.date,s.projects.find(p=>p.id===task?.projectId)?.name,sessionTitle(s,record.taskId),record.start??'',record.end??'',Math.round(record.durationMs/600)/100,record.manual?'手动':'计时',record.summary]);}
+    for(const record of s.sessions){const task=s.tasks.find(t=>t.id===record.taskId);rows.push([record.date,s.projects.find(p=>p.id===task?.projectId)?.name,sessionTitle(s,record.taskId,record,this.handTitlesReader?.()),record.start??'',record.end??'',Math.round(record.durationMs/600)/100,record.manual?'手动':'计时',record.summary]);}
     return '\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
   }
   importJson(content:string) {

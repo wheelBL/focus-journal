@@ -41,7 +41,7 @@ interface Props {
  index:OutlineIndex;hiddenOverdue:number;presentation:ItemPresentation;
  today:string;tags:ReadonlyMap<string,Tag>;sortReason:(id:string)=>string;editShortcut:string|null;
  rowRefs:RefObject<Map<string,HTMLDivElement>>;actions:RefObject<OutlineRowActions>;
- timer:'running'|'paused'|null;flat:boolean;expanded:boolean|undefined;
+ timer:'running'|'paused'|null;switching:boolean;flat:boolean;expanded:boolean|undefined;
  selected:boolean;batchSelected:boolean;batchMode:boolean;tabStop:boolean;contextRow:boolean;pinned:boolean;
  noExecution:boolean;dragging:boolean;drop:'before'|'inside'|'after'|null;renameSignal:number;renameEntry:string;busy:boolean;
 }
@@ -50,13 +50,15 @@ function quiet(p:Promise<unknown>){void p.catch(()=>{});}
 export const OutlineItemRow=memo(function OutlineItemRow({
  workspace,node,depth,position,size,index,presentation,hiddenOverdue,today,tags,sortReason,editShortcut,rowRefs,actions,
  childShortcut,childAriaKey,canAddChild,draftParent,
- timer,flat,expanded,selected,batchSelected,batchMode,tabStop,contextRow,pinned,noExecution,
+ timer,switching,flat,expanded,selected,batchSelected,batchMode,tabStop,contextRow,pinned,noExecution,
  dragging,drop,renameSignal,renameEntry,busy,
 }:Props){
  const task=node.record as Task,hasChildren=!!index.children.get(node.id)?.length,stats=index.stats.get(node.id)!;
  const ancestors=outlinePath(index,node.id),path=ancestors.map(n=>n.title).join(' / '),showPath=flat||ancestors.some(n=>n.id!==node.id&&isInformation(n.record as Task)&&!isGroup(n.record as Task));
  const reason=sortReason(node.id),focused=isDailyFocus(task,today),pathOnly=noExecution&&!pinned;
  const blocked=!noExecution&&task.status==='open'&&!isInformation(task)?blockedReason(index,node.id):null;
+ const timerAction=timer==='running'?'暂停':timer==='paused'?'恢复':switching?'切换':'开始';
+ const timerHint=timer==='running'?'暂停计时，保留已有投入':timer==='paused'?'恢复计时，暂停其他计时':switching?'暂停当前计时，切换到此项；并行计时可在右键菜单选择':'开始计时';
  // The checkbox already conveys a fresh task or one completed by me.
  const quietState=!pathOnly&&!contextRow&&!presentation.dependencyWaiting&&(
   (presentation.kind==='waiting'&&!task.ownership)||(presentation.kind==='done'&&task.completionBy!=='other'&&task.completionBy!=='shared')||
@@ -123,7 +125,14 @@ export const OutlineItemRow=memo(function OutlineItemRow({
       {presentation.ownOverdue&&<span className="overdue-label">逾期</span>}
       <DeadlineEditor label={`截止时间 ${node.title}`} value={task.dueAt} compactYear={today.slice(0,4)} onSelect={()=>actions.current.select(node.id)} onSave={value=>actions.current.patch(node,'dueAt',value)}/>
      </div>}
-     {!pathOnly&&<div className="tree-row-actions">{!noExecution&&availableToPlan(task,index)&&<TodayChoiceButton task={task} today={today} compact disabled={busy} onChange={selected=>actions.current.planToday(node.id,selected)}/>} {!noExecution&&task.status==='open'&&!isInformation(task)&&<button className={`row-start ${timer?'active':''}`} disabled={busy||!!blocked} aria-label={`${timer?(timer==='paused'?'恢复':'暂停'):'开始'}${node.title}`} title={blocked??(timer?(timer==='paused'?'恢复计时，暂停其他计时':'暂停计时，保留已有投入'):'开始此项并暂停其他计时；并行计时可在右键菜单选择')} onClick={e=>{e.stopPropagation();quiet(withOperationEntry('items.row.timer',()=>actions.current.start(node)));}}>{timer&&timer!=='paused'?<Pause20Filled/>:<Play20Filled/>}<span>{timer?(timer==='paused'?'恢复':'暂停'):'开始'}</span></button>}</div>}
+     {!pathOnly&&<div className="tree-row-actions">
+      {!noExecution&&availableToPlan(task,index)&&<TodayChoiceButton task={task} today={today} compact disabled={busy} onChange={selected=>actions.current.planToday(node.id,selected)}/>}
+      {!noExecution&&task.status==='open'&&!isInformation(task)&&<button className={`row-start ${timer?'active':''}`}
+       disabled={busy||!!blocked} aria-label={(switching?'切换到 ':timerAction)+node.title} title={blocked??timerHint}
+       onClick={e=>{e.stopPropagation();quiet(withOperationEntry('items.row.timer',()=>actions.current.start(node)));}}>
+       {timer==='running'?<Pause20Filled/>:<Play20Filled/>}<span>{timerAction}</span>
+      </button>}
+     </div>}
     </div>;
 });
 function RowTimer({id}:{id:string}){const {data}=useJournal(),timer=data.timers.find(t=>t.taskId===id);return <>{timer?.paused?'已暂停':timer?timerText(timer.durationMs):''}</>;}

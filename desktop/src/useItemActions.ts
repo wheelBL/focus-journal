@@ -1,10 +1,10 @@
 import {openDescendants} from '../core/outline';
-import {useJournal} from './ui';
+import {useWorkspaceJournal} from './ui';
 import type {ItemAction} from './ItemActions';
 
 /** One completion policy for row, keyboard, menu and inspector entry points. */
 export function useItemActions(){
- const {data,run,dialog,notify,busy}=useJournal();
+ const {data,run,dialog,notify,busy}=useWorkspaceJournal();
  return async(id:string,action:ItemAction)=>{
   if(busy)return false;
   const needsImpact=action==='done'&&(!!data.state.tasks.find(t=>t.id===id)?.ownership||openDescendants(data.state,id).length>0||data.timers.some(t=>t.taskId===id));

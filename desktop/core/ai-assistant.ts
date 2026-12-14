@@ -29,9 +29,9 @@ export function aiControlCommand(command:Command,snapshot:Snapshot):Command {con
 
 export function buildAiContext(snapshot:Snapshot,scope:AiScope,options:{purpose?:AiPurpose;focusReview?:boolean;allowRecurrenceChange?:boolean;allowReviewCreation?:boolean;focusText?:string;fixedReviewWeekday?:boolean;requestedReviewInterval?:import('./types').ReviewSchedule['interval']|null}={}):AiContext {
  if(!scope||!['item','today','recent','all','unfinished'].includes(scope.kind))throw Error('请选择有效的 AI 参考范围。');
- const state={...snapshot.state,sessions:snapshot.state.sessions.filter(s=>!s.handEntryId)},index=outlineIndex(state),today=localDate(snapshot.now),start=(scope.kind==='all'||scope.kind==='unfinished')?'0001-01-01':scope.kind==='today'?today:shiftDate(today,-6);
+ const state={...snapshot.state,sessions:snapshot.state.sessions.filter(s=>!(s.taskId===null&&s.handEntryId))},index=outlineIndex(state),today=localDate(snapshot.now),start=(scope.kind==='all'||scope.kind==='unfinished')?'0001-01-01':scope.kind==='today'?today:shiftDate(today,-6);
  const hidden=new Set<string>();
- for(const node of index.ordered)if((node.record as Task).handEntryId||(node.record as Task).deletedAt||node.record.archived||node.parentId&&hidden.has(node.parentId))hidden.add(node.id);
+ for(const node of index.ordered)if((node.record as Task).deletedAt||node.record.archived||node.parentId&&hidden.has(node.parentId))hidden.add(node.id);
  let candidates:Task[];
  if(scope.kind==='item'){
   if(typeof scope.itemId!=='string'||!index.nodes.has(scope.itemId)||hidden.has(scope.itemId))throw Error('请选择仍在清单中的事项。');
