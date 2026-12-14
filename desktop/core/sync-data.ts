@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseJournalBackup } from './service';
 import { emptyState, type JournalState } from './types';
-import type { SyncSummary } from './sync-types';
+import type { SyncConflictDiff, SyncSummary } from './sync-types';
 
 export const MAX_SYNC_BYTES = 24 * 1024 * 1024;
 const keys = [
@@ -93,6 +93,91 @@ export function isEmptyJournal(s: JournalState): boolean {
       ? JSON.stringify(s[k]) === JSON.stringify(defaults[k])
       : (s[k] ?? []).length === 0,
   );
+}
+export function latestActivityAt(s: JournalState): string | null {
+  let latestMs = -Infinity;
+  const consider = (value: string | null | undefined) => {
+    if (!value) return;
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms) && ms > latestMs) latestMs = ms;
+  };
+  for (const task of s.tasks) {
+    consider(task.updatedAt);
+    consider(task.completedAt);
+    consider(task.createdAt);
+  }
+  for (const session of s.sessions) {
+    consider(session.updatedAt);
+    consider(session.end);
+    consider(session.start);
+  }
+  for (const activity of s.activities ?? []) consider(activity.at);
+  for (const note of s.notes) consider(note.createdAt);
+  for (const review of s.reviews) consider(review.updatedAt);
+  for (const itemReview of s.itemReviews ?? []) {
+    consider(itemReview.reviewedAt);
+    consider(itemReview.undoneAt);
+  }
+  return Number.isFinite(latestMs) ? new Date(latestMs).toISOString() : null;
+}
+export function diffSyncStates(
+  local: JournalState,
+  remote: JournalState,
+  maxTitles = 5,
+): SyncConflictDiff {
+  const l = portableState(local),
+    r = portableState(remote);
+  const localTasks = new Map(l.tasks.map(t => [t.id, t])),
+    remoteTasks = new Map(r.tasks.map(t => [t.id, t]));
+  const localOnlyTasks: string[] = [],
+    remoteOnlyTasks: string[] = [],
+    changedTasks: string[] = [];
+  let localOnlyTaskCount = 0,
+    remoteOnlyTaskCount = 0,
+    changedTaskCount = 0;
+
+  for (const lt of l.tasks) {
+    const rt = remoteTasks.get(lt.id);
+    if (!rt) {
+      localOnlyTaskCount++;
+      if (localOnlyTasks.length < maxTitles) localOnlyTasks.push(lt.title || '未命名');
+    } else if (JSON.stringify(canonical(lt)) !== JSON.stringify(canonical(rt))) {
+      changedTaskCount++;
+      if (changedTasks.length < maxTitles) changedTasks.push(lt.title || rt.title || '未命名');
+    }
+  }
+  for (const rt of r.tasks) {
+    if (!localTasks.has(rt.id)) {
+      remoteOnlyTaskCount++;
+      if (remoteOnlyTasks.length < maxTitles) remoteOnlyTasks.push(rt.title || '未命名');
+    }
+  }
+
+  const localSessions = new Map(l.sessions.map(s => [s.id, s])),
+    remoteSessions = new Map(r.sessions.map(s => [s.id, s]));
+  let localOnlySessions = 0,
+    remoteOnlySessions = 0,
+    changedSessions = 0;
+  for (const ls of l.sessions) {
+    const rs = remoteSessions.get(ls.id);
+    if (!rs) localOnlySessions++;
+    else if (JSON.stringify(canonical(ls)) !== JSON.stringify(canonical(rs))) changedSessions++;
+  }
+  for (const rs of r.sessions) {
+    if (!localSessions.has(rs.id)) remoteOnlySessions++;
+  }
+
+  return {
+    localOnlyTasks,
+    localOnlyTaskCount,
+    remoteOnlyTasks,
+    remoteOnlyTaskCount,
+    changedTasks,
+    changedTaskCount,
+    localOnlySessions,
+    remoteOnlySessions,
+    changedSessions,
+  };
 }
 export function summarizeSync(s: JournalState): SyncSummary {
   return {

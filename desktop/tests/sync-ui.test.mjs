@@ -226,6 +226,7 @@ test('settings and sidebar cover configuration, one-click sync, conflict confirm
         await click(button('立即同步'));
         assert.ok(query('.sync-conflict'));
         assert.match(query('.sync-comparison').textContent, /2 个事项/);
+        assert.match(query('.sync-conflict .sync-diff').textContent, /本机尚未同步的修改/);
         await click(button('使用远端内容…'));
         assert.equal(
           service.snapshot().state.tasks.filter(t => t.id !== 'inbox')[0].title,

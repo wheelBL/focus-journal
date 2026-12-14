@@ -403,6 +403,9 @@ export function SyncSettingsSection() {
             <div>
               <strong>本机</strong>
               <Summary value={status.conflict.local} />
+              {status.conflict.localUpdatedAt && (
+                <small>最近修改于 {stamp(status.conflict.localUpdatedAt)}</small>
+              )}
             </div>
             <div>
               <strong>GitCode 远端</strong>
@@ -416,6 +419,55 @@ export function SyncSettingsSection() {
               )}
             </div>
           </div>
+          {status.conflict.diff &&
+            (status.conflict.diff.changedTaskCount > 0 ||
+              status.conflict.diff.localOnlyTaskCount > 0 ||
+              status.conflict.diff.remoteOnlyTaskCount > 0 ||
+              status.conflict.diff.changedSessions > 0 ||
+              status.conflict.diff.localOnlySessions > 0 ||
+              status.conflict.diff.remoteOnlySessions > 0) && (
+              <div className="sync-diff">
+                {status.conflict.diff.changedTaskCount > 0 && (
+                  <p>
+                    两边都有修改的事项（{status.conflict.diff.changedTaskCount}）：
+                    {status.conflict.diff.changedTasks.join('、')}
+                    {status.conflict.diff.changedTaskCount >
+                    status.conflict.diff.changedTasks.length
+                      ? ` 等 ${status.conflict.diff.changedTaskCount} 项`
+                      : ''}
+                  </p>
+                )}
+                {status.conflict.diff.localOnlyTaskCount > 0 && (
+                  <p>
+                    仅本机新增/保留的事项（{status.conflict.diff.localOnlyTaskCount}）：
+                    {status.conflict.diff.localOnlyTasks.join('、')}
+                    {status.conflict.diff.localOnlyTaskCount >
+                    status.conflict.diff.localOnlyTasks.length
+                      ? ` 等 ${status.conflict.diff.localOnlyTaskCount} 项`
+                      : ''}
+                  </p>
+                )}
+                {status.conflict.diff.remoteOnlyTaskCount > 0 && (
+                  <p>
+                    仅远端新增/保留的事项（{status.conflict.diff.remoteOnlyTaskCount}）：
+                    {status.conflict.diff.remoteOnlyTasks.join('、')}
+                    {status.conflict.diff.remoteOnlyTaskCount >
+                    status.conflict.diff.remoteOnlyTasks.length
+                      ? ` 等 ${status.conflict.diff.remoteOnlyTaskCount} 项`
+                      : ''}
+                  </p>
+                )}
+                {(status.conflict.diff.changedSessions > 0 ||
+                  status.conflict.diff.localOnlySessions > 0 ||
+                  status.conflict.diff.remoteOnlySessions > 0) && (
+                  <p>
+                    投入记录差异：仅本机 {status.conflict.diff.localOnlySessions} 条 · 仅远端{' '}
+                    {status.conflict.diff.remoteOnlySessions} 条 · 内容不同{' '}
+                    {status.conflict.diff.changedSessions} 条
+                  </p>
+                )}
+              </div>
+            )}
           <p>
             这版按整份日志同步。载入远端前会备份本机；上传本机时，旧远端仍保留在 Git 提交历史中。
           </p>

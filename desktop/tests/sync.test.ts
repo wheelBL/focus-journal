@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { JournalService, parseJournalBackup } from '../core/service';
 import { emptyState, type JournalState } from '../core/types';
-import { fingerprint, parseSyncDocument, syncDocument } from '../core/sync-data';
+import { diffSyncStates, fingerprint, parseSyncDocument, syncDocument } from '../core/sync-data';
 import { SyncController } from '../electron/sync-controller';
 import {
   FileSyncPersistence,
@@ -496,4 +496,30 @@ test('configuration and baseline persist atomically outside exported journal; di
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('conflict diff summarizes differing task titles, session deltas and localUpdatedAt', async () => {
+  const a = setup();
+  const b = setup(a.remote);
+  const shared = add(a.service, '共享事项');
+  await a.sync.run();
+  await b.sync.run();
+  a.service.execute({
+    type: 'outline.patch',
+    payload: { id: shared, field: 'title', value: '本地修订版本' },
+  });
+  add(a.service, '仅本地新建');
+  add(b.service, '仅远端新建');
+  await b.sync.run();
+  const status = await a.sync.run();
+  assert.equal(status.phase, 'conflict');
+  assert.ok(status.conflict?.localUpdatedAt);
+  const diff = diffSyncStates(a.service.snapshot().state, b.service.snapshot().state);
+  assert.deepEqual(status.conflict?.diff, diff);
+  assert.equal(diff.changedTaskCount, 1);
+  assert.deepEqual(diff.changedTasks, ['本地修订版本']);
+  assert.equal(diff.localOnlyTaskCount, 1);
+  assert.deepEqual(diff.localOnlyTasks, ['仅本地新建']);
+  assert.equal(diff.remoteOnlyTaskCount, 1);
+  assert.deepEqual(diff.remoteOnlyTasks, ['仅远端新建']);
 });

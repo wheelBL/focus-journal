@@ -748,3 +748,11 @@ test('usage updates retain each run outcome and redact its own prior connection 
   assert.equal(JSON.stringify(turns).includes('second-unique-secret'), false);
   s.shutdown();
 });
+
+test('reviewIntent handles biweekly/half-month intervals and ignores unrelated weekday meetings', () => {
+  const meeting = reviewIntent('我每周一开会，帮我安排项目审视', []);
+  assert.equal(meeting.focusReview, true);
+  assert.equal(meeting.fixedReviewWeekday, false);
+  assert.deepEqual(reviewIntent('双周审视一次', []).interval, { unit: 'weeks', count: 2 });
+  assert.deepEqual(reviewIntent('每半个月审视', []).interval, { unit: 'days', count: 14 });
+});

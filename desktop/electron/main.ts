@@ -30,6 +30,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { SyncController } from './sync-controller';
 import { GitCodeRemote } from './gitcode-remote';
 import { FileSyncPersistence, atomicWrite, SyncError } from './sync-storage';
+import { pruneBackups, rotateLogFile } from './retention';
 import type { SyncInput } from '../core/sync-types';
 import {
   mkdirSync,
@@ -129,6 +130,13 @@ if (workspace && !app.requestSingleInstanceLock()) {
       mkdirSync(backups, { recursive: true });
       const dailyBackup = path.join(backups, `${localDate()}.json`);
       if (!existsSync(dailyBackup)) writeFileSync(dailyBackup, service.exportJson(), 'utf8');
+      try {
+        rotateLogFile(path.join(dataDir, 'startup.log'));
+        rotateLogFile(path.join(dataDir, 'local-api.audit.jsonl'));
+        pruneBackups(backups);
+      } catch {
+        /* Retention maintenance must not interrupt startup. */
+      }
       const nativeEdit = (action: DesktopEditAction) => {
         const focused = BrowserWindow.getFocusedWindow();
         if (focused && focused !== win) focused.webContents[action]();
@@ -437,11 +445,15 @@ if (workspace && !app.requestSingleInstanceLock()) {
             ),
             config,
           ),
-        backup: content =>
+        backup: content => {
           atomicWrite(
             path.join(backups, `before-sync-${Date.now()}-${randomUUID()}.json`),
             content,
-          ),
+          );
+          try {
+            pruneBackups(backups);
+          } catch {}
+        },
         changed: status => {
           if (!win?.isDestroyed()) win?.webContents.send('sync:changed', status);
         },
@@ -640,6 +652,9 @@ if (workspace && !app.requestSingleInstanceLock()) {
           service.exportJson(),
           'utf8',
         );
+        try {
+          pruneBackups(backups);
+        } catch {}
         const result = service.importJson(content);
         changed();
         return result;

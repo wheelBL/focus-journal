@@ -13,6 +13,9 @@ import {
 export class SqliteJournalStore implements JournalStore {
   private db: DatabaseSync;
   private cached = new Map<string, string>();
+  private upsertStmt: ReturnType<DatabaseSync['prepare']>;
+  private removeStmt: ReturnType<DatabaseSync['prepare']>;
+  private checkpointStmt: ReturnType<DatabaseSync['prepare']>;
   constructor(public path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
@@ -35,6 +38,13 @@ export class SqliteJournalStore implements JournalStore {
     }
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id));',
+    );
+    this.upsertStmt = this.db.prepare(
+      'INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data',
+    );
+    this.removeStmt = this.db.prepare('DELETE FROM records WHERE kind=? AND id=?');
+    this.checkpointStmt = this.db.prepare(
+      "UPDATE records SET data=? WHERE kind='sessions' AND id=?",
     );
   }
   load(): JournalState {
@@ -105,18 +115,14 @@ export class SqliteJournalStore implements JournalStore {
       id: 'schema',
       data: JSON.stringify({ schemaVersion: state.schemaVersion }),
     });
-    const upsert = this.db.prepare(
-      'INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data',
-    );
-    const remove = this.db.prepare('DELETE FROM records WHERE kind=? AND id=?');
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const [key, r] of entries)
-        if (this.cached.get(key) !== r.data) upsert.run(r.kind, r.id, r.data);
+        if (this.cached.get(key) !== r.data) this.upsertStmt.run(r.kind, r.id, r.data);
       for (const key of this.cached.keys())
         if (!entries.has(key)) {
           const i = key.indexOf(':');
-          remove.run(key.slice(0, i), key.slice(i + 1));
+          this.removeStmt.run(key.slice(0, i), key.slice(i + 1));
         }
       this.db.exec(`PRAGMA user_version=${state.schemaVersion}; COMMIT`);
       this.cached = new Map([...entries].map(([k, r]) => [k, r.data]));
@@ -135,11 +141,10 @@ export class SqliteJournalStore implements JournalStore {
       throw new Error('计时记录尚未保存，无法写入进度。');
     const changed = entries.filter(entry => this.cached.get(entry.key) !== entry.data);
     if (!changed.length) return;
-    const update = this.db.prepare("UPDATE records SET data=? WHERE kind='sessions' AND id=?");
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const entry of changed)
-        if (update.run(entry.data, entry.id).changes !== 1)
+        if (this.checkpointStmt.run(entry.data, entry.id).changes !== 1)
           throw new Error('计时记录已变化，进度未写入。');
       this.db.exec('COMMIT');
     } catch (error) {

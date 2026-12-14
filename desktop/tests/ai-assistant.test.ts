@@ -549,3 +549,16 @@ test('closed daily plan is visible as evidence but not an outstanding budget or 
     /收工/,
   );
 });
+
+test('AI context ranks urgent overdue and focused tasks within the 100-item budget', () => {
+  const s = snapshot();
+  for (let i = 0; i < 120; i++) s.state.tasks.push(task('filler-' + i));
+  s.state.tasks.push(
+    task('urgent-overdue', null, { dueAt: '2026-10-20' }),
+    task('urgent-focus', null, { focusDate: '2026-10-22', focusActive: true }),
+  );
+  const context = buildAiContext(s, { kind: 'all' });
+  assert.equal(context.ids.size, 100);
+  assert.ok(context.ids.has('urgent-overdue'));
+  assert.ok(context.ids.has('urgent-focus'));
+});

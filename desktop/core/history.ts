@@ -53,7 +53,7 @@ const TASK_HISTORY_POLICY = {
 const fields = (Object.keys(TASK_HISTORY_POLICY) as (keyof Task)[]).filter(
   key => TASK_HISTORY_POLICY[key] === 'track',
 );
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const clone = <T>(v: T): T => structuredClone(v);
 type Change = { id: string; key: keyof Task; before: unknown; after: unknown };
 type RecordChange<T> = { id: string; before: T | undefined; after: T | undefined };

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { JournalService } from '../core/service';
 import {
+  diffSyncStates,
   fingerprint,
   isEmptyJournal,
+  latestActivityAt,
   parseSyncDocument,
   summarizeSync,
   syncDocument,
@@ -204,6 +206,8 @@ export class SyncController {
         local: summarizeSync(local),
         remote: parsed ? summarizeSync(parsed.state) : null,
         remoteUpdatedAt: parsed?.updatedAt ?? null,
+        localUpdatedAt: latestActivityAt(local),
+        diff: parsed ? diffSyncStates(local, parsed.state) : null,
       },
     };
   }

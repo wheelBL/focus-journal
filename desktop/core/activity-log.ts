@@ -62,12 +62,15 @@ export function appendActivity(
     return;
   const changes: BusinessActivity['changes'] = [];
   const add = (entityId: string, title: string, field: string, a: unknown, b: unknown) => {
-    if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null))
+    const av = a ?? null,
+      bv = b ?? null;
+    if (av === bv) return;
+    if (JSON.stringify(av) !== JSON.stringify(bv))
       changes.push({
         entityId,
         title,
         field,
-        ...JSON.parse(JSON.stringify({ before: a ?? null, after: b ?? null })),
+        ...JSON.parse(JSON.stringify({ before: av, after: bv })),
       });
   };
   const oldTasks = new Map(before.tasks.map(t => [t.id, t]));
@@ -108,7 +111,7 @@ export function appendActivity(
         )
           continue;
       }
-      if (JSON.stringify(prev) !== JSON.stringify(r)) {
+      if (prev !== r && JSON.stringify(prev) !== JSON.stringify(r)) {
         const taskId = 'taskId' in r ? r.taskId : 'itemId' in r ? r.itemId : null;
         const compact = (v: unknown) => {
           if (!v || !['sessions', 'deletedSessions'].includes(kind)) return v;

@@ -78,13 +78,28 @@ export function reviewIntent(prompt: string, previous: AiConversationTurn[]): Re
         fixedReviewWeekday = false;
         continue;
       }
-      if (/(?:不需要|不要|不用|无需|别|不).{0,5}每/.test(clause)) {
+      if (/(?:不需要|不要|不用|无需|别|不).{0,5}(?:每|双周|半(?:个)?月)/.test(clause)) {
         requested = null;
         allowRecurrenceChange = false;
         fixedReviewWeekday = false;
         continue;
       }
-      if (fixed.test(clause)) {
+      if (/双周/.test(clause)) {
+        requested = { unit: 'weeks', count: 2 };
+        allowRecurrenceChange = true;
+        fixedReviewWeekday = false;
+        continue;
+      }
+      if (/半(?:个)?月/.test(clause)) {
+        requested = { unit: 'days', count: 14 };
+        allowRecurrenceChange = true;
+        fixedReviewWeekday = false;
+        continue;
+      }
+      const unrelatedRoutine =
+        !isItemReview(clause) &&
+        /(?:开会|例会|周会|站会|上课|培训|值班|上班|出差|健身|运动|跑步|聚餐|排练)/.test(clause);
+      if (fixed.test(clause) && !unrelatedRoutine) {
         fixedReviewWeekday = true;
         requested = null;
         allowRecurrenceChange = true;

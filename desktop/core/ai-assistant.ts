@@ -235,6 +235,21 @@ export function buildAiContext(
         );
       };
     candidates = candidates.slice().sort((a, b) => score(b) - score(a));
+  } else if (candidates.length > 100) {
+    const sevenDays = shiftDate(today, 7);
+    const urgency = (t: Task) => {
+      if (scope.kind === 'item' && t.id === scope.itemId) return 1000;
+      const dueDay = t.dueAt ? localDate(deadlineTime(t.dueAt)) : null;
+      if (t.status === 'open' && dueDay && dueDay <= today) return 40;
+      if (t.status === 'open' && dueDay && dueDay <= sevenDays) return 30;
+      if (isCurrentFocus(t, today) || !!workPlanFor(t, today)) return 25;
+      if (t.status === 'open' && t.plannedDate && t.plannedDate <= today) return 20;
+      return 0;
+    };
+    candidates = candidates
+      .map((item, idx) => ({ item, idx, rank: urgency(item) }))
+      .sort((a, b) => b.rank - a.rank || a.idx - b.idx)
+      .map(entry => entry.item);
   }
   const tasks = candidates.slice(0, 100),
     initialIds = new Set(tasks.map(t => t.id));
@@ -382,11 +397,24 @@ export function buildAiContext(
       effort,
     });
   let content = serialize();
-  while (content.length > 65000 && (effort.length || itemData.length > 1)) {
+  if (content.length > 65000) {
     truncated = true;
-    if (effort.length) effort.shift();
-    else itemData.pop();
+    let excess = content.length - 65000;
+    let dropEffort = 0;
+    while (excess > 0 && dropEffort < effort.length) {
+      excess -= JSON.stringify(effort[dropEffort]).length + 1;
+      dropEffort++;
+    }
+    if (dropEffort > 0) effort = effort.slice(dropEffort);
+    while (excess > 0 && itemData.length > 1) {
+      excess -= JSON.stringify(itemData.pop()!).length + 1;
+    }
     content = serialize();
+    while (content.length > 65000 && (effort.length || itemData.length > 1)) {
+      if (effort.length) effort.shift();
+      else itemData.pop();
+      content = serialize();
+    }
   }
   const ids = new Set(itemData.map(t => t.id));
   const finalState = {
