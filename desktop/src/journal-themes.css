@@ -33,6 +33,18 @@
   --overlay: #080b1270;
   --filled-accent: #356dcc;
   --filled-accent-hover: #4078d7;
+  --text-secondary: #b2bccb;
+  --text-action: #98bfff;
+  --text-urgent: #ffafa4;
+  --text-positive: #8bceb9;
+  --star: #e8b85a;
+  --star-soft: #3d3524;
+  --star-row: #353128;
+  --note: #8cc5b3;
+  --note-ink: #b3cfc4;
+  --nav-tasks: #83b1ff;
+  --nav-notes: #79bda5;
+  --nav-reminders: #dfbd7e;
   background: var(--surface);
   color: var(--ink);
 }

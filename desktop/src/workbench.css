@@ -696,8 +696,8 @@ p {
   position: relative;
 }
 .workbench .outline-row.project {
-  background: #f0f4f9;
-  border-top: 1px solid #cfd9e7;
+  background: var(--surface-alt);
+  border-top: 1px solid var(--line-strong);
 }
 .workbench .outline-row:hover {
   background: var(--surface-alt);

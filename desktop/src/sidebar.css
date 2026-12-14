@@ -312,6 +312,11 @@
   border-radius: 7px;
   color: var(--text-secondary);
   background: transparent;
+  opacity: 0.82;
+  transition:
+    opacity var(--motion-feedback) var(--motion-ease),
+    background-color var(--motion-feedback) var(--motion-ease),
+    color var(--motion-feedback) var(--motion-ease);
 }
 .journal-style .application.workbench .sidebar .sidebar-bottom .nav-item.quit-control {
   margin-left: 4px;
@@ -325,6 +330,19 @@
   .sidebar-bottom
   :is(.sidebar-icon-action, .appearance-quick label, .nav-item):hover {
   background: var(--shell-hover);
+  opacity: 1;
+}
+.journal-style
+  .application.workbench
+  .sidebar
+  .sidebar-bottom
+  :is(.sidebar-icon-action, .appearance-quick label, .nav-item.quit-control):focus-within,
+.journal-style
+  .application.workbench
+  .sidebar
+  .sidebar-bottom
+  :is(.sidebar-icon-action, .nav-item.quit-control):focus-visible {
+  opacity: 1;
 }
 .journal-style .application.workbench .sidebar .sidebar-bottom .nav-item.quit-control:hover {
   color: var(--text-urgent);

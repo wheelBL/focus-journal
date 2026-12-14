@@ -64,8 +64,8 @@
   line-height: 1.7;
 }
 #settings-api p[role='alert'] {
-  color: var(--danger, #a43b35);
+  color: var(--danger);
 }
 #settings-api p[role='status'] {
-  color: var(--success, #18714f);
+  color: var(--success);
 }

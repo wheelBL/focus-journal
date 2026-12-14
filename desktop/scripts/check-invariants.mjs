@@ -9,9 +9,9 @@ const CSS_TOKEN_AND_PALETTE_FILES = new Set([
   'calendar-colors.css',
 ]);
 
-// Ratchets keep Phase 2 CSS debt strictly non-increasing until consolidated.
+// Ratchets keep Phase 2/3 CSS debt strictly non-increasing until consolidated.
 const MAX_IMPORTANT_COUNT = 86;
-const MAX_HEX_COUNT = 256;
+const MAX_HEX_COUNT = 181;
 
 function collectTestFiles(dir, prefix = 'tests') {
   const out = [];

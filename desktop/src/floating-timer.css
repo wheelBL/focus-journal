@@ -14,7 +14,7 @@ body.floating-timer-body {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 2px 5px #172a4626;
+  box-shadow: 0 2px 5px var(--shadow);
   max-height: 100%;
   display: flex;
   flex-direction: column;
@@ -171,7 +171,7 @@ body.floating-timer-body {
 .floating-controls .is-primary,
 .floating-controls .floating-rest-action {
   background: var(--accent);
-  color: white;
+  color: var(--white);
   border-color: var(--accent);
 }
 .floating-controls .is-primary:hover:not(:disabled),

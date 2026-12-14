@@ -10,8 +10,8 @@
   pointer-events: none;
   background: repeating-linear-gradient(
     to right,
-    #d4deeb 0,
-    #d4deeb 1px,
+    var(--line) 0,
+    var(--line) 1px,
     transparent 1px,
     transparent 18px
   );
@@ -20,28 +20,28 @@
   font-weight: 550;
 }
 .workbench .outline-row.item-note .tree-title > .editable-value {
-  color: #566b67;
+  color: var(--note-ink);
 }
 .workbench .outline-row.item-note .note-marker {
-  color: #397a69;
+  color: var(--note);
 }
 .workbench .outline-row.item-event .note-marker {
-  color: #7151a0;
+  color: var(--event);
 }
 .workbench .outline-row.item-event .tree-title > .editable-value {
-  color: #644888;
+  color: var(--event);
 }
 .workbench .outline-row.muted-row .tree-title > .editable-value,
 .workbench .outline-row.completed .tree-title > .editable-value {
-  color: #788494;
+  color: var(--muted);
 }
 .workbench .outline-row.completed .tree-title > .editable-value {
-  text-decoration-color: #a7b1be;
+  text-decoration-color: var(--line-strong);
 }
 .workbench .tree-title > .branch-count {
   flex: none;
-  color: #5c6e83;
-  background: #e5ebf3;
+  color: var(--muted);
+  background: var(--surface-hover);
   border-radius: 4px;
   padding: 0 4px;
   font-size: 10px;
@@ -53,7 +53,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  color: #5877a1;
+  color: var(--muted);
 }
 .repeat-badge svg {
   width: 14px;
@@ -62,7 +62,7 @@
 .branch-icon {
   display: inline-flex;
   flex: none;
-  color: #57728d;
+  color: var(--muted);
 }
 .branch-icon svg {
   width: 16px;
@@ -81,7 +81,7 @@
   font-size: 11px;
   line-height: 22px;
   white-space: nowrap;
-  color: #627187;
+  color: var(--muted);
 }
 .item-status svg {
   width: 15px;
@@ -89,34 +89,34 @@
   flex: none;
 }
 .item-status.status-progress {
-  color: #245fae;
+  color: var(--accent);
 }
 .item-status.status-running {
-  color: #18714f;
+  color: var(--success);
   font-weight: 600;
 }
 .item-status.status-paused,
 .item-status.status-timer-paused,
 .item-status.status-blocked {
-  color: #89631c;
+  color: var(--warning);
 }
 .item-status.status-done,
 .item-status.status-cancelled,
 .item-status.status-deleted {
-  color: #7b8797;
+  color: var(--muted);
 }
 .item-status.status-event {
-  color: #73539b;
+  color: var(--event);
 }
 .item-status.status-note {
-  color: #466f63;
+  color: var(--note);
 }
 .workbench .outline-row.timing:not(.selected) {
-  background: #f1faf6;
-  box-shadow: inset 3px 0 #3c9475;
+  background: var(--success-soft);
+  box-shadow: inset 3px 0 var(--success);
 }
 .workbench .outline-row.row-overdue:not(.selected):not(.timing) {
-  box-shadow: inset 2px 0 #c45852;
+  box-shadow: inset 2px 0 var(--danger);
 }
 .workbench .tree-deadline.overdue {
   font-weight: 600;
@@ -133,8 +133,8 @@
   text-overflow: ellipsis;
 }
 .overdue-label {
-  color: #a43b35;
-  background: #fceceb;
+  color: var(--danger);
+  background: var(--danger-soft);
   border-radius: 3px;
   padding: 1px 3px;
   flex: none;
@@ -142,7 +142,7 @@
   font-weight: 600;
 }
 .child-overdue {
-  color: #a34e35;
+  color: var(--danger);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;

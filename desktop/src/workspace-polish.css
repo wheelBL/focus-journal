@@ -40,7 +40,7 @@
   flex: none;
 }
 .today-day h1 .today-sun {
-  color: #f4af25;
+  color: var(--star);
 }
 .journal-style .execution-home .date-nav {
   margin: 0;
@@ -475,6 +475,28 @@
   gap: 4px;
   flex-wrap: wrap;
 }
+.journal-style .execution-home .page-header .header-actions .subtle {
+  opacity: 0.85;
+  transition:
+    opacity var(--motion-feedback) var(--motion-ease),
+    background-color var(--motion-feedback) var(--motion-ease),
+    color var(--motion-feedback) var(--motion-ease);
+}
+.journal-style .execution-home .page-header .header-actions .subtle:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.journal-style .execution-home .now-doing > .now-doing-form::before {
+  transition: color var(--motion-feedback) var(--motion-ease);
+}
+.journal-style
+  .execution-home
+  .now-doing.now-empty
+  > .now-doing-form:not(:hover, :focus-within)::before {
+  color: var(--subtle-ink);
+}
+.journal-style .execution-home .now-doing.now-empty > .now-doing-form input::placeholder {
+  color: var(--muted);
+}
 .journal-style .execution-home .page-header .header-actions svg {
   font-size: 16px;
 }
@@ -606,6 +628,15 @@
   padding: 12px 0;
   border-color: var(--hairline);
 }
+.journal-style .execution-home .today-history > summary {
+  padding: 5px 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
+  transition: background-color var(--motion-feedback) var(--motion-ease);
+}
+.journal-style .execution-home .today-history > summary:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
 .journal-style .execution-home .today-history .journal {
   margin-top: 12px;
 }
@@ -656,7 +687,7 @@
 }
 .journal-style .workbench .task-view-nav [data-starred-view] svg,
 .journal-style .workbench .daily-focus-badge svg {
-  color: #e8a931;
+  color: var(--star);
 }
 .journal-style .workbench .daily-focus-badge {
   background: none;

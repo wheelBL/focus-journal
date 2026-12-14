@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { isCurrentFocus } from '../core/daily-focus';
 import { desktopPlatform } from './platform';
 import { formatShortcut, type ShortcutAction } from '../core/shortcuts';
@@ -155,12 +156,14 @@ export function OutlineMenu({
         style={{ left: menu.x, top: menu.y }}
         onContextMenu={e => e.preventDefault()}
         onKeyDown={e => {
+          if (isImeComposing(e)) return;
           if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
             e.preventDefault();
             const buttons = [
-                ...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-              ],
-              i = buttons.indexOf(document.activeElement as HTMLButtonElement),
+              ...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+            ];
+            if (!buttons.length) return;
+            const i = buttons.indexOf(document.activeElement as HTMLButtonElement),
               at =
                 e.key === 'Home'
                   ? 0
@@ -277,7 +280,7 @@ export function OutlineMenu({
                     )}
                   </>
                 )}
-                <hr />
+                <hr role="separator" />
               </>
             )}
             <button
@@ -294,7 +297,10 @@ export function OutlineMenu({
             >
               新增子事项 {hint('create-child')}
             </button>
-            <hr />
+            <hr role="separator" />
+            <div className="menu-group-label" role="presentation">
+              新增其他
+            </div>
             <button
               role="menuitem"
               disabled={insideScope && childDisabled}
@@ -328,7 +334,10 @@ export function OutlineMenu({
             </button>
             {task && (
               <>
-                <hr />
+                <hr role="separator" />
+                <div className="menu-group-label" role="presentation">
+                  安排与转换
+                </div>
                 {(!information || isEvent(task)) && (
                   <button
                     role="menuitem"
@@ -420,10 +429,11 @@ export function OutlineMenu({
                     )}
                   </>
                 )}
-                <hr />
+                <hr role="separator" />
                 {!information && open && (
                   <button
                     role="menuitem"
+                    className="menu-danger"
                     disabled={busy}
                     onClick={() => finish(() => stateAction(node.id, 'cancel'))}
                   >
@@ -432,6 +442,7 @@ export function OutlineMenu({
                 )}
                 <button
                   role="menuitem"
+                  className={!task.deletedAt ? 'menu-danger' : undefined}
                   disabled={busy}
                   onClick={() =>
                     finish(() => stateAction(node.id, task.deletedAt ? 'restore' : 'delete'))
@@ -455,7 +466,10 @@ export function OutlineMenu({
             </button>
           </>
         )}
-        <hr />
+        <hr role="separator" />
+        <div className="menu-group-label" role="presentation">
+          历史
+        </div>
         <button role="menuitem" disabled={!data.undoLabel || busy} onClick={() => finish(undo)}>
           撤销{data.undoLabel ? `：${data.undoLabel}` : ''} {hint('undo')}
         </button>

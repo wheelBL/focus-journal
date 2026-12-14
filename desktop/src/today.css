@@ -224,8 +224,8 @@
   text-align: center;
 }
 .progress-status.done {
-  color: #267247;
-  background: #edf7f0;
+  color: var(--success);
+  background: var(--success-soft);
 }
 .progress-duration {
   font-size: 12px;

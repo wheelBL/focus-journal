@@ -30,7 +30,7 @@ html.floating-timer-root,
 .journal-style .floating-controls :is(.is-primary, .floating-rest-action) {
   background: var(--filled-accent, var(--accent));
   border-color: var(--filled-accent, var(--accent));
-  color: #fff;
+  color: var(--white);
 }
 .journal-style .capture-panel {
   background: var(--surface);

@@ -965,11 +965,12 @@ body.journal-style {
 .journal-style .tree-context-menu,
 .journal-style .deadline-popover {
   border-radius: 9px;
-  border-color: #e6ebf2;
-  box-shadow: 0 8px 30px #2b405523;
+  border-color: var(--line);
+  box-shadow: 0 8px 30px var(--shadow);
 }
 .journal-style .tree-context-menu button {
-  min-height: 29px;
+  min-height: 28px;
+  padding: 4px 9px;
   font-size: 12px;
   border-radius: 5px;
 }

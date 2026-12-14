@@ -20,13 +20,13 @@
   display: inline;
 }
 .journal-style .application.content-navigation .top-navigation .nav-item[aria-label='任务'] svg {
-  color: #6593dc;
+  color: var(--nav-tasks);
 }
 .journal-style .application.content-navigation .top-navigation .nav-item[aria-label='笔记'] svg {
-  color: #4a9a82;
+  color: var(--nav-notes);
 }
 .journal-style .application.content-navigation .top-navigation .nav-item[aria-label='提醒'] svg {
-  color: #bb8d42;
+  color: var(--nav-reminders);
 }
 .journal-style .application.content-navigation .top-search {
   position: static;
@@ -170,9 +170,9 @@
   top: 44px;
   bottom: 0;
   width: min(430px, 100%);
-  background: var(--surface, #fff);
-  border-left: 1px solid var(--line, #ddd);
-  box-shadow: -8px 0 28px #00000015;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 28px var(--shadow);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -207,14 +207,14 @@
     bottom: 0;
     width: 220px;
     z-index: 110;
-    box-shadow: 8px 0 24px #0002;
+    box-shadow: 8px 0 24px var(--shadow);
   }
   .journal-style .application.content-navigation .sidebar-backdrop {
     display: block;
     position: fixed;
     inset: 44px 0 0;
     z-index: 100;
-    background: #0004;
+    background: var(--overlay);
     border: 0;
   }
   .journal-style .content-navigation .windows-update {

@@ -7,16 +7,6 @@
   --type-content: 15px;
   --type-control: 14px;
   --type-meta: 13px;
-  --text-secondary: #616976;
-  --text-action: #265eb3;
-  --text-urgent: #b23e32;
-  --text-positive: #25745e;
-}
-:root[data-theme='dark'] {
-  --text-secondary: #b2bccb;
-  --text-action: #98bfff;
-  --text-urgent: #ffafa4;
-  --text-positive: #8bceb9;
 }
 .journal-style .application.workbench {
   font-size: var(--type-control);
@@ -65,7 +55,7 @@
   color: var(--text-action);
 }
 .journal-style .workbench .top-navigation .nav-item[aria-label='今日'] svg {
-  color: #df9922;
+  color: var(--star);
 }
 .journal-style .workbench .tree-page-header .actions button,
 .journal-style .workbench .filter-area .filter-controls :is(button, select, .sort-control),

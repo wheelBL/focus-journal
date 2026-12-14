@@ -124,7 +124,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 9px 30px #0002;
+  box-shadow: 0 9px 30px var(--shadow);
   max-height: min(60dvh, 480px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -407,7 +407,7 @@
   border: 1px solid var(--line) !important;
   border-radius: 18px !important;
   background: var(--surface) !important;
-  box-shadow: 0 3px 14px #0002;
+  box-shadow: 0 3px 14px var(--shadow);
   font-size: 11px !important;
   display: flex;
   align-items: center;
@@ -726,7 +726,7 @@
   line-height: 1.9;
 }
 .ai-error {
-  color: var(--danger, #c24444);
+  color: var(--danger);
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;

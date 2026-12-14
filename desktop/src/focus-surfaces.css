@@ -544,7 +544,7 @@
   font-size: 19px;
 }
 .journal-style .workbench .execution-home .now-doing h2 svg {
-  color: #d28a34;
+  color: var(--star);
 }
 .journal-style .workbench .execution-home .today-progress h2 svg {
   color: var(--success);

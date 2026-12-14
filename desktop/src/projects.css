@@ -1164,7 +1164,29 @@
 .tree-context-menu hr {
   border: 0;
   border-top: 1px solid var(--line);
-  margin: 4px 5px;
+  margin: 4px 6px;
+}
+.tree-context-menu .menu-group-label {
+  padding: 4px 9px 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  font-weight: 500;
+  user-select: none;
+}
+.tree-context-menu button.menu-danger {
+  color: var(--text-urgent);
+}
+.tree-context-menu button.menu-danger:hover:not(:disabled),
+.tree-context-menu button.menu-danger:focus-visible {
+  background: var(--danger-soft);
+  color: var(--text-urgent);
+}
+.tree-context-menu button[role='menuitemcheckbox'][aria-checked='true']::after {
+  content: '✓';
+  color: var(--accent);
+  font-weight: 600;
+  margin-left: auto;
 }
 .inline-creator.in-tree {
   margin: 0;

@@ -408,7 +408,7 @@
   opacity: 1;
 }
 .journal-style .workbench .task-line .tree-row-actions .today-choice[aria-pressed='true'] {
-  color: #d48b12;
+  color: var(--star);
 }
 .journal-style .workbench .task-line .tree-row-actions :is(.row-start, .today-choice) svg {
   width: 17px;
@@ -430,6 +430,15 @@
       .tree-row-actions .row-start:not(.active)
     ) {
     opacity: 0;
+  }
+  .journal-style
+    .workbench
+    .task-line:not(:hover, :focus-within, .selected)
+    :is(.branch-count, .repeat-badge, .row-tag) {
+    opacity: 0.78;
+  }
+  .journal-style .workbench .task-line :is(.branch-count, .repeat-badge, .row-tag) {
+    transition: opacity var(--motion-feedback) var(--motion-ease);
   }
   .journal-style .workbench .task-line :is(.tree-deadline, .tree-row-actions button) {
     transition:

@@ -1,6 +1,6 @@
 .workbench .focus-pin[aria-pressed='true'] {
-  color: #8b5a0b;
-  background: #fff3d6;
+  color: var(--warning);
+  background: var(--star-soft);
   border-radius: 4px;
 }
 .daily-focus-badge {
@@ -10,8 +10,8 @@
   flex: none;
   font-size: 10px;
   line-height: 18px;
-  color: #8b5a0b;
-  background: #fff3d6;
+  color: var(--warning);
+  background: var(--star-soft);
   border-radius: 3px;
   padding: 0 4px;
   font-weight: 500;
@@ -22,10 +22,10 @@
   flex: none;
 }
 .workbench .outline-row.daily-focus-row-mark:not(.selected):not(.timing) {
-  background: #fffdf5;
+  background: var(--star-row);
 }
 .task-card.daily-focus-card {
-  border-top: 2px solid #c69027;
+  border-top: 2px solid var(--star);
 }
 .daily-focus-summary {
   display: flex;
@@ -94,7 +94,7 @@
   color: var(--muted);
 }
 .daily-focus-running {
-  color: #18714f;
+  color: var(--success);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -120,7 +120,7 @@
   flex: none;
 }
 .daily-focus-finished {
-  color: #18714f;
+  color: var(--success);
   font-size: 12px;
 }
 .today-focus-list > .muted {

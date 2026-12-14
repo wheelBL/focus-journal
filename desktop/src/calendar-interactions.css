@@ -227,7 +227,7 @@
   display: none;
 }
 .calendar-page .calendar-event.calendar-tiny:focus-visible {
-  outline: 2px solid var(--accent, #356ac3);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .calendar-page .calendar-reminder.calendar-tiny {
@@ -237,7 +237,7 @@
 }
 .calendar-compact-list {
   margin: 0 0 10px;
-  border: 1px solid var(--line, #dfe5ec);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 8px 10px;
   font-size: 12px;

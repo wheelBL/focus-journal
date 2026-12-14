@@ -14,7 +14,7 @@
 }
 .activity-row {
   padding: 16px 0;
-  border-bottom: 1px solid var(--line, #e4e9f1);
+  border-bottom: 1px solid var(--line);
 }
 .activity-row header {
   display: flex;
@@ -25,7 +25,7 @@
 .activity-row small,
 .ownership-control small {
   display: block;
-  color: var(--muted, #6e7b91);
+  color: var(--muted);
   font-size: 12px;
 }
 .activity-row pre {
@@ -40,7 +40,7 @@
 }
 .activity-change {
   padding: 10px;
-  background: var(--surface-alt, #f4f7fb);
+  background: var(--surface-alt);
   margin: 8px 0;
   border-radius: 6px;
 }
@@ -53,13 +53,13 @@
 .operation-table th {
   text-align: left;
   padding: 8px;
-  border-bottom: 1px solid var(--line, #e4e9f1);
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .ownership-control {
   margin: 14px 0;
   padding: 12px;
-  background: var(--surface-alt, #f4f7fb);
+  background: var(--surface-alt);
   border-radius: 8px;
 }
 .ownership-control > div:first-child {

@@ -31,5 +31,17 @@
   --shadow: #172a461f;
   --overlay: #16223266;
   --focus-ring: #447dcc;
+  --text-secondary: #616976;
+  --text-action: #265eb3;
+  --text-urgent: #b23e32;
+  --text-positive: #25745e;
+  --star: #df9922;
+  --star-soft: #fff3d6;
+  --star-row: #fffdf5;
+  --note: #397a69;
+  --note-ink: #566b67;
+  --nav-tasks: #6593dc;
+  --nav-notes: #4a9a82;
+  --nav-reminders: #bb8d42;
   --nav-width: 200px;
 }

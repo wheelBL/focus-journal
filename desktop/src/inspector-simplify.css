@@ -28,3 +28,18 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
+.journal-style
+  .task-inspector
+  :is(.inspector-more-arrangements, .inspector-history, .inspector-children)
+  > summary {
+  padding: 5px 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
+  transition: background-color var(--motion-feedback) var(--motion-ease);
+}
+.journal-style
+  .task-inspector
+  :is(.inspector-more-arrangements, .inspector-history, .inspector-children)
+  > summary:hover {
+  background: var(--surface-hover);
+}

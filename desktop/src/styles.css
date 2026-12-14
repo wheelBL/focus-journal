@@ -756,7 +756,7 @@ a,
   color: white;
   padding: 13px 16px;
   border-radius: 7px;
-  box-shadow: 0 5px 22px #0002;
+  box-shadow: 0 5px 22px var(--shadow);
   max-width: min(720px, 85vw);
   z-index: 100;
   display: flex;
