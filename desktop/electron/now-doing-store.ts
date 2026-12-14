@@ -1,7 +1,13 @@
-import {randomUUID} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {changeNowDoing, emptyNowDoing, parseNowDoing, type NowDoingChange, type NowDoingList} from '../core/now-doing';
-import {atomicWrite} from './sync-storage';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import {
+  changeNowDoing,
+  emptyNowDoing,
+  parseNowDoing,
+  type NowDoingChange,
+  type NowDoingList,
+} from '../core/now-doing';
+import { atomicWrite } from './sync-storage';
 
 export class NowDoingStore {
   private cached: NowDoingList | null = null;

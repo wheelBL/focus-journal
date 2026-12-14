@@ -21,7 +21,9 @@
     "test:sync": "node --import ./tests/setup.mjs --import tsx --test tests/git-transport.test.ts",
     "test:api": "node --import ./tests/setup.mjs --import tsx --test tests/local-api.test.ts tests/local-api-sync.test.ts tests/dependencies-api.test.ts",
     "package:mac": "npm run build && node scripts/package-macos.mjs",
-    "test:platform": "node --import ./tests/setup.mjs --import tsx --test --test-concurrency=1 tests/platform.test.ts tests/windows-updates.test.ts tests/platform-ui.test.mjs"
+    "test:platform": "node --import ./tests/setup.mjs --import tsx --test --test-concurrency=1 tests/platform.test.ts tests/windows-updates.test.ts tests/platform-ui.test.mjs",
+    "format": "prettier --write \"core/**/*.ts\" \"electron/**/*.ts\" \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx,mjs,cjs}\" \"scripts/**/*.{ts,mjs,cjs}\" \"worker/**/*.js\" index.html vite.config.mjs",
+    "format:check": "prettier --check \"core/**/*.ts\" \"electron/**/*.ts\" \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx,mjs,cjs}\" \"scripts/**/*.{ts,mjs,cjs}\" \"worker/**/*.js\" index.html vite.config.mjs"
   },
   "dependencies": {
     "@fluentui/react-icons": "2.0.344",
@@ -39,6 +41,7 @@
     "electron-builder": "26.15.3",
     "esbuild": "0.28.2",
     "jsdom": "26.1.0",
+    "prettier": "^3.10.3",
     "sharp": "^0.34.5",
     "tsx": "4.23.15",
     "typescript": "^5.9.3",

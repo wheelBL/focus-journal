@@ -1,0 +1,10 @@
+dist/
+dist-electron/
+release/
+qa-data/
+qa-evidence/
+design-audits/
+design-explorations/
+design-prototypes/
+node_modules/
+package-lock.json

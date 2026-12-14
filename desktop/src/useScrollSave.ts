@@ -1,4 +1,4 @@
-import {useLayoutEffect, useState} from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 /** Scroll positions live in memory while moving. Flush the last position on rest or departure. */
 export function useScrollSave() {
@@ -22,7 +22,9 @@ export function useScrollSave() {
     };
   });
   useLayoutEffect(() => {
-    const visibility = () => {if (document.hidden) save.flush();};
+    const visibility = () => {
+      if (document.hidden) save.flush();
+    };
     window.addEventListener('pagehide', save.flush);
     document.addEventListener('visibilitychange', visibility);
     return () => {
