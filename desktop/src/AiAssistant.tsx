@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { primaryModifier, shortcutLabel } from './platform';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -529,13 +530,7 @@ export function AiAssistant({
       aria-busy={blocked}
       onKeyDown={event => {
         event.stopPropagation();
-        if (
-          event.key !== 'Escape' ||
-          event.nativeEvent.isComposing ||
-          composing.current ||
-          event.keyCode === 229
-        )
-          return;
+        if (event.key !== 'Escape' || isImeComposing(event) || composing.current) return;
         event.preventDefault();
         if (menu) setMenu(null);
         else if (view === 'proposals') setView('chat');
@@ -845,8 +840,7 @@ export function AiAssistant({
                     event.key === 'Enter' &&
                     primaryModifier(event) &&
                     !composing.current &&
-                    !event.nativeEvent.isComposing &&
-                    event.keyCode !== 229
+                    !isImeComposing(event)
                   ) {
                     event.preventDefault();
                     void generate();

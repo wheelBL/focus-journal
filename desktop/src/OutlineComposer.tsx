@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import React, { useId, type RefObject } from 'react';
 import {
   ArrowEnterLeft20Regular,
@@ -58,8 +59,7 @@ export function OutlineComposer({
   const finish = shortcutLabel('Ctrl+Enter');
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
-    const { isComposing, keyCode } = event.nativeEvent;
-    if (isComposing || keyCode === 229) {
+    if (isImeComposing(event)) {
       if (event.key === 'Enter') event.preventDefault();
       return;
     }

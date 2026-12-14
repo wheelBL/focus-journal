@@ -219,6 +219,92 @@ const focusJournalPlugin = {
         };
       },
     },
+    'use-ime-helper': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Require isImeComposing() instead of direct .isComposing or keyCode 229 checks in src/.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const base = srcBasename(context.filename);
+        if (!base || base === 'ime.ts') return {};
+        return {
+          MemberExpression(node) {
+            if (
+              !node.computed &&
+              node.property.type === 'Identifier' &&
+              node.property.name === 'isComposing'
+            ) {
+              context.report({
+                node,
+                message:
+                  "Use isImeComposing(event) from './ime' instead of checking isComposing or keyCode 229 directly.",
+              });
+            }
+          },
+          BinaryExpression(node) {
+            if (!['===', '!==', '==', '!='].includes(node.operator)) return;
+            const isKeyCodeMember = expr =>
+              expr.type === 'MemberExpression' &&
+              !expr.computed &&
+              expr.property.type === 'Identifier' &&
+              expr.property.name === 'keyCode';
+            const is229 = expr => expr.type === 'Literal' && expr.value === 229;
+            if (
+              (isKeyCodeMember(node.left) && is229(node.right)) ||
+              (isKeyCodeMember(node.right) && is229(node.left))
+            ) {
+              context.report({
+                node,
+                message:
+                  "Use isImeComposing(event) from './ime' instead of checking isComposing or keyCode 229 directly.",
+              });
+            }
+          },
+        };
+      },
+    },
+    'no-raw-dialog-element': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Disallow raw <dialog> elements and .showModal() outside ui.tsx Modal.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const base = srcBasename(context.filename);
+        if (!base || base === 'ui.tsx') return {};
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type === 'JSXIdentifier' && node.name.name === 'dialog') {
+              context.report({
+                node,
+                message:
+                  "Render modals through <Modal> from './ui' instead of raw <dialog>/showModal() so Escape, backdrop dismissal, busy locks and focus restoration stay consistent.",
+              });
+            }
+          },
+          CallExpression(node) {
+            if (
+              node.callee.type === 'MemberExpression' &&
+              !node.callee.computed &&
+              node.callee.property.type === 'Identifier' &&
+              node.callee.property.name === 'showModal'
+            ) {
+              context.report({
+                node,
+                message:
+                  "Render modals through <Modal> from './ui' instead of raw <dialog>/showModal() so Escape, backdrop dismissal, busy locks and focus restoration stay consistent.",
+              });
+            }
+          },
+        };
+      },
+    },
   },
 };
 
@@ -261,6 +347,8 @@ export default [
       'focus-journal/no-component-css-import': 'error',
       'focus-journal/no-live-journal-leak': 'error',
       'focus-journal/no-ref-fallback-readlocal': 'error',
+      'focus-journal/use-ime-helper': 'error',
+      'focus-journal/no-raw-dialog-element': 'error',
     },
   },
   {

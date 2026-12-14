@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { Options20Regular } from '@fluentui/react-icons';
 import { resolveCaptureParent, type CaptureDestination } from '../core/capture-destination';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -512,7 +513,7 @@ export function SemanticCapture({
           }
         }}
         onKeyDown={e => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          if (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e)) {
             e.preventDefault();
             void save();
           }

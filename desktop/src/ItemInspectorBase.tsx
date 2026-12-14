@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { ParallelStart } from './ParallelStart';
 import { DependencyEditor } from './DependencyEditor';
 import { NoteEditor } from './NoteEditor';
@@ -116,7 +117,7 @@ export function ItemInspectorBase({
     ] as const;
   const tabKey = (event: React.KeyboardEvent<HTMLElement>) => {
     if (
-      event.nativeEvent.isComposing ||
+      isImeComposing(event) ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||

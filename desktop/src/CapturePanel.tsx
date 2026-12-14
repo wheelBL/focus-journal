@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import React, { useEffect, useRef, useState } from 'react';
 import { Dismiss20Regular } from '@fluentui/react-icons';
 import { api } from './api';
@@ -24,7 +25,7 @@ export default function CapturePanel() {
     refresh();
     const off = api.onChanged?.(refresh);
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.isComposing) {
+      if (e.key === 'Escape' && !isImeComposing(e)) {
         e.preventDefault();
         close();
       }

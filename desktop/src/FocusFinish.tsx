@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { useHandStore } from './hand-session';
 import { sessionTitle } from '../core/session-label';
 import { useRef, useState } from 'react';
@@ -82,8 +83,7 @@ function FinishRow({ record, floating }: { record: Session; floating: boolean })
               setSaved(false);
             }}
             onKeyDown={e => {
-              if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229))
-                e.preventDefault();
+              if (e.key === 'Enter' && isImeComposing(e)) e.preventDefault();
             }}
           />
           {draft.text.trim() && (

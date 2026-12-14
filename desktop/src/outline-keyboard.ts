@@ -1,4 +1,5 @@
 import type React from 'react';
+import { isImeComposing } from './ime';
 import { isMac, primaryModifier, desktopPlatform } from './platform';
 import { shortcutFromEvent } from '../core/shortcuts';
 import { getShortcuts } from './shortcuts';
@@ -25,8 +26,7 @@ export type OutlineKeyAction =
 /** Do not intercept text editing, IME composition or browser/OS modifier shortcuts. */
 export function outlineKeyAction(e: React.KeyboardEvent<HTMLElement>): OutlineKeyAction | null {
   if (
-    e.nativeEvent.isComposing ||
-    e.nativeEvent.keyCode === 229 ||
+    isImeComposing(e) ||
     e.nativeEvent.getModifierState('AltGraph') ||
     (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')
   )

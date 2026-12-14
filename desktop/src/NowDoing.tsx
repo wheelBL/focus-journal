@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Checkmark16Regular,
@@ -289,20 +290,14 @@ function EntryForm({
   function handleKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
       event.stopPropagation();
-      if (
-        composing.current ||
-        event.nativeEvent.isComposing ||
-        event.nativeEvent.keyCode === 229 ||
-        event.repeat
-      )
-        event.preventDefault();
+      if (composing.current || isImeComposing(event) || event.repeat) event.preventDefault();
     }
     if (
       event.key === 'Escape' &&
       onCancel &&
       !busy &&
       !composing.current &&
-      !event.nativeEvent.isComposing
+      !isImeComposing(event)
     ) {
       event.stopPropagation();
       onCancel();

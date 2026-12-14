@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { recordOperation } from './operation-entry';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
@@ -88,13 +89,7 @@ export function ActionPopover({
       ref={root}
       className={`action-popover ${className}`}
       onKeyDown={event => {
-        if (
-          event.key === 'Escape' &&
-          open &&
-          !event.nativeEvent.isComposing &&
-          event.nativeEvent.keyCode !== 229 &&
-          !event.defaultPrevented
-        ) {
+        if (event.key === 'Escape' && open && !isImeComposing(event) && !event.defaultPrevented) {
           event.preventDefault();
           event.stopPropagation();
           setOpen(false);

@@ -127,24 +127,52 @@ export function Modal({
     if (!latest.current.busy) latest.current.onClose();
   };
   React.useEffect(() => {
-    ref.current?.showModal();
     const el = ref.current;
-    el?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-      'input:not([type=checkbox]):not(:disabled),textarea:not(:disabled),select:not(:disabled)',
-    )?.focus();
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    el?.showModal();
+    if (
+      el &&
+      (!(document.activeElement instanceof HTMLElement) ||
+        !el.contains(document.activeElement) ||
+        document.activeElement === el)
+    ) {
+      const target =
+        el.querySelector<HTMLElement>(
+          '[data-autofocus]:not(:disabled),[autofocus]:not(:disabled),input:not([type=checkbox]):not(:disabled),textarea:not(:disabled),select:not(:disabled)',
+        ) ??
+        el.querySelector<HTMLElement>('button:not(:disabled)') ??
+        el;
+      target.focus({ preventScroll: true });
+    }
     const cancel = (e: Event) => {
       e.preventDefault();
       close();
     };
     el?.addEventListener('cancel', cancel);
     return () => {
+      const active = document.activeElement;
+      const shouldRestore =
+        !active || active === document.body || Boolean(el && el.contains(active));
       el?.removeEventListener('cancel', cancel);
       el?.close();
+      const after = document.activeElement;
+      if (
+        shouldRestore &&
+        opener &&
+        opener !== el &&
+        opener.isConnected &&
+        !opener.closest('[hidden],[inert]') &&
+        !document.querySelector('dialog[open]') &&
+        (!after || after === document.body || after === el)
+      ) {
+        opener.focus({ preventScroll: true });
+      }
     };
   }, []);
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       className={wide ? 'modal wide' : 'modal'}
       aria-label={title}
       aria-busy={busy}

@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import React, { useState } from 'react';
 import { symbols } from './TaskSymbols';
 import { useWorkspaceJournal, Button, Modal } from './ui';
@@ -69,7 +70,7 @@ export function TagEditor({ task, onEdit }: { task: Task; onEdit?: () => void })
           }}
           onKeyDown={e => {
             e.stopPropagation();
-            if (e.nativeEvent.isComposing && e.key === 'Enter') e.preventDefault();
+            if (isImeComposing(e) && e.key === 'Enter') e.preventDefault();
           }}
         />
         <Button type="submit" disabled={!name.trim() || busy || action.saving}>

@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { routeTimerIntent } from './timer-intent';
 import { FocusFinish } from './FocusFinish';
 import { isTimerCommand } from '../core/timer-target';
@@ -453,8 +454,7 @@ export default function App() {
       if (
         event.key === 'Tab' &&
         !event.repeat &&
-        !event.isComposing &&
-        event.keyCode !== 229 &&
+        !isImeComposing(event) &&
         !event.getModifierState('AltGraph')
       )
         arm('tab', null);
@@ -482,7 +482,7 @@ export default function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.isComposing ||
+        isImeComposing(e) ||
         e.defaultPrevented ||
         dialog ||
         document.querySelector('dialog[open],[role="dialog"]') ||
@@ -494,7 +494,6 @@ export default function App() {
         query &&
         searchRef.current &&
         mainRef.current &&
-        e.keyCode !== 229 &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -595,8 +594,7 @@ export default function App() {
       if (
         e.key !== 'Escape' ||
         e.defaultPrevented ||
-        e.isComposing ||
-        e.keyCode === 229 ||
+        isImeComposing(e) ||
         e.repeat ||
         e.ctrlKey ||
         e.metaKey ||

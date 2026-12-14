@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import React, { useId, useMemo, useRef, useState } from 'react';
 import type { JournalState } from '../core/types';
 import { groupChoices } from './content-page-state';
@@ -27,14 +28,7 @@ export function ContentParentPicker({
     : choices;
   const selected = choices.find(c => c.id === value);
   const searchKeys = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (
-      event.nativeEvent.isComposing ||
-      event.nativeEvent.keyCode === 229 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey
-    )
-      return;
+    if (isImeComposing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { DependencyChainDialog } from './DependencyChainDialog';
 import { ContentGroups } from './ContentGroups';
 import { useContentScope } from './content-navigation';
@@ -1061,12 +1062,7 @@ export function Projects({ reviewRoot }: { reviewRoot?: string }) {
     create(node.id);
   };
   const keyboard = (e: React.KeyboardEvent<HTMLDivElement>, node: OutlineNode) => {
-    if (
-      e.nativeEvent.isComposing ||
-      e.nativeEvent.keyCode === 229 ||
-      e.nativeEvent.getModifierState('AltGraph')
-    )
-      return;
+    if (isImeComposing(e) || e.nativeEvent.getModifierState('AltGraph')) return;
     if (!(e.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]')) {
       if (primaryModifier(e) && e.key.toLowerCase() === 'a') {
         e.preventDefault();
@@ -1490,12 +1486,7 @@ export function Projects({ reviewRoot }: { reviewRoot?: string }) {
         });
       }}
       onKeyDown={e => {
-        if (
-          e.nativeEvent.isComposing ||
-          e.nativeEvent.keyCode === 229 ||
-          e.nativeEvent.getModifierState('AltGraph')
-        )
-          return;
+        if (isImeComposing(e) || e.nativeEvent.getModifierState('AltGraph')) return;
         if (e.key === 'Escape') setMenu(null);
       }}
     >

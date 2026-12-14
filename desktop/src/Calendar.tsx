@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { useHandStore } from './hand-session';
 import { useCalendarActions } from './CalendarActions';
 import { CalendarTimeEntry, type CalendarEntryPresentation } from './CalendarEntry';
@@ -447,8 +448,7 @@ export function Calendar() {
                       e.target === e.currentTarget &&
                       e.key === 'Enter' &&
                       !e.repeat &&
-                      !e.nativeEvent.isComposing &&
-                      e.nativeEvent.keyCode !== 229
+                      !isImeComposing(e)
                     ) {
                       e.preventDefault();
                       add(d);

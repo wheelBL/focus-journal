@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { recordOperation } from './operation-entry';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -45,7 +46,7 @@ export function ShortcutSettings() {
     setErrors(previous => ({ ...previous, [id]: undefined }));
   };
   const record = (id: ShortcutAction, event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229 || event.key === 'Tab') return;
+    if (isImeComposing(event) || event.key === 'Tab') return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

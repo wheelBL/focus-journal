@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { symbols } from './TaskSymbols';
 import { withOperationEntry, elementEntry, recordOperation } from './operation-entry';
 import React, { useEffect, useRef, useState } from 'react';
@@ -157,7 +158,7 @@ export function DeadlineEditor({
             onClick={e => e.stopPropagation()}
             onKeyDown={e => {
               e.stopPropagation();
-              if (e.nativeEvent.isComposing) {
+              if (isImeComposing(e)) {
                 if (e.key === 'Enter') e.preventDefault();
                 return;
               }

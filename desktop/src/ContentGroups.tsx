@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight20Regular, Add20Regular, Search20Regular } from '@fluentui/react-icons';
 import { ItemSymbol, symbols } from './TaskSymbols';
@@ -274,7 +275,7 @@ function GroupFinder({
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
-            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+            if (isImeComposing(e)) return;
             if (e.key === 'ArrowDown' && firstMatch.current) {
               e.preventDefault();
               firstMatch.current.focus();
@@ -370,7 +371,7 @@ function GroupCreate({
         onChange={e => setTitle(e.target.value)}
         onKeyDown={e => {
           e.stopPropagation();
-          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
+          if (isImeComposing(e)) {
             if (e.key === 'Enter') e.preventDefault();
             return;
           }

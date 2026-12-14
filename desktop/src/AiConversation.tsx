@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { WeekdayPicker } from './WeekdayPicker';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown16Regular, Sparkle20Regular } from '@fluentui/react-icons';
@@ -442,12 +443,7 @@ function Proposal({
       className={`ai-suggestion ${applied ? 'is-applied' : suggestion.state === 'historical' ? 'is-historical' : ''}`}
       data-suggestion-id={suggestion.id}
       onKeyDown={event => {
-        if (
-          event.key === 'Escape' &&
-          editing &&
-          !event.nativeEvent.isComposing &&
-          event.keyCode !== 229
-        ) {
+        if (event.key === 'Escape' && editing && !isImeComposing(event)) {
           event.preventDefault();
           event.stopPropagation();
           setEditing(false);

@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 export { NoteTaskCreator } from './NoteTaskCreator';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { contentOutline } from './content-outline-model';
@@ -59,15 +60,7 @@ export function RelatedDetail({
       className="related-detail"
       aria-label="关联内容详情"
       onKeyDown={e => {
-        if (
-          e.defaultPrevented ||
-          e.nativeEvent.isComposing ||
-          e.nativeEvent.keyCode === 229 ||
-          e.ctrlKey ||
-          e.metaKey ||
-          e.shiftKey
-        )
-          return;
+        if (e.defaultPrevented || isImeComposing(e) || e.ctrlKey || e.metaKey || e.shiftKey) return;
         if ((e.altKey && e.key === 'ArrowLeft') || (!e.altKey && e.key === 'Escape')) {
           e.preventDefault();
           e.stopPropagation();

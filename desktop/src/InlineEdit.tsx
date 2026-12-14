@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import React, {
   useCallback,
   useEffect,
@@ -139,7 +140,7 @@ function InlineField({
   };
   const keys = (e: React.KeyboardEvent) => {
     e.stopPropagation();
-    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+    if (isImeComposing(e)) return;
     const current = store.get(id);
     if (!current || current.surface !== surface) return;
     if (current.pending) {

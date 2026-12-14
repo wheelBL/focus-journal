@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { useEffect, useEffectEvent, useRef, type KeyboardEvent } from 'react';
 import { isMac } from './platform';
 
@@ -8,11 +9,7 @@ export function draftSaveHint() {
 /** The keyboard path uses the same validation, disabled state and submit handler as a click. */
 export function editorKeys(event: KeyboardEvent<HTMLFormElement>, cancel?: () => void) {
   if (event.defaultPrevented) return;
-  if (
-    event.nativeEvent.isComposing ||
-    event.nativeEvent.keyCode === 229 ||
-    event.getModifierState('AltGraph')
-  ) {
+  if (isImeComposing(event) || event.getModifierState('AltGraph')) {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') event.preventDefault();
     return;
   }

@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { ActivityRecords } from './ActivityRecords';
 import { recordOperation } from './operation-entry';
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -49,7 +50,7 @@ export function Review() {
   ] as const;
   const keys = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (
-      event.nativeEvent.isComposing ||
+      isImeComposing(event) ||
       event.ctrlKey ||
       event.altKey ||
       event.metaKey ||

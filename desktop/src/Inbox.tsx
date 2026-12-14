@@ -1,3 +1,4 @@
+import { isImeComposing } from './ime';
 import { useCaptureWrite, useCaptureReceipt } from './useCaptureWrite';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { JournalState, Recurrence, Snapshot, Task } from '../core/types';
@@ -89,7 +90,7 @@ function useInboxFormKeys(save: () => Promise<void>, escape: () => void) {
       event.stopPropagation();
       const native = event.nativeEvent;
       const enter = event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter';
-      if (composing.current || native.isComposing || native.keyCode === 229) {
+      if (composing.current || isImeComposing(event)) {
         if (enter || (event.key === 'Process' && (event.ctrlKey || event.metaKey)))
           event.preventDefault();
         return;
