@@ -4,7 +4,6 @@ import type { AiPurpose } from '../core/ai-assistant-types';
 import { AiAssistant } from './AiAssistant';
 import { RelatedDetail } from './RelatedDetail';
 import { readLocal, writeLocal } from './workspace-state';
-import './ai-workspace.css';
 
 export type AiWorkspaceRequest = { sequence: number; itemId?: string; purpose?: AiPurpose };
 export type AiWorkspaceLayout = {

@@ -5,7 +5,7 @@ import type { TimerView } from '../core/types';
 import { StopForBreak } from './BreakBar';
 import { SessionStartControl } from './SessionStart';
 import { ParallelStart } from './ParallelStart';
-import { useJournal, Button, minuteText, timerText } from './ui';
+import { useLiveJournal, Button, minuteText, timerText } from './ui';
 
 function focusStatus(timer: TimerView) {
   if (timer.paused) return '暂停期间不计入投入';
@@ -34,7 +34,7 @@ export function FocusControls({
   nextAction?: string;
   complete?: ReactNode;
 }) {
-  const { run, busy, data } = useJournal();
+  const { run, busy, data } = useLiveJournal();
   const payload = { sessionId: timer.sessionId };
   const otherRunning = data.timers.some(
     other => !other.paused && other.sessionId !== timer.sessionId,

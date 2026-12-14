@@ -14,7 +14,7 @@ import { recurringEvents } from '../core/recurrence';
 import { isEvent, isNote, isTask } from '../core/item-kind';
 import { todayCandidates } from '../core/today';
 import { ParallelStart } from './ParallelStart';
-import { useJournal, useWorkspaceJournal, Button, timerText } from './ui';
+import { useLiveJournal, useWorkspaceJournal, Button, timerText } from './ui';
 import { SemanticCapture } from './SemanticCapture';
 import { FocusHint } from './TimerDock';
 import { UnassignedTimerCard, UnassignedQueue } from './SessionAssignment';
@@ -23,7 +23,6 @@ import { DateNav, JournalRow, SessionRow } from './TodayTimeline';
 import { TodayProgress } from './TodayProgress';
 import { NowDoing } from './NowDoing';
 import { timeText } from './ui';
-import './today.css';
 
 export function Today() {
   const { data, date, dialog, navigate } = useWorkspaceJournal();
@@ -329,7 +328,7 @@ export function Today() {
 
 // Only running clock faces need the per-second overlay. The journal and capture retain their DOM.
 function LiveTimers({ index }: { index: OutlineIndex }) {
-  const { data, run, busy } = useJournal();
+  const { data, run, busy } = useLiveJournal();
   const hand = useHandSession(data.dataPath);
   const titles = useMemo(
     () =>

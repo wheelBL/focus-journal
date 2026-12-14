@@ -4,7 +4,6 @@ import { localDate } from '../core/types';
 import { sessionTitle } from '../core/session-label';
 import { Button, Field, Modal, minuteText, timeText, useJournal } from './ui';
 import { useDialogAction } from './useDialogAction';
-import './session-start.css';
 
 function inputTime(value: string) {
   const date = new Date(value);

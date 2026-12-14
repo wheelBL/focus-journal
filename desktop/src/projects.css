@@ -1112,8 +1112,6 @@
 .tree-deadline .inline-editor input {
   background: var(--surface);
 }
-@media (max-width: 1040px) {
-}
 /* Unified items: creation follows the tree position; filters remain secondary. */
 .creation-hint {
   font-size: 11px;

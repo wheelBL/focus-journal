@@ -1,0 +1,216 @@
+import tseslint from 'typescript-eslint';
+import reactHooks from 'eslint-plugin-react-hooks';
+
+const LIVE_JOURNAL_ALLOWLIST = new Set([
+  'ui.tsx',
+  'App.tsx',
+  'BreakBar.tsx',
+  'FocusControls.tsx',
+  'ItemInspectorBase.tsx',
+  'OutlineItemRow.tsx',
+  'TaskCard.tsx',
+  'Today.tsx',
+]);
+
+const CSS_MANIFEST_ALLOWLIST = new Set(['main.tsx', 'feature-styles.ts']);
+
+function srcBasename(filename) {
+  const normalized = filename.replace(/\\/g, '/');
+  const match = normalized.match(/\/src\/([^/]+\.(?:ts|tsx))$/);
+  return match ? match[1] : null;
+}
+
+const focusJournalPlugin = {
+  rules: {
+    'no-effect-without-deps': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Require a dependency array on every useEffect() call.',
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          CallExpression(node) {
+            const isEffect =
+              (node.callee.type === 'Identifier' && node.callee.name === 'useEffect') ||
+              (node.callee.type === 'MemberExpression' &&
+                !node.callee.computed &&
+                node.callee.property.type === 'Identifier' &&
+                node.callee.property.name === 'useEffect');
+            if (isEffect && node.arguments.length < 2) {
+              context.report({
+                node,
+                message:
+                  'useEffect() must pass a dependency array; missing deps run after every render and can clear refs during clock ticks.',
+              });
+            }
+          },
+        };
+      },
+    },
+    'no-component-css-import': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Disallow CSS imports in src/*.ts(x) outside src/main.tsx and src/feature-styles.ts.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const base = srcBasename(context.filename);
+        if (!base || CSS_MANIFEST_ALLOWLIST.has(base)) return {};
+        return {
+          ImportDeclaration(node) {
+            if (typeof node.source?.value === 'string' && node.source.value.endsWith('.css')) {
+              context.report({
+                node,
+                message:
+                  'Import feature CSS only from src/feature-styles.ts (or src/main.tsx) to keep theme ordering and single-CSS bundling intact.',
+              });
+            }
+          },
+        };
+      },
+    },
+    'no-live-journal-leak': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: 'Restrict per-second useLiveJournal() to live ticking-clock components.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const base = srcBasename(context.filename);
+        if (!base || LIVE_JOURNAL_ALLOWLIST.has(base)) return {};
+        return {
+          ImportDeclaration(node) {
+            const importsLive = node.specifiers.some(
+              specifier =>
+                specifier.type === 'ImportSpecifier' &&
+                specifier.imported?.name === 'useLiveJournal',
+            );
+            if (importsLive) {
+              context.report({
+                node,
+                message:
+                  'Do not subscribe non-clock components to per-second useLiveJournal(); use revision-only useJournal() instead.',
+              });
+            }
+          },
+        };
+      },
+    },
+    'no-ref-fallback-readlocal': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Disallow mutable *.current ref fallbacks in readLocal() and disallow readLocal imports in content-page-state.ts.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const base = srcBasename(context.filename);
+        if (!base || base === 'workspace-state.ts') return {};
+        return {
+          ImportDeclaration(node) {
+            if (base !== 'content-page-state.ts') return;
+            const importsReadLocal = node.specifiers.some(
+              specifier =>
+                specifier.type === 'ImportSpecifier' && specifier.imported?.name === 'readLocal',
+            );
+            if (importsReadLocal) {
+              context.report({
+                node,
+                message:
+                  'Use readMemory() in content-page-state.ts instead of readLocal() so explicit null clears survive cross-instance sync.',
+              });
+            }
+          },
+          CallExpression(node) {
+            if (
+              node.callee.type === 'Identifier' &&
+              node.callee.name === 'readLocal' &&
+              node.arguments.length >= 2
+            ) {
+              const fallback = node.arguments[1];
+              if (
+                fallback.type === 'MemberExpression' &&
+                !fallback.computed &&
+                fallback.property.type === 'Identifier' &&
+                fallback.property.name === 'current'
+              ) {
+                context.report({
+                  node: fallback,
+                  message:
+                    'Passing a *.current ref fallback to readLocal() swallows explicitly stored null values; use useContentMemory() or readMemory().',
+                });
+              }
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
+export default [
+  {
+    ignores: [
+      'dist/**',
+      'dist-electron/**',
+      'release/**',
+      'qa-data/**',
+      'qa-evidence/**',
+      'design-*/**',
+      'node_modules/**',
+      'src/App.jsx',
+      'src/main.jsx',
+    ],
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        ecmaFeatures: { jsx: true },
+        ecmaVersion: 'latest',
+        sourceType: 'module',
+      },
+    },
+    plugins: {
+      'react-hooks': reactHooks,
+      'focus-journal': focusJournalPlugin,
+    },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'no-unreachable': 'error',
+      'no-dupe-keys': 'error',
+      'no-duplicate-case': 'error',
+      'no-self-assign': 'error',
+      'no-constant-binary-expression': 'error',
+      'focus-journal/no-effect-without-deps': 'error',
+      'focus-journal/no-component-css-import': 'error',
+      'focus-journal/no-live-journal-leak': 'error',
+      'focus-journal/no-ref-fallback-readlocal': 'error',
+    },
+  },
+  {
+    files: ['**/*.{js,mjs,cjs}'],
+    plugins: {
+      'react-hooks': reactHooks,
+      'focus-journal': focusJournalPlugin,
+    },
+    rules: {
+      'no-unreachable': 'error',
+      'no-dupe-keys': 'error',
+      'no-duplicate-case': 'error',
+      'no-self-assign': 'error',
+      'no-constant-binary-expression': 'error',
+    },
+  },
+];

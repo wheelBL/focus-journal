@@ -3,7 +3,6 @@ import { Star20Regular, Star20Filled } from '@fluentui/react-icons';
 import { localDate, type Task } from '../core/types';
 import { isCurrentFocus } from '../core/daily-focus';
 import { useWorkspaceJournal } from './ui';
-import './daily-focus.css';
 const swallow = (p: Promise<unknown>) => {
   void p.catch(() => {});
 };

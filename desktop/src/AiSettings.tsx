@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AiSettingsStatus, AiModelListResult } from '../core/ai-types';
 import { aiErrorText } from './ai-api';
 import { Button, Field } from './ui';
-import './ai.css';
 
 export function AiSettings() {
   const bridge = window.journalAI;

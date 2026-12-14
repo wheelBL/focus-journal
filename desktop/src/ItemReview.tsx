@@ -9,7 +9,6 @@ import { Button, Field, useWorkspaceJournal } from './ui';
 import { useDialogAction } from './useDialogAction';
 import { readLocal, writeLocal } from './workspace-state';
 import { Projects } from './Projects';
-import './item-review.css';
 
 const POSITION_KEY = 'focus-journal-item-review-position',
   POSITION_EVENT = 'journal:review-position';

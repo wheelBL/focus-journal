@@ -26,7 +26,6 @@ import {
 } from './ReminderScheduleEditor';
 import { RelatedDetail } from './RelatedDetail';
 import { ActionPopover } from './ActionPopover';
-import './content-pages.css';
 
 export function reminderSourceLabel(task: Task) {
   return isReminder(task)

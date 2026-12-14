@@ -14,7 +14,6 @@ import { saveShortcuts, useShortcuts } from './shortcuts';
 import { requestSettingsSection } from './settings-navigation';
 import { Button } from './ui';
 import { useSettingsAction } from './useSettingsAction';
-import './ShortcutSettings.css';
 
 export function ShortcutSettings() {
   const configured = useShortcuts(),

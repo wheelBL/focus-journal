@@ -13,7 +13,6 @@ import { useContentDraft, useContentMemory } from './content-page-state';
 import { readLocal, writeLocal } from './workspace-state';
 import { ReminderRuleFields, normalizeReminderRule } from './ReminderScheduleEditor';
 import { desktopPlatform, shortcutLabel } from './platform';
-import './content-pages.css';
 
 const itemType = (task: Task): ItemType => task.itemType ?? 'task';
 const inboxTypeNames = { ...itemTypeLabels, task: '任务', note: '笔记' };

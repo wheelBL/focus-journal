@@ -31,15 +31,12 @@ import {
 import { CalendarDayColumn } from './CalendarDayColumn';
 import { readLocal, writeLocal } from './workspace-state';
 import { useCalendarViewport } from './useCalendarViewport';
-import './calendar-interactions.css';
 import {
   calendarItemColors,
   calendarSessionIdentity,
   calendarColorStyle,
   type CalendarColorBook,
 } from './calendar-colors';
-import './calendar-colors.css';
-import './calendar-guide.css';
 
 type Layer = 'effort' | 'reminder' | 'event' | 'plan';
 const noSessions: Session[] = [];

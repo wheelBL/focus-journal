@@ -7,16 +7,18 @@ export interface HandEffort {
   summary: string;
   summaryAt?: string;
 }
+export const isEphemeralHandSession = (session: Pick<Session, 'taskId' | 'handEntryId'>): boolean =>
+  session.taskId === null && !!session.handEntryId;
 /** Converted records already belong to their task; a hand row never counts them again. */
 export function handEffort(sessions: Session[], start: string, end: string): HandEffort[] {
   const rows = new Map<string, HandEffort>(),
     summaryAt = new Map<string, string>();
   for (const record of sessions) {
-    if (record.taskId !== null || !record.handEntryId) continue;
+    if (!isEphemeralHandSession(record)) continue;
     const durationMs = periodEffort([record], start, end).cumulativeMs;
     if (durationMs <= 0) continue;
-    const row = rows.get(record.handEntryId) ?? {
-      id: record.handEntryId,
+    const row = rows.get(record.handEntryId!) ?? {
+      id: record.handEntryId!,
       durationMs: 0,
       lastSession: record,
       summary: '',

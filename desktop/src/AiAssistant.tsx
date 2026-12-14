@@ -20,7 +20,6 @@ import type { AiSettingsStatus } from '../core/ai-types';
 import { aiErrorText } from './ai-api';
 import { AiConversation, AiProposals } from './AiConversation';
 import { Button, Field, useWorkspaceJournal } from './ui';
-import './ai.css';
 
 const idle: AiAssistantState = {
   id: '',

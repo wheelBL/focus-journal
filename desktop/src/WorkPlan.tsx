@@ -27,7 +27,6 @@ import { useItemActions } from './useItemActions';
 export { WorkRhythmDialog } from './WorkScheduleDialog';
 import { Button, dateLabel, minuteText, timeText, useWorkspaceJournal } from './ui';
 import { useDisclosureMotion } from './motion';
-import './work-plan.css';
 
 export function TodayChoice({ task, compact = false }: { task: Task; compact?: boolean }) {
   const { data, run, busy } = useWorkspaceJournal(),

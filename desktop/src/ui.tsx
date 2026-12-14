@@ -6,8 +6,13 @@ import React, { useContext } from 'react';
 import { Dismiss20Regular } from '@fluentui/react-icons';
 import { localDate, type Command, type Snapshot, type Task } from '../core/types';
 import { outlineIndex, outlinePath } from '../core/outline';
-export const useWorkspaceJournal = () => useContext(AppContext);
+/** Revision-only journal context (safe by default; never re-renders every second). */
 export function useJournal() {
+  return useContext(AppContext);
+}
+export const useWorkspaceJournal = useJournal;
+/** Per-second ticking journal overlay. Restricted to live clock/timer readouts only. */
+export function useLiveJournal() {
   const context = useContext(AppContext),
     live = useContext(LiveAppContext);
   return live ?? context;

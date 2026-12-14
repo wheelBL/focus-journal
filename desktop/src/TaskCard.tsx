@@ -8,7 +8,7 @@ import { blockedReason, estimateProgress } from '../core/item-state';
 import { outlinePath, type OutlineIndex } from '../core/outline';
 import { isDeadlineOverdue } from '../core/deadlines';
 import { localDate, taskMs, type Session, type Task } from '../core/types';
-import { useJournal, Button, minuteText, deadlineText } from './ui';
+import { useLiveJournal, Button, minuteText, deadlineText } from './ui';
 function swallow(p: Promise<unknown>) {
   void p.catch(() => {});
 }
@@ -21,7 +21,7 @@ export function TaskCard({
   index: OutlineIndex;
   previousSession?: Session;
 }) {
-  const { data, run, dialog, busy } = useJournal();
+  const { data, run, dialog, busy } = useLiveJournal();
   const { state } = data;
   const active = data.timers.find(t => t.taskId === task.id);
   const actual = taskMs(state, task.id);

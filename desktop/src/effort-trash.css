@@ -26,12 +26,12 @@
   line-height: 1.7;
 }
 .workbench .danger-action {
-  color: var(--danger, #b54138);
+  color: var(--danger);
   border-color: currentColor;
   background: transparent;
 }
 .workbench .danger-action:hover {
-  background: #fff1ef;
+  background: var(--danger-soft);
 }
 .assignment-actions {
   flex-wrap: wrap;

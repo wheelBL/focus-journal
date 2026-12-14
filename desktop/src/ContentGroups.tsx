@@ -6,7 +6,6 @@ import { outlineIndex, outlinePath } from '../core/outline';
 import { Modal, useWorkspaceJournal } from './ui';
 import { readContentScope, useContentScope } from './content-navigation';
 import { useContentMemory, useContentMounted } from './content-page-state';
-import './content-navigation.css';
 
 export function ContentGroups({ visibleIds }: { visibleIds?: ReadonlySet<string> }) {
   const { data } = useWorkspaceJournal();

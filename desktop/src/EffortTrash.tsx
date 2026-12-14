@@ -4,7 +4,6 @@ import { sessionTitle } from '../core/session-label';
 import { localDate, type Session } from '../core/types';
 import { useWorkspaceJournal, Button, Modal, minuteText, timeText } from './ui';
 import { useDialogAction } from './useDialogAction';
-import './effort-trash.css';
 
 export function DiscardEffortConfirmation({
   record,

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { api } from './api';
 import { Button, Field } from './ui';
 import type { LocalApiStatus, LocalApiAccess } from '../core/local-api-types';
-import './local-api.css';
 import { useSettingsAction } from './useSettingsAction';
 import { requestSettingsSection } from './settings-navigation';
 

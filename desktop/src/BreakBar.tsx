@@ -3,11 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DrinkCoffee20Regular, Play20Filled } from '@fluentui/react-icons';
 import { breakContinuation } from '../core/break-state';
-import { useJournal, Button, timerText } from './ui';
-import './break-cycle.css';
+import { useLiveJournal, Button, timerText } from './ui';
 
 export function StopForBreak({ sessionId }: { sessionId: string }) {
-  const { data, run, busy } = useJournal(),
+  const { data, run, busy } = useLiveJournal(),
     otherRunning = data.timers.some(t => t.sessionId !== sessionId && !t.paused);
   return (
     <Button
@@ -26,7 +25,7 @@ export function StopForBreak({ sessionId }: { sessionId: string }) {
 
 /** Portal reserves its own row above the workspace, so the timer is visible on every page. */
 export function BreakBar() {
-  const { data, run, busy, navigate, receiptId } = useJournal(),
+  const { data, run, busy, navigate, receiptId } = useLiveJournal(),
     { session: hand } = useHandStore(data.dataPath),
     rest = data.state.settings.rest;
   const [target, setTarget] = useState<HTMLElement | null>(null);

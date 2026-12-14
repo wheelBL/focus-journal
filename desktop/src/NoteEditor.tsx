@@ -9,7 +9,6 @@ import { itemPath, useContentDraft, useContentMounted } from './content-page-sta
 import { TagEditor } from './Tags';
 import { NoteTaskCreator } from './NoteTaskCreator';
 import { ActionPopover } from './ActionPopover';
-import './content-pages.css';
 
 export function NoteEditor({
   task,

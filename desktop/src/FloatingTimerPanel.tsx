@@ -16,7 +16,6 @@ import {
   type FloatingTimerApi,
   type FloatingTimerState,
 } from '../core/floating-timer';
-import './floating-timer.css';
 declare global {
   interface Window {
     floatingTimer?: FloatingTimerApi;

@@ -23,6 +23,7 @@ import { isInformation, isEvent, isGroup, isTask } from './item-kind';
 import { controlCommand, controlCommands, checkSchema } from './control-api';
 import { validateReviewSchedule } from './item-reviews';
 import { defaultCaptureParent } from './capture-destination';
+import { isEphemeralHandSession } from './hand-effort';
 import {
   localDate,
   shiftDate,
@@ -152,7 +153,7 @@ export function buildAiContext(
     throw Error('请选择有效的 AI 参考范围。');
   const state = {
       ...snapshot.state,
-      sessions: snapshot.state.sessions.filter(s => !(s.taskId === null && s.handEntryId)),
+      sessions: snapshot.state.sessions.filter(s => !isEphemeralHandSession(s)),
     },
     index = outlineIndex(state),
     today = localDate(snapshot.now),

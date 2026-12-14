@@ -4,7 +4,6 @@ import { api, isDesktop } from './api';
 import { desktopPlatform } from './platform';
 import { formatShortcut } from '../core/shortcuts';
 import { useShortcuts } from './shortcuts';
-import './quit-control.css';
 
 export function QuitControl({
   busy,

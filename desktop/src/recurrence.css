@@ -2,7 +2,7 @@
   grid-column: 1/-1;
   min-width: 0;
   margin: 10px 0;
-  color: var(--text, #243244);
+  color: var(--ink);
 }
 .recurrence-heading {
   display: flex;
@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted, #65758b);
+  color: var(--muted);
   white-space: nowrap;
   font-size: 12px;
 }
@@ -27,9 +27,9 @@
 .recurrence-editor {
   padding: 12px;
   margin-top: 6px;
-  border: 1px solid var(--line, #dbe3ef);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #f8fafc;
+  background: var(--surface-alt);
 }
 .recurrence-editor .field {
   margin-bottom: 10px;
@@ -49,7 +49,7 @@
 .recurrence-weekdays legend {
   font-size: 12px;
   margin-bottom: 6px;
-  color: #53647b;
+  color: var(--muted);
 }
 .recurrence-weekdays label {
   display: grid;
@@ -67,30 +67,30 @@
 }
 .recurrence-weekdays span {
   padding: 5px 0;
-  border: 1px solid #cbd6e6;
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: white;
+  background: var(--surface);
   font-size: 12px;
 }
 .recurrence-weekdays input:checked + span {
-  background: #e4eeff;
-  color: #1857ac;
-  border-color: #8caee0;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .recurrence-weekdays input:focus-visible + span {
-  outline: 2px solid #246cda;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .recurrence-help {
   font-size: 12px;
   line-height: 1.6;
-  color: #64748b;
+  color: var(--muted);
   margin: 8px 0;
 }
 .recurrence-preview {
   font-size: 12px;
   font-weight: 600;
-  color: #245fae;
+  color: var(--accent);
   margin: 8px 0;
 }
 .recurrence-editor .actions {

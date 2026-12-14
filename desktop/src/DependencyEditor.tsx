@@ -4,7 +4,6 @@ import { deriveDependencyStatuses, previewDependencyChange } from '../core/depen
 import type { Task } from '../core/types';
 import { Button, useWorkspaceJournal } from './ui';
 import { useDialogAction } from './useDialogAction';
-import './dependencies.css';
 import { useContentMemory } from './content-page-state';
 import { outlineIndex, outlinePath } from '../core/outline';
 import { deadlineText } from './ui';

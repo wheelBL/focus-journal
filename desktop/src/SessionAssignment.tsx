@@ -1,5 +1,4 @@
 import { FocusControls } from './FocusControls';
-import './session-assignment.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Timer20Regular } from '@fluentui/react-icons';
 import { defaultCaptureParent } from '../core/capture-destination';

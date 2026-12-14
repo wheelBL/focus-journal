@@ -3,7 +3,6 @@ import { isTask } from '../core/item-kind';
 import { previewDependencyChange } from '../core/dependencies';
 import { Button, Modal, useWorkspaceJournal, deadlineText } from './ui';
 import { useDialogAction } from './useDialogAction';
-import './dependencies.css';
 export function DependencyChainDialog({
   ids,
   onClose,

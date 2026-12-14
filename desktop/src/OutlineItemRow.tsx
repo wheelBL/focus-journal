@@ -23,7 +23,7 @@ import { EditValue } from './InlineEdit';
 import { DeadlineEditor } from './DeadlineEditor';
 import { TodayChoiceButton } from './WorkPlan';
 import { FocusBadge } from './FocusToggle';
-import { minuteText, timerText, useJournal } from './ui';
+import { minuteText, timerText, useLiveJournal } from './ui';
 export interface OutlineRowActions {
   insertChild(node: OutlineNode): void;
   selectRow(id: string, event?: React.MouseEvent): void;
@@ -511,7 +511,7 @@ export const OutlineItemRow = memo(function OutlineItemRow({
   );
 });
 function RowTimer({ id }: { id: string }) {
-  const { data } = useJournal(),
+  const { data } = useLiveJournal(),
     timer = data.timers.find(t => t.taskId === id);
   return <>{timer?.paused ? '已暂停' : timer ? timerText(timer.durationMs) : ''}</>;
 }

@@ -38,7 +38,6 @@ import { OutlineComposer } from './OutlineComposer';
 import { useCaptureDraft } from './SemanticCapture';
 import { useItemActions } from './useItemActions';
 import { defaultCaptureParent } from '../core/capture-destination';
-import './outline-readability.css';
 import { ItemInspector } from './ItemInspector';
 import { OutlineMenu } from './OutlineMenu';
 import { outlineKeyAction } from './outline-keyboard';
@@ -76,7 +75,6 @@ import {
   type OutlineIndex,
   type OutlineNode,
 } from '../core/outline';
-import './projects.css';
 import { TagEditor } from './Tags';
 import { ItemFilters } from './ItemFilters';
 import { emptyFilter, filterOutline } from '../core/filters';

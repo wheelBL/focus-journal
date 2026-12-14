@@ -23,3 +23,10 @@ import './workspace-simplicity.css';
 import './search-continuity.css';
 
 import './activity.css';
+import './ai-workspace.css';
+import './content-navigation.css';
+import './content-pages.css';
+import './dependencies.css';
+import './quit-control.css';
+import './ShortcutSettings.css';
+import './work-plan.css';

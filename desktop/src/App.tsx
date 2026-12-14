@@ -10,7 +10,6 @@ import { RelatedDetail } from './RelatedDetail';
 import { createPortal } from 'react-dom';
 import { contentGroupId } from '../core/content-workspace';
 import { setContentScope } from './content-navigation';
-import './content-navigation.css';
 import { desktopPlatform } from './platform';
 import { shortcutAction, formatShortcut } from '../core/shortcuts';
 import { useShortcuts } from './shortcuts';
@@ -25,7 +24,6 @@ import { restoreLocation, validWorkspaceDate } from './workspace-location';
 import { clearSettingsSection, requestSettingsSection } from './settings-navigation';
 import { reviewQueue } from '../core/item-reviews';
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import './search-continuity.css';
 import {
   Add20Regular,
   Timer20Regular,
@@ -40,7 +38,7 @@ import {
   Dismiss20Regular,
 } from '@fluentui/react-icons';
 import { api, isDesktop } from './api';
-import { AppContext, Button, Modal, useJournal, type DialogSpec } from './ui';
+import { AppContext, Button, Modal, useLiveJournal, type DialogSpec } from './ui';
 import { localDate, type Snapshot, type Command } from '../core/types';
 import { ModuleErrorBoundary } from './DeferredModule';
 import { modules, SearchResults } from './module-registry';
@@ -1090,7 +1088,7 @@ export default function App() {
 }
 
 function LiveDock() {
-  const { data, busy, run, setDate, navigate, dialog } = useJournal();
+  const { data, busy, run, setDate, navigate, dialog } = useLiveJournal();
   return data.timers.length ? (
     <TimerDock
       data={data}

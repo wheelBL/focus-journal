@@ -33,7 +33,7 @@ import { blockedReason, deadlineConstraint, estimateProgress } from '../core/ite
 import { isEvent, isInformation, isGroup, isReminder, isNote, isTask } from '../core/item-kind';
 import { isDeadlineOverdue } from '../core/deadlines';
 import { localDate, type Task } from '../core/types';
-import { useJournal, useWorkspaceJournal, Button, minuteText, timerText, timeText } from './ui';
+import { useLiveJournal, useWorkspaceJournal, Button, minuteText, timerText, timeText } from './ui';
 import { EditValue } from './InlineEdit';
 import { TagEditor } from './Tags';
 import { DeadlineEditor } from './DeadlineEditor';
@@ -420,7 +420,7 @@ function ItemTimerControls({
   onStart: () => Promise<unknown>;
   onStop: () => Promise<unknown>;
 }) {
-  const { data, run, dialog, busy } = useJournal(),
+  const { data, run, dialog, busy } = useLiveJournal(),
     timer = data.timers.find(t => t.taskId === task.id),
     otherRunning = data.timers.some(t => !t.paused && t.taskId !== task.id),
     reason = blockedReason(index, task.id),

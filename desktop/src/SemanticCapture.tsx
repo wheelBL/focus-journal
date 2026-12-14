@@ -9,7 +9,6 @@ import { outlineIndex, outlinePath } from '../core/outline';
 import { localDate, type Snapshot, type Command } from '../core/types';
 import { Button, Field, deadlineText, localDateTimeInput } from './ui';
 import { DeadlineFields } from './DeadlineEditor';
-import './capture.css';
 
 export { useCaptureDraft } from './useCaptureDraft';
 type Model = ReturnType<typeof useCaptureDraft>;

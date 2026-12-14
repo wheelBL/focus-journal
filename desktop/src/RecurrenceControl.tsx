@@ -12,7 +12,6 @@ import {
 import { localDate } from '../core/types';
 import { useWorkspaceJournal, Button, Field, Modal } from './ui';
 import { useDialogAction } from './useDialogAction';
-import './recurrence.css';
 
 export function RecurrenceControl({
   task,

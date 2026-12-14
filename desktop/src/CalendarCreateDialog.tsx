@@ -21,7 +21,6 @@ import { reminderEligible } from '../core/item-reminders';
 import { outlineIndex, outlinePath } from '../core/outline';
 import { localDate } from '../core/types';
 import { calendarInputTime, calendarOffsetLabel } from './calendar-selection';
-import './calendar-interactions.css';
 
 type CalendarInputTime = ReturnType<typeof calendarInputTime>;
 function CalendarTimeField({

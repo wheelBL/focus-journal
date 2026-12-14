@@ -11,7 +11,6 @@ import { ContentParentPicker } from './ContentParentPicker';
 import { RelatedDetail } from './RelatedDetail';
 import { NoteEditor } from './NoteEditor';
 export { NoteEditor } from './NoteEditor';
-import './content-pages.css';
 
 export function Notes() {
   const { data } = useWorkspaceJournal(),
