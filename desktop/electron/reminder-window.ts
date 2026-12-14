@@ -1,4 +1,5 @@
 import { configureCompanionWindow } from './desktop-platform';
+import { attachNavigationGuards, SECURE_WEB_PREFERENCES } from './window-security';
 import { BrowserWindow, ipcMain, screen } from 'electron';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -168,17 +169,14 @@ export class ReminderWindow {
       icon: this.icon,
       webPreferences: {
         preload: path.join(__dirname, 'reminder-preload.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
+        ...SECURE_WEB_PREFERENCES,
         backgroundThrottling: false,
         autoplayPolicy: 'no-user-gesture-required',
         focusOnNavigation: false,
       },
     }));
     configureCompanionWindow(win, process.platform);
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', event => event.preventDefault());
+    attachNavigationGuards(win);
     win.on('page-title-updated', event => event.preventDefault());
     win.on('close', event => {
       if (this.disposed) return;

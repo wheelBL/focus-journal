@@ -26,6 +26,19 @@ export function windowsUpdateUI(
     directory: path.dirname(process.execPath),
     fetch: net.fetch,
     launch: launchWindowsInstaller,
+    confirmQuit: async version => {
+      if (stopped || window.isDestroyed()) return false;
+      const choice = await dialog.showMessageBox(window, {
+        type: 'info',
+        message: `专注记 ${version} 已下载并校验完成`,
+        detail:
+          '立即重启安装将保存当前计时并关闭应用。如有未提交的编辑草稿，请先选“稍后”保存后再安装。',
+        buttons: ['稍后', '重启并安装'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return choice.response === 1 && !stopped;
+    },
     quit: () => {
       app.quit();
       return hasSavedAndClosed();

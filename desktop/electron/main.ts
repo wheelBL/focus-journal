@@ -25,12 +25,19 @@ import {
   powerMonitor,
   safeStorage,
   net,
+  session,
 } from 'electron';
 import { createHash, randomUUID } from 'node:crypto';
 import { SyncController } from './sync-controller';
 import { GitCodeRemote } from './gitcode-remote';
 import { FileSyncPersistence, atomicWrite, SyncError } from './sync-storage';
 import { pruneBackups, rotateLogFile } from './retention';
+import {
+  attachNavigationGuards,
+  createCrashRecovery,
+  hardenSessionPermissions,
+  SECURE_WEB_PREFERENCES,
+} from './window-security';
 import type { SyncInput } from '../core/sync-types';
 import {
   mkdirSync,
@@ -92,6 +99,7 @@ if (workspace && !app.requestSingleInstanceLock()) {
         return;
       }
       if (!(await finishWorkspaceStartup(workspace))) return;
+      hardenSessionPermissions(session.defaultSession);
       const dataDir = app.getPath('userData');
       mkdirSync(dataDir, { recursive: true });
       const appearance = new AppearanceController(
@@ -246,9 +254,7 @@ if (workspace && !app.requestSingleInstanceLock()) {
         ...mainWindowChrome(process.platform),
         webPreferences: {
           preload: path.join(__dirname, 'preload.cjs'),
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true,
+          ...SECURE_WEB_PREFERENCES,
         },
       });
       appearance.setMain(win);
@@ -266,8 +272,30 @@ if (workspace && !app.requestSingleInstanceLock()) {
             nativeEdit('selectAll');
           }
         });
-      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-      win.webContents.on('render-process-gone', (_event, details) => log('renderer-exit', details));
+      attachNavigationGuards(win);
+      const loadMainWindow = () =>
+        win?.loadFile(
+          path.join(__dirname, '../dist/client/index.html'),
+          treePrototype ? { query: { prototype: 'tree' } } : {},
+        );
+      const recoverRenderer = createCrashRecovery({
+        onRecover: () => {
+          void loadMainWindow();
+        },
+        onExhausted: () => {
+          log('renderer-recovery-exhausted');
+          dialog.showErrorBox(
+            '界面多次异常退出',
+            '请保存或重启专注记；已记录的数据安全保留在本地。',
+          );
+        },
+      });
+      win.webContents.on('render-process-gone', (_event, details) => {
+        log('renderer-exit', details);
+        if (!quitting && !closed && details.reason !== 'clean-exit' && win && !win.isDestroyed()) {
+          recoverRenderer();
+        }
+      });
       win.webContents.on('did-fail-load', (_event, code, description) =>
         log('load-error', { code, description }),
       );
@@ -275,7 +303,6 @@ if (workspace && !app.requestSingleInstanceLock()) {
         if (level >= 3) log('renderer-error', message);
       });
       win.webContents.on('did-finish-load', () => log('ready'));
-      win.webContents.on('will-navigate', event => event.preventDefault());
       win.once('ready-to-show', () => win?.show());
       win.on('close', event => {
         if (!quitting) {
@@ -284,10 +311,7 @@ if (workspace && !app.requestSingleInstanceLock()) {
           else win?.hide();
         }
       });
-      win.loadFile(
-        path.join(__dirname, '../dist/client/index.html'),
-        treePrototype ? { query: { prototype: 'tree' } } : {},
-      );
+      void loadMainWindow();
       const show = () => {
         if (win?.isMinimized()) win.restore();
         win?.show();

@@ -24,6 +24,11 @@ assert.equal(
   files.some(f => /qa-start|qa-macos-smoke|\.sqlite|ai-config|usage-records/.test(f)),
   false,
 );
+assert.equal(
+  files.some(f => /\.map$/i.test(f)),
+  false,
+  'macOS asar must not ship sourcemaps',
+);
 assert.equal(JSON.parse(extractFile(asar, 'package.json').toString()).version, pkg.version);
 execFileSync('codesign', ['--verify', '--deep', '--strict', app], { stdio: 'pipe' });
 const machine = execFileSync('lipo', ['-archs', path.join(app, 'Contents/MacOS/专注记')], {

@@ -44,6 +44,7 @@ export class WindowsUpdates {
       fetch: UpdateFetch;
       changed: (state: WindowsUpdateState) => void;
       launch: typeof launchWindowsInstaller;
+      confirmQuit?: (version: string) => Promise<boolean>;
       quit: () => boolean;
     },
   ) {}
@@ -102,6 +103,7 @@ export class WindowsUpdates {
     try {
       await downloadVerified(fetch, asset, file, this.controller.signal);
       this.controller.signal.throwIfAborted();
+      if (this.options.confirmQuit && !(await this.options.confirmQuit(asset.version))) return;
       await launch(file, directory);
       started = true;
       // Setup waits for this process to exit and fails without replacing files on timeout.

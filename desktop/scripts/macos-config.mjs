@@ -10,6 +10,7 @@ export function macosConfig(pkg, { root, stage, output, qa = false }) {
     files: [
       'dist/client/**/*',
       'dist-electron/**/*',
+      '!dist-electron/**/*.map',
       'assets/**/*',
       'package.json',
       'THIRD_PARTY_NOTICES.txt',

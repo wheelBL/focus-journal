@@ -83,3 +83,48 @@ test('checking only fetches metadata; a click starts one verified download; fail
     await rm(cache, { recursive: true, force: true });
   }
 });
+
+test('declining Windows update quit confirmation aborts install, cleans stage, and stays retryable', async () => {
+  const cache = await mkdtemp(path.join(tmpdir(), 'focus-win-update-cancel-'));
+  let downloads = 0,
+    launches = 0,
+    quits = 0,
+    confirmed = false;
+  const directory = path.join(cache, 'existing app');
+  const updates = new WindowsUpdates({
+    cache,
+    directory,
+    arch: 'x64',
+    version: '0.41.2',
+    fetch: async address => {
+      if (address === url) {
+        downloads++;
+        return new Response(body);
+      }
+      return Response.json(release);
+    },
+    changed: () => {},
+    confirmQuit: async () => confirmed,
+    launch: async () => {
+      launches++;
+    },
+    quit: () => {
+      quits++;
+      return true;
+    },
+  });
+  try {
+    await updates.check();
+    await updates.install();
+    assert.deepEqual([downloads, launches, quits], [1, 0, 0]);
+    assert.deepEqual(await readdir(cache), []);
+    assert.deepEqual(updates.state, { version, downloading: false });
+
+    confirmed = true;
+    await updates.install();
+    assert.deepEqual([downloads, launches, quits], [2, 1, 1]);
+  } finally {
+    updates.dispose();
+    await rm(cache, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,6 @@
 import { configureCompanionWindow } from './desktop-platform';
 import { preserveWindowTransparency } from './window-background';
+import { attachNavigationGuards, SECURE_WEB_PREFERENCES } from './window-security';
 import { BrowserWindow, ipcMain, screen } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -165,17 +166,14 @@ export class FloatingTimerWindow {
       icon: this.icon,
       webPreferences: {
         preload: path.join(__dirname, 'floating-timer-preload.cjs'),
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
+        ...SECURE_WEB_PREFERENCES,
         backgroundThrottling: false,
         focusOnNavigation: false,
       },
     }));
     preserveWindowTransparency(win);
     configureCompanionWindow(win, process.platform);
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', e => e.preventDefault());
+    attachNavigationGuards(win);
     win.on('page-title-updated', e => e.preventDefault());
     win.on('close', e => {
       if (!this.disposed) {

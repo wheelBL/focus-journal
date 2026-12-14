@@ -82,6 +82,7 @@ test('macOS production package has explicit ad-hoc signing and excludes QA entri
     config.files.some((f: string) => f.includes('qa-')),
     false,
   );
+  assert.equal(config.files.includes('!dist-electron/**/*.map'), true);
   assert.equal(
     macosConfig(pkg, {
       root: process.cwd(),

@@ -31,7 +31,7 @@ export class AiController {
     const fetch = (
       input: Parameters<typeof net.fetch>[0],
       init?: Parameters<typeof net.fetch>[1],
-    ) => net.fetch(input, init);
+    ) => net.fetch(input, { ...init, credentials: 'omit' });
     this.assistant = new AiAssistantService(
       journal,
       () => this.settings.connection(),

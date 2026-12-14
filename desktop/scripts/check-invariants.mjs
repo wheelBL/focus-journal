@@ -139,3 +139,59 @@ assert.ok(
   `CSS !important count regressed: ${importantCount} > ${MAX_IMPORTANT_COUNT}`,
 );
 assert.ok(hexCount <= MAX_HEX_COUNT, `CSS #hex count regressed: ${hexCount} > ${MAX_HEX_COUNT}`);
+
+// 6. Production CSP must not allow ws://, localhost, 127.0.0.1, or script unsafe-inline
+const FORBIDDEN_CSP = /ws:\/\/|localhost|127\.0\.0\.1|script-src[^;]*unsafe-inline/i;
+const rootHtml = readFileSync(path.resolve('index.html'), 'utf8');
+assert.equal(
+  FORBIDDEN_CSP.test(rootHtml),
+  false,
+  'Production index.html CSP contains dev directives',
+);
+const builtHtmlPath = path.resolve('dist/client/index.html');
+if (existsSync(builtHtmlPath)) {
+  const builtHtml = readFileSync(builtHtmlPath, 'utf8');
+  assert.equal(
+    FORBIDDEN_CSP.test(builtHtml),
+    false,
+    'Built dist/client/index.html CSP contains dev directives',
+  );
+}
+
+// 7. Production packages must exclude dist-electron sourcemaps
+const pkgJson = JSON.parse(readFileSync(path.resolve('package.json'), 'utf8'));
+assert.ok(
+  Array.isArray(pkgJson.build?.files) && pkgJson.build.files.includes('!dist-electron/**/*.map'),
+  'package.json build.files must exclude !dist-electron/**/*.map',
+);
+const macosConfigSource = readFileSync(path.resolve('scripts/macos-config.mjs'), 'utf8');
+assert.ok(
+  macosConfigSource.includes('!dist-electron/**/*.map'),
+  'scripts/macos-config.mjs must exclude !dist-electron/**/*.map',
+);
+for (const pkgScript of ['scripts/package-windows.mjs', 'scripts/package-macos.mjs']) {
+  const scriptSource = readFileSync(path.resolve(pkgScript), 'utf8');
+  assert.ok(
+    scriptSource.includes('\\.map$/i.test'),
+    `${pkgScript} must filter out .map sourcemaps when staging app.asar`,
+  );
+}
+
+// 8. Every BrowserWindow creation site in electron/ must apply standard hardening + crash handling
+const electronDir = path.resolve('electron');
+for (const name of readdirSync(electronDir)
+  .filter(f => f.endsWith('.ts'))
+  .sort()) {
+  const content = readFileSync(path.join(electronDir, name), 'utf8');
+  if (!content.includes('new BrowserWindow(')) continue;
+  for (const required of [
+    'SECURE_WEB_PREFERENCES',
+    'attachNavigationGuards',
+    'render-process-gone',
+  ]) {
+    assert.ok(
+      content.includes(required),
+      `electron/${name} creates a BrowserWindow without ${required}`,
+    );
+  }
+}

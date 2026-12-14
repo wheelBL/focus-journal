@@ -62,7 +62,10 @@ mkdirSync(path.join(output, 'resources'), { recursive: true });
 const stage = mkdtempSync(path.join(root, 'release', '.app-stage-'));
 try {
   for (const directory of ['dist/client', 'dist-electron', 'assets'])
-    cpSync(path.join(root, directory), path.join(stage, directory), { recursive: true });
+    cpSync(path.join(root, directory), path.join(stage, directory), {
+      recursive: true,
+      filter: src => !/\.map$/i.test(src),
+    });
   const main = qa ? 'qa-start.cjs' : pkg.main;
   writeFileSync(
     path.join(stage, 'package.json'),

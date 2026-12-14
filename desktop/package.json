@@ -64,6 +64,7 @@
     "files": [
       "dist/client/**/*",
       "dist-electron/**/*",
+      "!dist-electron/**/*.map",
       "assets/**/*",
       "package.json"
     ],

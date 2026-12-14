@@ -26,7 +26,10 @@ const stage = mkdtempSync(path.join(release, '.mac-source-')),
   output = path.join(release, `${qa ? 'qa-' : ''}macos-${arch}`);
 try {
   for (const directory of ['dist/client', 'dist-electron', 'assets'])
-    cpSync(path.join(root, directory), path.join(stage, directory), { recursive: true });
+    cpSync(path.join(root, directory), path.join(stage, directory), {
+      recursive: true,
+      filter: src => !/\.map$/i.test(src),
+    });
   copyFileSync(
     path.join(root, '../THIRD_PARTY_NOTICES.txt'),
     path.join(stage, 'THIRD_PARTY_NOTICES.txt'),

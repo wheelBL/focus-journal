@@ -78,6 +78,12 @@ test('capture desktop lifecycle isolates IPC, saves only records, retains the hi
     window.open();
     assert.equal(win.visible, true);
     assert.ok(win.messages.some(m => m.name === 'capture:opened'));
+    win.webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: 1 });
+    assert.equal(win.destroyed, true);
+    window.open();
+    const replacement = harness.windows.at(-1);
+    assert.notEqual(replacement, win);
+    assert.equal(replacement.destroyed, false);
   } finally {
     window.dispose();
     service.shutdown();

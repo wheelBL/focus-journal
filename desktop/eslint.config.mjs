@@ -20,6 +20,32 @@ function srcBasename(filename) {
   return match ? match[1] : null;
 }
 
+function isFetchCallee(callee) {
+  if (callee.type === 'Identifier' && (callee.name === 'fetch' || callee.name === 'fetchImpl')) {
+    return true;
+  }
+  if (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.object.type === 'Identifier' &&
+    callee.object.name === 'net' &&
+    callee.property.type === 'Identifier' &&
+    callee.property.name === 'fetch'
+  ) {
+    return true;
+  }
+  if (callee.type === 'LogicalExpression') {
+    const rightIsFetch = callee.right.type === 'Identifier' && callee.right.name === 'fetch';
+    const leftIsFetchProp =
+      callee.left.type === 'MemberExpression' &&
+      !callee.left.computed &&
+      callee.left.property.type === 'Identifier' &&
+      callee.left.property.name === 'fetch';
+    return rightIsFetch || leftIsFetchProp;
+  }
+  return false;
+}
+
 const focusJournalPlugin = {
   rules: {
     'no-effect-without-deps': {
@@ -155,6 +181,44 @@ const focusJournalPlugin = {
         };
       },
     },
+    'no-fetch-without-omit-credentials': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description: "Require credentials: 'omit' on outbound fetch requests in Electron.",
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          CallExpression(node) {
+            if (!isFetchCallee(node.callee)) return;
+            const init = node.arguments[1];
+            if (!init || init.type !== 'ObjectExpression') {
+              context.report({
+                node,
+                message: "Electron fetch calls must pass options with credentials: 'omit'.",
+              });
+              return;
+            }
+            const credentialsProps = init.properties.filter(
+              prop =>
+                prop.type === 'Property' &&
+                !prop.computed &&
+                ((prop.key.type === 'Identifier' && prop.key.name === 'credentials') ||
+                  (prop.key.type === 'Literal' && prop.key.value === 'credentials')),
+            );
+            const lastProp = credentialsProps.at(-1);
+            if (!lastProp || lastProp.value.type !== 'Literal' || lastProp.value.value !== 'omit') {
+              context.report({
+                node,
+                message: "Electron fetch calls must specify credentials: 'omit'.",
+              });
+            }
+          },
+        };
+      },
+    },
   },
 };
 
@@ -197,6 +261,15 @@ export default [
       'focus-journal/no-component-css-import': 'error',
       'focus-journal/no-live-journal-leak': 'error',
       'focus-journal/no-ref-fallback-readlocal': 'error',
+    },
+  },
+  {
+    files: ['electron/**/*.ts'],
+    plugins: {
+      'focus-journal': focusJournalPlugin,
+    },
+    rules: {
+      'focus-journal/no-fetch-without-omit-credentials': 'error',
     },
   },
   {

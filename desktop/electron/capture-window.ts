@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWrite } from './sync-storage';
 import { CaptureShortcut } from './capture-shortcut';
+import { attachNavigationGuards, SECURE_WEB_PREFERENCES } from './window-security';
 import type { JournalService } from '../core/service';
 import type { Command } from '../core/types';
 export class CaptureWindow {
@@ -88,15 +89,19 @@ export class CaptureWindow {
       backgroundColor: '#FFFFFF',
       webPreferences: {
         preload: path.join(__dirname, 'capture-preload.cjs'),
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
+        ...SECURE_WEB_PREFERENCES,
       },
     });
     configureCompanionWindow(this.win, process.platform);
     const win = this.win;
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', e => e.preventDefault());
+    attachNavigationGuards(win);
+    win.webContents.on('render-process-gone', () => {
+      if (!win.isDestroyed()) win.destroy();
+      if (this.win === win) this.win = null;
+    });
+    win.on('closed', () => {
+      if (this.win === win) this.win = null;
+    });
     win.on('close', e => {
       e.preventDefault();
       win.hide();

@@ -80,6 +80,7 @@ export async function latestUpdate(
 ): Promise<ReleaseAsset | ReleaseStatus> {
   const response = await fetch(releaseUrl, {
     headers: { Accept: 'application/vnd.github+json' },
+    credentials: 'omit',
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
   if (response.status === 404) return { state: 'unavailable' };
@@ -94,7 +95,7 @@ export async function downloadVerified(
   signal: AbortSignal,
 ) {
   const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(600000)]);
-  const download = await fetch(update.url, { signal: downloadSignal });
+  const download = await fetch(update.url, { signal: downloadSignal, credentials: 'omit' });
   if (!download.ok || !download.body) throw new Error(`下载失败（HTTP ${download.status}）。`);
   const hash = createHash('sha256');
   let size = 0;

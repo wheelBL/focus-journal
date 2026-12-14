@@ -21,6 +21,11 @@ assert.equal(
   files.some(name => /qa-start|\.sqlite|qa-data/.test(name)),
   false,
 );
+assert.equal(
+  files.some(name => /\.map$/i.test(name)),
+  false,
+  'Production asar must not ship sourcemaps',
+);
 const manifest = JSON.parse(extractFile(production, 'package.json').toString());
 assert.equal(manifest.main, 'dist-electron/main.cjs');
 assert.equal(manifest.version, pkg.version);
