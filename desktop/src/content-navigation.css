@@ -1,4 +1,4 @@
-.journal-style .application.content-navigation .sidebar {
+.journal-style .application.workbench.content-navigation .sidebar {
   padding-top: 10px;
   gap: 8px;
 }
@@ -193,13 +193,13 @@
   flex-wrap: wrap;
 }
 @media (max-width: 740px) {
-  .journal-style .application.content-navigation .sidebar-toggle {
+  .journal-style .application.workbench.content-navigation .sidebar-toggle {
     display: flex;
   }
-  .journal-style .application.content-navigation .sidebar {
+  .journal-style .application.workbench.content-navigation .sidebar {
     display: none;
   }
-  .journal-style .application.content-navigation.sidebar-open .sidebar {
+  .journal-style .application.workbench.content-navigation.sidebar-open .sidebar {
     display: flex;
     position: fixed;
     left: 0;

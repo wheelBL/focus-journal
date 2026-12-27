@@ -3,6 +3,7 @@ import type { OutlineIndex } from './outline';
 import type { Task, TimerView } from './types';
 import { isInformation, isEvent, isGroup, isReminder } from './item-kind';
 import { isDeadlineOverdue } from './deadlines';
+import { overdueSeverity, type OverdueTone } from './triage';
 
 export type ProgressKind =
   | 'waiting'
@@ -29,6 +30,7 @@ export interface ItemPresentation {
   descendantDone: number;
   descendantTasks: number;
   ownOverdue: boolean;
+  overdueTone: OverdueTone;
   descendantOverdue: number;
   descendantRunning: number;
   progressed: boolean;
@@ -186,6 +188,7 @@ export function itemPresentations(index: OutlineIndex, timers: TimerView[], now:
       descendantDone,
       descendantTasks,
       ownOverdue,
+      overdueTone: ownOverdue ? overdueSeverity(task.dueAt, now) : 'none',
       descendantOverdue,
       descendantRunning,
       progressed,

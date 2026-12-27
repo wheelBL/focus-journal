@@ -275,10 +275,10 @@ test('schema 5 migration creates a backup without changing existing tasks, views
     old.save(legacy);
     old.close();
     const upgraded = new JournalService(new SqliteJournalStore(file), clock);
-    assert.deepEqual(upgraded.snapshot().state, { ...legacy, schemaVersion: 24 });
+    assert.deepEqual(upgraded.snapshot().state, { ...legacy, schemaVersion: 25 });
     upgraded.shutdown();
     const backup = readdirSync(path.join(dir, 'backups')).find(f =>
-      f.startsWith('before-schema-5-to-24-'),
+      f.startsWith('before-schema-5-to-25-'),
     );
     assert.ok(backup);
     const db = new DatabaseSync(path.join(dir, 'backups', backup), { readOnly: true });

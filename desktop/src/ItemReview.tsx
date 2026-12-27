@@ -4,6 +4,7 @@ import { weekRange, periodEffort } from '../core/review';
 import { isInformation } from '../core/item-kind';
 import { EffortClockContext } from './JournalClock';
 import { reviewQueue } from '../core/item-reviews';
+import { triageQueues } from '../core/triage';
 import { branchIds, outlineIndex, outlinePath } from '../core/outline';
 import { Button, Field, useWorkspaceJournal } from './ui';
 import { useDialogAction } from './useDialogAction';
@@ -252,8 +253,34 @@ export function ItemReviewWorkspace({ onSeeWeek }: { onSeeWeek?: () => void } = 
       }));
     });
   };
+  const triage = useMemo(
+    () => triageQueues(data.state, data.now, index),
+    [data.state, data.now, index],
+  );
+  const hasTriage =
+    triage.overdue.length > 0 || triage.unstarted.length > 0 || triage.unplanned.length > 0;
   return (
     <div className="item-review-workspace" aria-busy={action.saving}>
+      {hasTriage && (
+        <div className="review-triage-strip" role="region" aria-label="积压整理入口">
+          <span>单卡整理：</span>
+          {triage.overdue.length > 0 && (
+            <Button subtle onClick={() => dialog({ type: 'triage', triageQueue: 'overdue' })}>
+              逾期 ({triage.overdue.length})
+            </Button>
+          )}
+          {triage.unstarted.length > 0 && (
+            <Button subtle onClick={() => dialog({ type: 'triage', triageQueue: 'unstarted' })}>
+              长期未启动 ({triage.unstarted.length})
+            </Button>
+          )}
+          {triage.unplanned.length > 0 && (
+            <Button subtle onClick={() => dialog({ type: 'triage', triageQueue: 'unplanned' })}>
+              待规划 ({triage.unplanned.length})
+            </Button>
+          )}
+        </div>
+      )}
       <header className="item-review-heading">
         <div>
           <h2>事项审视</h2>

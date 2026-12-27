@@ -36,6 +36,7 @@ jobs:
       - run: npm run test:ui
       - run: npm run test:api
       - run: npm run test:sync
+      - run: npm run lint
       - run: npm run build
       - run: npm run test:sites
       - name: Package production and isolated QA applications

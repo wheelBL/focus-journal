@@ -885,7 +885,7 @@ test('date editors preserve local precision, submit only changed fields and reta
     assert.equal(h.label('编辑 明确事项名称 下次审视日期').type, 'date');
     assert.equal(h.label('编辑 明确事项名称 提醒时间').type, 'datetime-local');
     assert.equal(h.label('编辑 明确事项名称 截止时间').type, 'date');
-    assert.match(h.query('.ai-proposal-editor').textContent, /该日零点前/);
+    assert.match(h.query('.ai-proposal-editor').textContent, /当天结束前/);
     await h.input(h.label('编辑 明确事项名称 下次审视日期'), '2026-11-12');
     await h.input(h.label('编辑 明确事项名称 截止时间'), '');
     await h.click(h.button('保存建议'));

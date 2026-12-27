@@ -1,4 +1,6 @@
 import { ReminderContent, ReminderConvertDialog } from './ReminderContent';
+import { NoteConvertDialog } from './NoteConvertDialog';
+import { TriageDialog } from './TriageDialog';
 import { OwnershipDialog, CompletionDialog } from './Ownership';
 import { AiAssistant } from './AiAssistant';
 import { requestSettingsSection } from './settings-navigation';
@@ -94,6 +96,8 @@ export default function Dialogs({ spec }: { spec: DialogSpec }) {
   if (spec.type === 'shortcuts') return <KeyboardHelp />;
   if (spec.type === 'repeat') return <RecurrenceDialog id={spec.id!} />;
   if (spec.type === 'reminder-convert') return <ReminderConvertDialog id={spec.id!} />;
+  if (spec.type === 'note-convert') return <NoteConvertDialog id={spec.id!} />;
+  if (spec.type === 'triage') return <TriageDialog initialQueue={spec.triageQueue} />;
   if (spec.type === 'remind') return <ItemReminderDialog id={spec.id!} />;
   if (spec.type === 'schedule')
     return <ReviewScheduleDialog id={spec.id!} putAside={spec.putAside} />;

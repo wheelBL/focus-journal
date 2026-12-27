@@ -316,10 +316,10 @@ test('schema 16 SQLite migration backs up old evidence and persists new target o
   store.save(old);
   store.close();
   const upgraded = new JournalService(new SqliteJournalStore(file), clock);
-  assert.deepEqual(upgraded.snapshot().state, { ...old, schemaVersion: 24 });
+  assert.deepEqual(upgraded.snapshot().state, { ...old, schemaVersion: 25 });
   const backups = readdirSync(path.join(dir, 'backups'));
   assert.equal(backups.length, 1);
-  assert.match(backups[0], /before-schema-16-to-24/);
+  assert.match(backups[0], /before-schema-16-to-25/);
   const db = new DatabaseSync(path.join(dir, 'backups', backups[0]), { readOnly: true });
   try {
     assert.equal((db.prepare('PRAGMA user_version').get() as any).user_version, 16);

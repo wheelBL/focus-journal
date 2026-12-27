@@ -230,7 +230,7 @@ test('schema 14 migration backs up the original break deadline and preserves una
   disk.close();
   const clock = new Clock(),
     s = new JournalService(new SqliteJournalStore(file), clock);
-  assert.equal(s.snapshot().state.schemaVersion, 24);
+  assert.equal(s.snapshot().state.schemaVersion, 25);
   assert.equal(s.snapshot().state.settings.breakUntil, old.settings.breakUntil);
   assert.equal(s.snapshot().state.settings.rest!.phase, 'running');
   clock.advance(300000);
@@ -238,7 +238,7 @@ test('schema 14 migration backs up the original break deadline and preserves una
   assert.equal(s.reminderSnapshot().alerts[0].kind, 'break');
   s.shutdown();
   const name = readdirSync(path.join(folder, 'backups')).find(n =>
-    n.startsWith('before-schema-14-to-24-'),
+    n.startsWith('before-schema-14-to-25-'),
   )!;
   assert.ok(name);
   const backup = new DatabaseSync(path.join(folder, 'backups', name), { readOnly: true });

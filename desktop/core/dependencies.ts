@@ -45,7 +45,7 @@ function candidate(
     if (!isDateDeadline(base)) ms += deadlineBoundary(base) - deadlineBoundary(dueDay(base));
   } else ms = deadlineBoundary(base) + offset.value;
   if (precision && isDateDeadline(precision)) {
-    let d = localDate(ms);
+    let d = localDate(ms - 1);
     if (deadlineBoundary(d) < ms) d = shiftDate(d, 1);
     return d;
   }

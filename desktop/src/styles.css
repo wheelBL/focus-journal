@@ -1995,10 +1995,10 @@ body.reminder-body #root {
 .deadline-popover {
   position: fixed;
   z-index: 1000;
-  width: 296px;
+  width: 276px;
   max-height: calc(100vh - 16px);
   overflow: auto;
-  padding: 16px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -2008,7 +2008,317 @@ body.reminder-body #root {
 .deadline-popover input,
 .deadline-popover select {
   font-size: 12px;
-  padding: 7px;
+  padding: 5px 7px;
+}
+.date-quick-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.date-quick-pill {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.date-quick-pill:hover:not(:disabled),
+.date-quick-pill:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.date-quick-pill.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--white);
+}
+.date-quick-pill.clear {
+  color: var(--muted);
+}
+.mini-calendar {
+  display: grid;
+  gap: 6px;
+}
+.mini-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+}
+.mini-calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 2px;
+  border-radius: 5px;
+}
+.mini-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.mini-calendar-weekday {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 2px 0;
+}
+.mini-calendar-day,
+.mini-calendar-empty {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mini-calendar-day {
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+.mini-calendar-day:hover:not(:disabled),
+.mini-calendar-day:focus-visible {
+  background: var(--accent-soft);
+}
+.mini-calendar-day.is-today {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.mini-calendar-day.is-selected {
+  background: var(--accent);
+  color: var(--white);
+  font-weight: 600;
+}
+.deadline-time-toggle {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.deadline-time-toggle button {
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.deadline-time-row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+.deadline-time-row .date-quick-pills {
+  margin-bottom: 0;
+}
+.deadline-time-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.deadline-time-input-row input[type='time'] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.deadline-time-input-row button {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+.inspector-date-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.inspector-quick-dates {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.inspector-quick-pill {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.inspector-quick-pill:hover:not(:disabled),
+.inspector-quick-pill:focus-visible {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.inspector-quick-pill.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.tree-deadline[data-overdue-tone='recent'] .editable-value,
+.tree-deadline[data-overdue-tone='recent'] .overdue-label,
+.task-inspector .overdue[data-overdue-tone='recent'] {
+  color: var(--warning);
+}
+.tree-deadline[data-overdue-tone='stale'] .editable-value,
+.tree-deadline[data-overdue-tone='stale'] .overdue-label,
+.task-inspector .overdue[data-overdue-tone='stale'] {
+  color: var(--muted);
+}
+.today-triage-banner,
+.today-capacity-bar,
+.review-triage-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  font-size: 12px;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+.today-capacity-bar {
+  display: grid;
+  gap: 6px;
+}
+.today-capacity-bar.overloaded {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+.today-capacity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.today-capacity-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.today-capacity-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.today-capacity-bar.overloaded .today-capacity-fill {
+  background: var(--warning);
+}
+.review-triage-strip {
+  justify-content: flex-start;
+}
+.triage-dialog {
+  display: grid;
+  gap: 12px;
+}
+.triage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.triage-tab {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.triage-tab.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.triage-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.triage-progress-track {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.triage-progress-fill {
+  height: 100%;
+  background: var(--accent);
+}
+.triage-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+.triage-path {
+  font-size: 11px;
+  color: var(--muted);
+}
+.triage-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink);
+}
+.triage-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.triage-reschedule {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+.triage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.triage-confirmation {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--warning);
+  border-radius: 7px;
+  background: var(--warning-soft);
+}
+.triage-warning {
+  margin: 0;
+  color: var(--warning);
+  font-size: 12px;
+}
+.icebreaker-step {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.icebreaker-start {
+  font-size: 12px;
 }
 .deadline-popover footer {
   display: flex;

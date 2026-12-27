@@ -40,11 +40,7 @@ export const timeText = (iso: string | null) =>
 export const localDateTimeInput = (value: string | null | undefined) =>
   value ? `${localDate(value)}T${timeText(value)}` : '';
 export const deadlineText = (value: string | null | undefined) =>
-  value
-    ? isDateDeadline(value)
-      ? `${value} 前`
-      : `${localDate(value)} ${timeText(value)}`
-    : '未设置';
+  value ? (isDateDeadline(value) ? value : `${localDate(value)} ${timeText(value)}`) : '未设置';
 export const deadlineInputValue = (value: string | null | undefined) =>
   value ? (isDateDeadline(value) ? value : localDateTimeInput(value)) : '';
 export const deadlinePayload = (value: string) =>

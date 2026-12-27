@@ -233,7 +233,7 @@ test('today focus is independent from dates and clock-only checkpoints keep the 
 test('sort explanations identify urgent descendants and project review separates outcomes from unknown progress', () => {
   const { s } = setup(),
     p = create(s, '项目', null),
-    child = create(s, '子项 今天截止', p.id);
+    child = create(s, '子项 昨天截止', p.id);
   s.execute({ type: 'outline.patch', payload: { id: p.id, field: 'isProject', value: true } });
   const ordering = itemOrdering(outlineIndex(s.snapshot().state), 'smart', s.snapshot().now);
   assert.match(ordering.reason(p.id), /子项.*截止已过/);

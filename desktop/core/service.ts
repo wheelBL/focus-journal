@@ -48,6 +48,8 @@ import {
   isGroup,
   isReminder,
   requireAction,
+  clearTaskExecutionMetadata,
+  taskToNoteImpact,
 } from './item-kind';
 import {
   effectiveItemReminder,
@@ -785,28 +787,10 @@ export class JournalService {
               delete t.relatedTaskIds;
               t.itemType = 'task';
             } else if (kind === 'note' && isTask(t)) {
-              if (
-                t.status !== 'open' ||
-                t.availability === 'paused' ||
-                t.ownership ||
-                t.isProject ||
-                t.startedAt ||
-                t.completedAt ||
-                t.estimateMinutes !== null ||
-                t.plannedDate ||
-                t.dueAt ||
-                t.focusDate ||
-                t.reminder ||
-                t.reminderRecurrence ||
-                t.recurrence ||
-                t.reviewSchedule ||
-                s.sessions.some(x => x.taskId === t.id) ||
-                s.deletedSessions.some(x => x.taskId === t.id) ||
-                s.estimates.some(x => x.taskId === t.id) ||
-                s.reviews.some(x => x.taskId === t.id) ||
-                s.itemReviews.some(x => x.itemId === t.id)
-              )
+              const impact = taskToNoteImpact(s, t.id);
+              if (impact.blocked || impact.arrangements.length > 0)
                 throw new Error('任务已有执行安排或历史，请先保留为任务再整理。');
+              clearTaskExecutionMetadata(t);
               t.itemType = 'note';
             } else throw new Error('请先转换为任务，再选择目标类型。');
           } else if (kind === 'reminder' && (p.at !== undefined || p.rule !== undefined)) {
@@ -1084,6 +1068,53 @@ export class JournalService {
           }
           break;
         }
+        case 'item-review.batch-configure': {
+          const ids = p.ids;
+          if (
+            !Array.isArray(ids) ||
+            !ids.length ||
+            ids.some(id => typeof id !== 'string') ||
+            new Set(ids).size !== ids.length
+          )
+            throw new Error('请选择不重复的事项。');
+          const tasks = (ids as string[]).map(id => this.task(s, id));
+          const enabled = p.enabled === true,
+            pause = p.pause === true;
+          if (pause && !enabled) throw new Error('关闭审视时不能同时暂停事项。');
+          const nextDate = enabled ? day(p.nextDate) : null;
+          if (enabled && !nextDate) throw new Error('请设置审视日期。');
+          // Validate every target before mutating any of them so a rejected batch
+          // leaves the journal exactly as it was.
+          for (const task of tasks) {
+            if (isGroup(task)) throw new Error('分组不设置审视安排。');
+            if (enabled && (task.status !== 'open' || task.deletedAt))
+              throw new Error('请先重新打开或恢复事项，再开启审视。');
+            validateReviewSchedule({
+              enabled,
+              nextDate,
+              interval: p.interval ?? task.reviewSchedule?.interval ?? { unit: 'once', count: 1 },
+              lastReviewedAt: task.reviewSchedule?.lastReviewedAt ?? null,
+            });
+          }
+          for (const task of tasks) {
+            task.reviewSchedule = validateReviewSchedule({
+              enabled,
+              nextDate,
+              interval: p.interval ?? task.reviewSchedule?.interval ?? { unit: 'once', count: 1 },
+              lastReviewedAt: task.reviewSchedule?.lastReviewedAt ?? null,
+            });
+            if (pause) {
+              task.availability = 'paused';
+              const branch = branchIds(outlineIndex(s), task.id);
+              for (const a of this.active(s))
+                if (a.taskId !== null && branch.has(a.taskId) && a.status === 'running') {
+                  a.status = 'paused';
+                  a.updatedAt = now;
+                }
+            }
+          }
+          break;
+        }
         case 'item-review.configure': {
           const task = this.task(s, p.id),
             enabled = p.enabled === true;
@@ -1279,6 +1310,20 @@ export class JournalService {
               task.reviewSchedule = null;
               task.itemType = 'group';
               task.isProject = false;
+            } else if (p.value === 'note' && isTask(task)) {
+              const impact = taskToNoteImpact(s, task.id);
+              if (impact.blocked) throw new Error(impact.blocked);
+              if (impact.arrangements.length > 0 && !p.clearArrangements)
+                throw new Error('任务已有执行安排，请先确认清除安排再转为笔记。');
+              clearTaskExecutionMetadata(task);
+              for (const other of s.tasks) {
+                if (!other.dependencyPlan) continue;
+                other.dependencyPlan.predecessors = other.dependencyPlan.predecessors.filter(
+                  e => e.id !== task.id,
+                );
+                if (other.dependencyPlan.predecessors.length === 0) delete other.dependencyPlan;
+              }
+              task.itemType = 'note';
             } else if (p.value === 'task' && !isTask(task)) {
               if (isNote(task) && task.relatedTaskIds?.length)
                 throw new Error('请先解除笔记的任务关联，再转换类型。');
@@ -1941,6 +1986,9 @@ export class JournalService {
             'work-day.edit',
             'task.plan',
             'task.status',
+            'item.change',
+            'item-review.configure',
+            'item-review.batch-configure',
             'dependency.set',
             'dependency.chain',
             'outline.patch',
@@ -2411,7 +2459,7 @@ export function parseJournalBackup(content: string): JournalState {
     !data ||
     data.format !== 'focus-journal' ||
     ![
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
     ].includes(data.version ?? 0) ||
     !data.state
   )
@@ -2439,7 +2487,7 @@ function validateState(s: JournalState) {
     !s ||
     typeof s !== 'object' ||
     ![
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
     ].includes(s.schemaVersion)
   )
     throw new Error('备份版本不受支持。');

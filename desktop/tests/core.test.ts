@@ -525,7 +525,7 @@ for (const version of [1, 2] as const)
       oldStore.close();
       const upgraded = new JournalService(new SqliteJournalStore(file), clock),
         state = upgraded.snapshot().state;
-      assert.equal(state.schemaVersion, 24);
+      assert.equal(state.schemaVersion, 25);
       for (const kind of ['sessions', 'notes', 'estimates', 'reviews', 'audit'] as const)
         assert.deepEqual(state[kind], legacy[kind]);
       for (const original of [...legacy.projects, ...legacy.tasks]) {

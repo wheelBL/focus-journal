@@ -159,6 +159,24 @@ export function TaskCard({
               <Play20Filled />
               {previousSession ? '继续' : '开始'} {state.settings.targetMinutes} 分钟
             </Button>
+            {!task.startedAt && (
+              <Button
+                subtle
+                className="icebreaker-start"
+                disabled={busy || !!blocked}
+                title={blocked ?? '先用 5 分钟破冰开始'}
+                onClick={() =>
+                  swallow(
+                    run({
+                      type: 'focus.start',
+                      payload: { taskId: task.id, targetMinutes: 5, skipEstimate: true },
+                    }),
+                  )
+                }
+              >
+                先试 5 分钟
+              </Button>
+            )}
             {otherRunning && (
               <ParallelStart
                 command={{ type: 'focus.start', payload: { taskId: task.id, skipEstimate: true } }}

@@ -296,7 +296,7 @@ test('schema 23 to 24 backs up and migrates only still valid focus from upgrade 
     store.close();
     const service = new JournalService(new SqliteJournalStore(file), fixture.clock);
     const migrated = service.snapshot().state;
-    assert.equal(migrated.schemaVersion, 24);
+    assert.equal(migrated.schemaVersion, 25);
     assert.equal(migrated.tasks.find(t => t.id === today)!.focusActive, true);
     for (const id of [old, done, hidden])
       assert.equal(migrated.tasks.find(t => t.id === id)!.focusActive, undefined);
@@ -306,7 +306,7 @@ test('schema 23 to 24 backs up and migrates only still valid focus from upgrade 
     );
     service.shutdown();
     const backup = readdirSync(path.join(dir, 'backups')).find(x =>
-      x.startsWith('before-schema-23-to-24-'),
+      x.startsWith('before-schema-23-to-25-'),
     );
     assert.ok(backup);
     const db = new DatabaseSync(path.join(dir, 'backups', backup), { readOnly: true });

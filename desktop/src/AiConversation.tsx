@@ -379,7 +379,7 @@ function Proposal({
         key={key}
         hint={
           kind === 'deadline' && type === 'date'
-            ? '该日零点前；留空清除截止'
+            ? '当天结束前；留空清除截止'
             : kind === 'instant'
               ? '使用本地时间'
               : undefined

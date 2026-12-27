@@ -31,13 +31,22 @@ import {
 import { ItemSymbol, symbols } from './TaskSymbols';
 import { branchIds, outlinePath, type OutlineIndex, type OutlineNode } from '../core/outline';
 import { blockedReason, deadlineConstraint, estimateProgress } from '../core/item-state';
-import { isEvent, isInformation, isGroup, isReminder, isNote, isTask } from '../core/item-kind';
+import {
+  isEvent,
+  isInformation,
+  isGroup,
+  isReminder,
+  isNote,
+  isTask,
+  taskToNoteImpact,
+} from '../core/item-kind';
 import { isDeadlineOverdue } from '../core/deadlines';
 import { localDate, type Task } from '../core/types';
 import { useLiveJournal, useWorkspaceJournal, Button, minuteText, timerText, timeText } from './ui';
 import { EditValue } from './InlineEdit';
 import { TagEditor } from './Tags';
-import { DeadlineEditor } from './DeadlineEditor';
+import { DeadlineEditor, PlannedDateEditor, quickDateOptions } from './DeadlineEditor';
+import { withOperationEntry, elementEntry } from './operation-entry';
 import { ItemReminderControl } from './ItemReminder';
 import { ReviewScheduleEditor } from './ReviewSchedule';
 import { LifecycleActions, EstimateFacts } from './ItemActions';
@@ -107,6 +116,22 @@ export function ItemInspectorBase({
     () => data.state.sessions.filter(s => s.taskId === node.id).length,
     [data.state.sessions, node.id],
   );
+  const today = localDate(data.now),
+    plannedQuick = useMemo(() => quickDateOptions(today, false).slice(0, 2), [today]),
+    deadlineQuick = useMemo(() => quickDateOptions(today, true).slice(0, 3), [today]);
+  const [dateError, setDateError] = useState('');
+  const quickPatchDate = async (
+    event: React.MouseEvent<HTMLButtonElement>,
+    field: 'plannedDate' | 'dueAt',
+    value: string | null,
+  ) => {
+    setDateError('');
+    try {
+      await withOperationEntry(elementEntry(event.currentTarget), () => onPatch(field, value));
+    } catch (e) {
+      setDateError((e as Error).message);
+    }
+  };
   const detailRef = React.useRef<HTMLElement>(null),
     contentRef = React.useRef<HTMLDivElement>(null);
   const tabId = React.useId(),
@@ -216,6 +241,18 @@ export function ItemInspectorBase({
               >
                 AI 帮我梳理
               </button>
+              {!note && task.status === 'open' && task.id !== 'inbox' && (
+                <button
+                  onClick={() => {
+                    const impact = taskToNoteImpact(data.state, task.id);
+                    if (!impact.blocked && impact.arrangements.length === 0)
+                      quiet(onPatch('itemType', 'note'));
+                    else workspace.dialog({ type: 'note-convert', id: task.id });
+                  }}
+                >
+                  转为笔记{taskToNoteImpact(data.state, task.id).arrangements.length > 0 ? '…' : ''}
+                </button>
+              )}
               {!note && task.status === 'open' && (
                 <button onClick={() => workspace.dialog({ type: 'reminder-convert', id: task.id })}>
                   转为纯提醒…
@@ -320,11 +357,22 @@ export function ItemInspectorBase({
           <>
             {task ? (
               <>
-                {task.nextAction && !data.timers.some(t => t.taskId === task.id) && (
-                  <p className="work-next-step inspector-next">
-                    <span>下一步</span> {task.nextAction}
-                  </p>
-                )}
+                {task.status === 'open' &&
+                  !pathContext &&
+                  !data.timers.some(t => t.taskId === task.id) && (
+                    <section className="inspector-field inspector-next-step">
+                      <label>下一步</label>
+                      <EditValue
+                        workspace={data.dataPath}
+                        entity={node.id}
+                        field="nextAction"
+                        label="下一步"
+                        value={task.nextAction ?? ''}
+                        empty="写一个 5 分钟能做完的小动作…"
+                        onSave={value => onPatch('nextAction', value)}
+                      />
+                    </section>
+                  )}
                 <section className="inspector-field inspector-description">
                   <EditValue
                     workspace={data.dataPath}
@@ -343,29 +391,91 @@ export function ItemInspectorBase({
                       <symbols.planned aria-hidden="true" />
                       计划开始
                     </label>
-                    <EditValue
-                      workspace={data.dataPath}
-                      entity={node.id}
-                      field="plannedDate"
-                      label="详情计划开始"
-                      value={task.plannedDate ?? ''}
-                      type="date"
-                      empty="未设置"
-                      onSave={value => onPatch('plannedDate', value || null)}
-                    />
+                    <div className="inspector-date-control">
+                      <PlannedDateEditor
+                        label="详情计划开始"
+                        value={task.plannedDate}
+                        today={today}
+                        empty="未设置"
+                        onSave={value => {
+                          setDateError('');
+                          return onPatch('plannedDate', value || null);
+                        }}
+                      />
+                      <span
+                        className="inspector-quick-dates"
+                        role="group"
+                        aria-label="快捷设置计划开始"
+                      >
+                        {plannedQuick.map(q => (
+                          <button
+                            key={q.label}
+                            type="button"
+                            className={`inspector-quick-pill ${task.plannedDate === q.date ? 'active' : ''}`}
+                            onClick={e =>
+                              void quickPatchDate(
+                                e,
+                                'plannedDate',
+                                task.plannedDate === q.date ? null : q.date,
+                              )
+                            }
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
                   </section>
                   <section className="inspector-field">
                     <label>
                       <symbols.deadline aria-hidden="true" />
                       截止时间
                     </label>
-                    <DeadlineEditor
-                      label="详情截止时间"
-                      value={task.dueAt}
-                      onSave={value => onPatch('dueAt', value)}
-                    />
+                    <div className="inspector-date-control">
+                      <DeadlineEditor
+                        label="详情截止时间"
+                        value={task.dueAt}
+                        today={today}
+                        onSave={value => {
+                          setDateError('');
+                          return onPatch('dueAt', value);
+                        }}
+                      />
+                      <span
+                        className="inspector-quick-dates"
+                        role="group"
+                        aria-label="快捷设置截止时间"
+                      >
+                        {deadlineQuick.map(q => (
+                          <button
+                            key={q.label}
+                            type="button"
+                            className={`inspector-quick-pill ${task.dueAt === q.date ? 'active' : ''}`}
+                            onClick={e =>
+                              void quickPatchDate(e, 'dueAt', task.dueAt === q.date ? null : q.date)
+                            }
+                          >
+                            {q.label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
                     {task.status === 'open' && isDeadlineOverdue(task.dueAt, data.now) && (
-                      <small className="overdue">已超过截止时间</small>
+                      <small
+                        className="overdue"
+                        data-overdue-tone={
+                          presentation.overdueTone !== 'none' ? presentation.overdueTone : undefined
+                        }
+                      >
+                        {presentation.overdueTone === 'stale'
+                          ? '原定截止已过较久，可重新安排或先放一放'
+                          : '已过原定截止，可重新安排'}
+                      </small>
+                    )}
+                    {dateError && (
+                      <small className="form-error" role="alert">
+                        {dateError}
+                      </small>
                     )}
                   </section>
                   <DependencyEditor key={task.id} task={task} onOpen={openRelated} />
@@ -480,6 +590,24 @@ function ItemTimerControls({
             <Play20Filled />
             {otherRunning ? '切换到此项' : `开始 ${data.state.settings.targetMinutes} 分钟`}
           </Button>
+          {!task.startedAt && (
+            <Button
+              subtle
+              className="icebreaker-start"
+              disabled={busy || !!reason}
+              title={reason ?? '先用 5 分钟破冰开始，不强迫做完'}
+              onClick={() =>
+                quiet(
+                  run({
+                    type: 'focus.start',
+                    payload: { taskId: task.id, targetMinutes: 5, skipEstimate: true },
+                  }),
+                )
+              }
+            >
+              先试 5 分钟
+            </Button>
+          )}
           {otherRunning && (
             <ParallelStart
               command={{ type: 'focus.start', payload: { taskId: task.id, skipEstimate: true } }}

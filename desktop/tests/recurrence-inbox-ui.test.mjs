@@ -109,7 +109,9 @@ test('progress, urgency, branch progress and leaf affordances remain independent
   try {
     const parent = h.add('父事项'),
       waiting = h.add('待启动叶子', parent),
-      progress = h.add('已投入叶子', parent, { dueAt: '2026-10-19' }),
+      // Date-only deadlines include the selected local day. Use yesterday to
+      // exercise the overdue presentation while keeping that rule explicit.
+      progress = h.add('已投入叶子', parent, { dueAt: '2026-10-18' }),
       paused = h.add('暂放叶子');
     h.service.execute({
       type: 'session.manual',

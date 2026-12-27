@@ -107,7 +107,7 @@ test('other completion is attributed independently and legacy completed items re
   delete backup.state.activities;
   delete backup.state.tasks.find((t: any) => t.id === id).completionBy;
   const restored = parseJournalBackup(JSON.stringify(backup));
-  assert.equal(restored.schemaVersion, 24);
+  assert.equal(restored.schemaVersion, 25);
   assert.equal(restored.tasks.find(t => t.id === id)!.completionBy, undefined);
   assert.deepEqual(restored.activities, []);
 });
@@ -183,7 +183,7 @@ test('schema 19 backs up old SQLite and preserves activities and ownership throu
   store.close();
   store = new SqliteJournalStore(file);
   const service = new JournalService(store);
-  assert.ok(readdirSync(path.join(dir, 'backups')).some(n => n.includes('17-to-24')));
+  assert.ok(readdirSync(path.join(dir, 'backups')).some(n => n.includes('17-to-25')));
   const id = service
     .execute({ type: 'task.save', payload: { title: '交接', parentId: 'inbox' } })
     .state.tasks.at(-1)!.id;
@@ -250,7 +250,6 @@ test('schema 17 migration preserves populated legacy tasks, effort, estimates, r
   const upgraded = new JournalService(store);
   const current = upgraded.snapshot().state;
   for (const field of [
-    'tasks',
     'projects',
     'sessions',
     'estimates',
@@ -264,7 +263,12 @@ test('schema 17 migration preserves populated legacy tasks, effort, estimates, r
     'itemReviews',
   ] as const)
     assert.deepEqual(current[field], old[field], field);
-  assert.equal(current.schemaVersion, 24);
+  assert.deepEqual(
+    current.tasks,
+    old.tasks.map(t => (t.id === id ? { ...t, dueAt: '2026-11-19' } : t)),
+    'tasks',
+  );
+  assert.equal(current.schemaVersion, 25);
   assert.deepEqual(current.activities, []);
   assert.equal(current.tasks.find(t => t.id === id)!.completionBy, undefined);
   upgraded.shutdown();
@@ -381,7 +385,7 @@ test('schema 18 delegated items migrate to closed with an exact backup, without 
   );
   assert.equal(fingerprint(parseSyncDocument(syncDocument(state)).state), fingerprint(state));
   const backup = readdirSync(path.join(path.dirname(file), 'backups')).find(n =>
-    n.includes('18-to-24'),
+    n.includes('18-to-25'),
   )!;
   assert.ok(backup);
   const original = new DatabaseSync(path.join(path.dirname(file), 'backups', backup), {

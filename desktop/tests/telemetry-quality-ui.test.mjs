@@ -74,8 +74,7 @@ test('rename source survives blur, inspector and row actions, search never recor
     );
     assert.equal(h.get(id).title, '右键改名');
     await h.click(h.label('详情截止时间：未设置'));
-    await h.input(h.label('详情截止时间'), '2026-12-20');
-    await h.click(h.button('保存截止', h.label('详情截止时间编辑')));
+    await h.click(h.button('明天', h.label('详情截止时间编辑')));
     assert.ok(
       records.some(r => r.operation === 'item.deadline.set' && r.entry === 'items.inspector'),
     );
@@ -283,15 +282,16 @@ test('deadline only logs changed explicit cancellation, never save or outside di
     await h.click(h.query(`[data-outline-id="${id}"]`));
     const open = () => h.click(h.label('详情截止时间：未设置'));
     await open();
-    await h.click(h.button('取消', h.label('详情截止时间编辑')));
+    await h.key(h.label('详情截止时间编辑'), 'Escape');
     assert.equal(
       records.filter(r => r.operation.startsWith('item.deadline') && r.result === 'cancelled')
         .length,
       0,
     );
     await open();
-    await h.input(h.label('详情截止时间'), '2026-12-20');
-    await h.key(h.label('详情截止时间'), 'Escape');
+    await h.click(h.button('+ 添加时间', h.label('详情截止时间编辑')));
+    await h.input(h.label('截止时刻', h.label('详情截止时间编辑')), '19:30');
+    await h.key(h.label('截止时刻', h.label('详情截止时间编辑')), 'Escape');
     let cancelled = records.filter(
       r => r.operation.startsWith('item.deadline') && r.result === 'cancelled',
     );
@@ -300,7 +300,7 @@ test('deadline only logs changed explicit cancellation, never save or outside di
       [['item.deadline.set', 'items.inspector']],
     );
     await open();
-    await h.input(h.label('详情截止时间'), '2026-12-20');
+    await h.click(h.button('+ 添加时间', h.label('详情截止时间编辑')));
     await h.action(() =>
       document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })),
     );
@@ -310,8 +310,7 @@ test('deadline only logs changed explicit cancellation, never save or outside di
       1,
     );
     await open();
-    await h.input(h.label('详情截止时间'), '2026-12-20');
-    await h.click(h.button('保存截止', h.label('详情截止时间编辑')));
+    await h.click(h.button('明天', h.label('详情截止时间编辑')));
     assert.equal(
       records.filter(r => r.operation === 'item.deadline.set' && r.result === 'success').length,
       1,
@@ -325,13 +324,9 @@ test('deadline only logs changed explicit cancellation, never save or outside di
       h.query('.task-inspector .inspector-properties .editable-value[aria-label^="详情截止时间"]'),
     );
     await h.click(h.button('清除', h.label('详情截止时间编辑')));
-    await h.click(h.button('取消', h.label('详情截止时间编辑')));
-    cancelled = records.filter(
-      r => r.operation.startsWith('item.deadline') && r.result === 'cancelled',
-    );
-    assert.deepEqual(
-      cancelled.map(r => r.operation),
-      ['item.deadline.set', 'item.deadline.clear'],
+    assert.equal(
+      records.filter(r => r.operation === 'item.deadline.clear' && r.result === 'success').length,
+      1,
     );
   } finally {
     await h.close();

@@ -210,7 +210,7 @@ for (const version of [10, 11])
     store.close();
     const upgraded = new JournalService(new SqliteJournalStore(file));
     try {
-      assert.equal(upgraded.snapshot().state.schemaVersion, 24);
+      assert.equal(upgraded.snapshot().state.schemaVersion, 25);
       assert.equal(
         upgraded.snapshot().state.tasks.filter((t: { id: string }) => t.id !== 'inbox')[0].itemType,
         'task',
@@ -220,7 +220,7 @@ for (const version of [10, 11])
       upgraded.shutdown();
     }
     const backup = readdirSync(path.join(dir, 'backups')).find(f =>
-      f.startsWith(`before-schema-${version}-to-24-`),
+      f.startsWith(`before-schema-${version}-to-25-`),
     )!;
     assert.ok(backup);
     const db = new DatabaseSync(path.join(dir, 'backups', backup), { readOnly: true });

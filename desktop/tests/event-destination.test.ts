@@ -55,7 +55,7 @@ test('automatic capture resolves type and explicit destinations without migratin
   );
   assert.equal(capture(s, '旧命令', { destination: undefined }).parentId, null);
   assert.deepEqual(s.snapshot().state.tasks.slice(0, before.length), before);
-  assert.equal(s.snapshot().state.schemaVersion, 24);
+  assert.equal(s.snapshot().state.schemaVersion, 25);
   s.shutdown();
 });
 test('an explicit inbox request fails safely if unavailable while automatic fallback stays unfiled', () => {

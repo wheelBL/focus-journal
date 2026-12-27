@@ -142,11 +142,11 @@ test('schema 21 receives exact pre-migration backup before adding links', () => 
     store.save(old);
     store.close();
     const s = new JournalService(new SqliteJournalStore(file));
-    assert.equal(s.snapshot().state.schemaVersion, 24);
+    assert.equal(s.snapshot().state.schemaVersion, 25);
     assert.deepEqual(s.snapshot().state.tasks, old.tasks);
     s.shutdown();
     const name = readdirSync(path.join(dir, 'backups')).find(n =>
-      n.startsWith('before-schema-21-to-24-'),
+      n.startsWith('before-schema-21-to-25-'),
     );
     assert.ok(name);
     const db = new DatabaseSync(path.join(dir, 'backups', name), { readOnly: true });
@@ -246,5 +246,95 @@ test('single follow-up does not promise a recurring next reminder from the forme
   assert.equal(
     s.snapshot().state.tasks.find(t => t.id === id)!.ownership!.reminder!.state,
     'dismissed',
+  );
+});
+
+test('task to note conversion supports clean direct convert, arranged clear+undo, and blocks history/timers', () => {
+  const clock = new Clock(),
+    s = new JournalService(new Store(), clock);
+  const cleanId = add(s, '干净待办', null);
+  cmd(s, 'outline.patch', { id: cleanId, field: 'description', value: '详细说明' });
+  cmd(s, 'tag.attach', { id: cleanId, name: '想法' });
+  const childId = add(s, '子任务', cleanId);
+
+  cmd(s, 'outline.patch', { id: cleanId, field: 'itemType', value: 'note' });
+  let clean = s.snapshot().state.tasks.find(t => t.id === cleanId)!;
+  assert.equal(clean.itemType, 'note');
+  assert.equal(clean.description, '详细说明');
+  assert.equal(clean.tagIds?.length, 1);
+  assert.equal(s.snapshot().state.tasks.find(t => t.id === childId)!.parentId, cleanId);
+
+  cmd(s, 'organize.undo');
+  clean = s.snapshot().state.tasks.find(t => t.id === cleanId)!;
+  assert.equal(clean.itemType, 'task');
+
+  const arrangedId = add(s, '有安排的任务', null);
+  const depId = add(s, '后置任务', null);
+  cmd(s, 'task.plan', { id: arrangedId, date: '2026-10-19', dueAt: '2026-10-23' });
+  cmd(s, 'outline.patch', { id: arrangedId, field: 'estimateMinutes', value: 30 });
+  cmd(s, 'outline.patch', { id: arrangedId, field: 'nextAction', value: '先核对一页' });
+  cmd(s, 'work-day.choose', { id: arrangedId, selected: true, minutes: 20 });
+  cmd(s, 'work-rhythm.set', {
+    id: arrangedId,
+    rule: { weekdays: [1, 3], minutes: 45, time: '19:00', until: null },
+  });
+  cmd(s, 'dependency.set', { id: depId, predecessorIds: [arrangedId] });
+
+  assert.throws(
+    () => cmd(s, 'outline.patch', { id: arrangedId, field: 'itemType', value: 'note' }),
+    /确认清除安排/,
+  );
+  cmd(s, 'outline.patch', {
+    id: arrangedId,
+    field: 'itemType',
+    value: 'note',
+    clearArrangements: true,
+  });
+  const converted = s.snapshot().state.tasks.find(t => t.id === arrangedId)!;
+  assert.equal(converted.itemType, 'note');
+  assert.equal(converted.plannedDate, null);
+  assert.equal(converted.dueAt, null);
+  assert.equal(converted.estimateMinutes, null);
+  assert.equal(converted.nextAction, '');
+  assert.equal(converted.workDays, undefined);
+  assert.equal(converted.workRhythm, undefined);
+  assert.equal(converted.workDeadlines, undefined);
+  assert.equal(s.snapshot().state.tasks.find(t => t.id === depId)!.dependencyPlan, undefined);
+
+  cmd(s, 'organize.undo');
+  const restored = s.snapshot().state.tasks.find(t => t.id === arrangedId)!;
+  assert.equal(restored.itemType, 'task');
+  assert.equal(restored.plannedDate, '2026-10-19');
+  assert.equal(restored.dueAt, '2026-10-23');
+  assert.equal(restored.estimateMinutes, 30);
+  assert.equal(
+    s.snapshot().state.tasks.find(t => t.id === depId)!.dependencyPlan?.predecessors[0].id,
+    arrangedId,
+  );
+
+  const historyId = add(s, '已有投入任务', null);
+  cmd(s, 'session.manual', { taskId: historyId, date: '2026-01-31', minutes: 15 });
+  assert.throws(
+    () =>
+      cmd(s, 'outline.patch', {
+        id: historyId,
+        field: 'itemType',
+        value: 'note',
+        clearArrangements: true,
+      }),
+    /已有投入或复盘历史/,
+  );
+
+  const timedId = add(s, '计时中任务', null);
+  cmd(s, 'focus.start', { taskId: timedId });
+  assert.throws(
+    () =>
+      cmd(s, 'outline.patch', {
+        id: timedId,
+        field: 'itemType',
+        value: 'note',
+        clearArrangements: true,
+      }),
+    /请先结束此任务的计时/,
   );
 });

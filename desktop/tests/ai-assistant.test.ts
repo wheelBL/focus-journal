@@ -227,11 +227,11 @@ test('AI recent effort clips a cross-boundary record to the seven-day context', 
 test('AI date-only deadlines use the last eligible day, and overdue work remains visible today', () => {
   const s = snapshot();
   s.state.tasks.push(
-    task('tomorrow-boundary', null, { dueAt: '2026-10-23' }),
+    task('today-boundary', null, { dueAt: '2026-10-22' }),
     task('overdue', null, { dueAt: '2026-10-20' }),
   );
   const context = buildAiContext(s, { kind: 'today' });
-  assert.ok(context.ids.has('tomorrow-boundary'));
+  assert.ok(context.ids.has('today-boundary'));
   assert.ok(context.ids.has('overdue'));
 });
 

@@ -106,6 +106,7 @@ export function historyLabel(
       'project.save',
       'project.archive',
       'item-review.configure',
+      'item-review.batch-configure',
       'item-review.defer',
     ].includes(t) ||
     t.startsWith('tag.')

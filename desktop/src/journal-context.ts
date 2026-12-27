@@ -26,8 +26,11 @@ export type DialogSpec = {
     | 'schedule'
     | 'remind'
     | 'reminder-convert'
+    | 'note-convert'
+    | 'triage'
     | 'shortcuts';
   entry?: string;
+  triageQueue?: import('../core/triage').TriageQueueKind;
   purpose?: import('../core/ai-assistant-types').AiPurpose;
   start?: string;
   end?: string;

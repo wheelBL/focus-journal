@@ -294,11 +294,11 @@ test('schema 4 upgrade backs up exact projects, views, tags and history before s
     oldStore.save(legacy);
     oldStore.close();
     const upgraded = new JournalService(new SqliteJournalStore(file), clock);
-    assert.deepEqual(upgraded.snapshot().state, { ...legacy, schemaVersion: 24 });
+    assert.deepEqual(upgraded.snapshot().state, { ...legacy, schemaVersion: 25 });
     upgraded.shutdown();
     const files = readdirSync(path.join(dir, 'backups'));
     assert.equal(files.length, 1);
-    assert.match(files[0], /before-schema-4-to-24/);
+    assert.match(files[0], /before-schema-4-to-25/);
     const db = new DatabaseSync(path.join(dir, 'backups', files[0]), { readOnly: true });
     try {
       assert.equal(

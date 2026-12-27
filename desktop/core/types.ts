@@ -1,5 +1,5 @@
 export type Id = string;
-export const JOURNAL_SCHEMA_VERSION = 24;
+export const JOURNAL_SCHEMA_VERSION = 25;
 export interface Project {
   id: Id;
   name: string;
@@ -359,7 +359,8 @@ export interface JournalState {
     | 21
     | 22
     | 23
-    | 24;
+    | 24
+    | 25;
   activities?: import('./activity').BusinessActivity[];
   itemReviews: ItemReviewLog[];
   moves: MoveRecord[];

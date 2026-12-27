@@ -230,8 +230,10 @@ test('deadline popover blocks IME submit, pending changes and outside dismissal,
     await h.click(h.label('任务'));
     await h.click(h.query(`[data-outline-id="${id}"]`));
     await h.click(h.label('详情截止时间：未设置'));
-    const input = h.label('详情截止时间');
-    await h.input(input, '2026-11-05');
+    const editor = h.label('详情截止时间编辑');
+    await h.click(h.button('+ 添加时间', editor));
+    const input = h.label('截止时刻', editor);
+    await h.input(input, '18:00');
     let composing;
     await h.action(() => {
       composing = new KeyboardEvent('keydown', {
@@ -247,7 +249,6 @@ test('deadline popover blocks IME submit, pending changes and outside dismissal,
     const gate = holdCommand('outline.patch');
     await h.action(() => input.form.requestSubmit());
     assert.equal(input.matches(':disabled'), true);
-    assert.equal(h.label('详情截止时间方式').matches(':disabled'), true);
     assert.equal(h.label('详情截止时间：未设置').disabled, true);
     await h.key(input, 'Escape');
     await h.action(() =>
@@ -258,11 +259,11 @@ test('deadline popover blocks IME submit, pending changes and outside dismissal,
     assert.ok(h.query('.deadline-popover'));
     await h.action(() => gate.fail('截止保存失败'));
     assert.equal(input.matches(':disabled'), false);
-    assert.equal(input.value, '2026-11-05');
+    assert.equal(input.value, '18:00');
     assert.match(h.query('.deadline-popover [role=alert]').textContent, /截止保存失败/);
     gate.restore();
     await h.action(() => input.form.requestSubmit());
-    assert.equal(h.get(id).dueAt, '2026-11-05');
+    assert.equal(h.get(id).dueAt, new Date('2026-10-19T18:00').toISOString());
     assert.equal(document.querySelector('.deadline-popover'), null);
   } finally {
     await h.close();

@@ -51,8 +51,7 @@ test('ordinary dependency shifts can be undone and a new fixed-date conflict wai
     await h.click(h.label('任务'));
     const edit = async date => {
       await h.click(h.query('.tree-deadline button', row(h, prior)));
-      await h.input(h.label('截止时间 待改期的前置'), date);
-      await h.click(h.button('保存截止'));
+      await h.click(h.label(date, h.label('截止时间 待改期的前置编辑')));
     };
     await edit('2026-11-06');
     assert.equal(h.get(following).dueAt, '2026-11-07');
@@ -68,7 +67,7 @@ test('ordinary dependency shifts can be undone and a new fixed-date conflict wai
     assert.equal(h.get(prior).dueAt, '2026-11-03');
     await h.click(h.button('保留原安排'));
     assert.equal(h.get(prior).dueAt, '2026-11-03');
-    await h.click(h.button('保存截止'));
+    await edit('2026-11-10');
     await h.click(h.button('保存并保留固定安排'));
     assert.equal(h.get(following).dueAt, '2026-11-11');
     assert.equal(h.get(fixed).dueAt, '2026-11-08');

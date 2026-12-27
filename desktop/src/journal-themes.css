@@ -234,6 +234,24 @@ html[data-theme='dark']
   :is(.tree-deadline.overdue .editable-value, .overdue-label, .child-overdue) {
   color: var(--danger);
 }
+html[data-theme='dark']
+  .journal-style
+  :is(
+    .tree-deadline[data-overdue-tone='recent'] .editable-value,
+    .tree-deadline[data-overdue-tone='recent'] .overdue-label,
+    .task-inspector .overdue[data-overdue-tone='recent']
+  ) {
+  color: var(--warning);
+}
+html[data-theme='dark']
+  .journal-style
+  :is(
+    .tree-deadline[data-overdue-tone='stale'] .editable-value,
+    .tree-deadline[data-overdue-tone='stale'] .overdue-label,
+    .task-inspector .overdue[data-overdue-tone='stale']
+  ) {
+  color: var(--muted);
+}
 html[data-theme='dark'] .journal-style .row-tag {
   background: #343b47;
   color: #c0ccdf;
@@ -479,6 +497,19 @@ html[data-theme='dark'] .journal-style :is(.modal, .tree-context-menu, .deadline
   background: #2e323a;
   border-color: #525c6c;
   box-shadow: 0 14px 55px #0007;
+}
+html[data-theme='dark'] .journal-style .date-quick-pill,
+html[data-theme='dark'] .journal-style .inspector-quick-pill {
+  border-color: #4a5362;
+  color: #cdd6e4;
+}
+html[data-theme='dark'] .journal-style .date-quick-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+html[data-theme='dark'] .journal-style .mini-calendar-day {
+  color: #e4eaf3;
 }
 html[data-theme='dark'] .journal-style .modal :is(header, .modal-actions) {
   background: #2e323a;

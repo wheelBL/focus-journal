@@ -70,6 +70,49 @@ const mark = (s: JournalService, id: string, extra = {}) =>
 const change = (s: JournalService, id: string, action: string) =>
   s.execute({ type: 'item.change', payload: { id, action, confirmBranch: true } });
 
+test('batch review configuration is atomic and pauses every selected item together', () => {
+  const { service: s } = setup(),
+    first = add(s, '批量整理甲'),
+    second = add(s, '批量整理乙');
+  s.execute({
+    type: 'item-review.batch-configure',
+    payload: {
+      ids: [first, second],
+      enabled: true,
+      nextDate: '2026-11-02',
+      interval: { unit: 'weeks', count: 2 },
+      pause: true,
+    },
+  });
+  for (const id of [first, second]) {
+    assert.deepEqual(get(s, id).reviewSchedule, {
+      enabled: true,
+      nextDate: '2026-11-02',
+      interval: { unit: 'weeks', count: 2 },
+      lastReviewedAt: null,
+    });
+    assert.equal(get(s, id).availability, 'paused');
+  }
+  const invalid = add(s, '不能审视的分组');
+  s.execute({ type: 'outline.patch', payload: { id: invalid, field: 'itemType', value: 'group' } });
+  const before = s.exportJson();
+  assert.throws(
+    () =>
+      s.execute({
+        type: 'item-review.batch-configure',
+        payload: {
+          ids: [first, invalid],
+          enabled: true,
+          nextDate: '2026-11-04',
+          interval: { unit: 'days', count: 1 },
+          pause: true,
+        },
+      }),
+    /分组不设置审视安排/,
+  );
+  assert.equal(s.exportJson(), before);
+});
+
 test('cycles use the actual review day and clamp monthly targets consistently across leap years and year boundaries', () => {
   for (const [date, unit, count, expected] of [
     ['2026-10-19', 'once', 1, null],
@@ -354,11 +397,11 @@ test('schema 8 upgrades with backup and no invented review dates or records; loc
     disk.save(legacy);
     disk.close();
     const upgraded = new JournalService(new SqliteJournalStore(file), new Clock());
-    assert.equal(upgraded.snapshot().state.schemaVersion, 24);
+    assert.equal(upgraded.snapshot().state.schemaVersion, 25);
     assert.equal(get(upgraded, id).reviewSchedule, null);
     assert.deepEqual(upgraded.snapshot().state.itemReviews, []);
     assert.ok(
-      readdirSync(path.join(folder, 'backups')).some(f => f.startsWith('before-schema-8-to-24-')),
+      readdirSync(path.join(folder, 'backups')).some(f => f.startsWith('before-schema-8-to-25-')),
     );
     configure(upgraded, id);
     mark(upgraded, id, { batchId: 'on-disk' });

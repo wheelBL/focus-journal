@@ -331,7 +331,7 @@ test('schema 7 migrates with backup, preserves unknown estimate history and sync
     store.close();
     const reopened = new JournalService(new SqliteJournalStore(file));
     const upgraded = reopened.snapshot().state;
-    assert.equal(upgraded.schemaVersion, 24);
+    assert.equal(upgraded.schemaVersion, 25);
     assert.equal(upgraded.tasks.filter((t: { id: string }) => t.id !== 'inbox')[0].id, a);
     assert.equal(
       upgraded.tasks.filter((t: { id: string }) => t.id !== 'inbox')[0].estimateMinutes,
@@ -344,7 +344,7 @@ test('schema 7 migrates with backup, preserves unknown estimate history and sync
     );
     reopened.shutdown();
     const backup = readdirSync(path.join(folder, 'backups')).find(f =>
-      f.startsWith('before-schema-7-to-24'),
+      f.startsWith('before-schema-7-to-25'),
     );
     assert.ok(backup);
     const db = new DatabaseSync(path.join(folder, 'backups', backup!), { readOnly: true });

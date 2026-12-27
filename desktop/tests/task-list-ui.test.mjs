@@ -14,8 +14,8 @@ test('only the nearest folded branch summarizes hidden matching deadlines', asyn
     const root = group(h, '研究'),
       sub = group(h, '采访', root),
       parent = h.add('阶段一', sub);
-    const a = h.add('核对录音', parent, { dueAt: '2026-10-18' }),
-      b = h.add('核对文本', parent, { dueAt: '2026-10-19' });
+    const a = h.add('核对录音', parent, { dueAt: '2026-10-17' }),
+      b = h.add('核对文本', parent, { dueAt: '2026-10-18' });
     h.service.execute({ type: 'tag.attach', payload: { id: a, name: '音频' } });
     await h.mount();
     await h.click(h.label('任务'));
@@ -57,10 +57,10 @@ test('compact deadlines distinguish other years and timed commitments', async ()
     await h.mount();
     await h.click(h.label('任务'));
     const deadline = id => h.query('.tree-deadline button', row(h, id));
-    assert.equal(deadline(same).textContent, '10-30 前');
-    assert.equal(deadline(other).textContent, '2027-10-30 前');
+    assert.equal(deadline(same).textContent, '10-30');
+    assert.equal(deadline(other).textContent, '2027-10-30');
     assert.match(deadline(timed).textContent, /10-30 16:45/);
-    assert.match(deadline(same).getAttribute('aria-label'), /2026-10-30 前/);
+    assert.match(deadline(same).getAttribute('aria-label'), /2026-10-30/);
   } finally {
     await h.close();
   }
@@ -112,7 +112,7 @@ test('optional time facts preserve selection, the draft and layout', async () =>
     assert.equal(page().dataset.timeDetails, 'true');
     assert.equal(h.label('新事项名称').value, '子项草稿');
     assert.equal(row(h, task).getAttribute('aria-selected'), 'true');
-    assert.match(h.query('.tree-date', row(h, task)).textContent, /2026-10-19/);
+    assert.match(h.query('.tree-date', row(h, task)).textContent, /10-19/);
     await h.click(h.label('今日'));
     await h.click(h.label('任务'));
     assert.equal(page().dataset.timeDetails, 'true');

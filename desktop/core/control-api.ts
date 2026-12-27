@@ -9,6 +9,7 @@ type Schema = {
   additionalProperties?: boolean;
   enum?: unknown[];
   items?: Schema;
+  minItems?: number;
   minLength?: number;
   maxLength?: number;
   minimum?: number;
@@ -22,7 +23,8 @@ const nullable = (schema: Schema): Schema => ({ ...schema, type: [String(schema.
 const date: Schema = {
   type: ['string', 'null'],
   maxLength: 40,
-  description: '日期用 YYYY-MM-DD；精确时间用带时区的 ISO 8601。日期截止不包含当天。',
+  description:
+    '日期用 YYYY-MM-DD；精确时间用带时区的 ISO 8601。日期截止包含当天，在当地时间当天结束前有效。',
 };
 const bool: Schema = { type: 'boolean' };
 const num = (minimum = 0, maximum = 1440): Schema => ({ type: 'number', minimum, maximum });
@@ -108,6 +110,33 @@ export const controlCommands: Record<string, Definition> = {
         ...p,
         interval: p.interval ??
           s.state.tasks.find(t => t.id === p.id)?.reviewSchedule?.interval ?? {
+            unit: 'once',
+            count: 1,
+          },
+      },
+    }),
+  },
+  'item-review.batch-configure': {
+    ...define(
+      '原子地为多个事项设置审视安排；所有事项都会先校验，任一事项无效时不会修改任何事项。',
+      {
+        ids: { type: 'array', items: id, minItems: 1, maxItems: 1000 },
+        enabled: bool,
+        nextDate: date,
+        interval: obj({ unit: choice('once', 'days', 'weeks', 'months'), count: num(1, 120) }, [
+          'unit',
+          'count',
+        ]),
+        pause: bool,
+      },
+      ['ids', 'enabled'],
+    ),
+    map: (p, s) => ({
+      type: 'item-review.batch-configure',
+      payload: {
+        ...p,
+        interval: p.interval ??
+          s.state.tasks.find(t => (p.ids as string[]).includes(t.id))?.reviewSchedule?.interval ?? {
             unit: 'once',
             count: 1,
           },

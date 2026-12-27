@@ -45,7 +45,7 @@ test('review: deep groups preserve each identity, prevent cycles, and disappear 
       containers.push(parent);
     }
     const task = add(s, '本周工作', parent);
-    patch(s, task, 'dueAt', '2026-11-02');
+    patch(s, task, 'dueAt', '2026-11-01');
     const f = withRules(
       emptyFilter(),
       group([
@@ -53,7 +53,7 @@ test('review: deep groups preserve each identity, prevent cycles, and disappear 
         condition('dueAt', 'before', relative('next-week')),
       ]),
     );
-    // Date-only November 2 means before Monday at midnight and belongs to this week.
+    // Date-only November 1 (Sunday) is inclusive and belongs to this week.
     const initial = s.snapshot(),
       result = filterOutline(initial.state, f, initial.now);
     assert.deepEqual([...result.matches], [task]);
@@ -189,13 +189,13 @@ test('review: schema 19 migration backs up the old database and changes no busin
   const migrated = new JournalService(new SqliteJournalStore(file));
   try {
     const now = migrated.snapshot().state;
-    assert.equal(now.schemaVersion, 24);
+    assert.equal(now.schemaVersion, 25);
     assert.deepEqual({ ...now, schemaVersion: 19 }, old);
   } finally {
     migrated.shutdown();
   }
   const backup = readdirSync(path.join(dir, 'backups')).find(name =>
-    name.startsWith('before-schema-19-to-24-'),
+    name.startsWith('before-schema-19-to-25-'),
   );
   assert.ok(backup);
   const db = new DatabaseSync(path.join(dir, 'backups', backup!), { readOnly: true });

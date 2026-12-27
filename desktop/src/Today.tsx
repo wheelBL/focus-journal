@@ -14,7 +14,8 @@ import { recurringEvents } from '../core/recurrence';
 import { isEvent, isNote, isTask } from '../core/item-kind';
 import { todayCandidates } from '../core/today';
 import { ParallelStart } from './ParallelStart';
-import { useLiveJournal, useWorkspaceJournal, Button, timerText } from './ui';
+import { todayCapacity, triageQueues } from '../core/triage';
+import { useLiveJournal, useWorkspaceJournal, Button, minuteText, timerText } from './ui';
 import { SemanticCapture } from './SemanticCapture';
 import { FocusHint } from './TimerDock';
 import { UnassignedTimerCard, UnassignedQueue } from './SessionAssignment';
@@ -137,6 +138,14 @@ export function Today() {
     () => (isToday ? reviewQueue(state, date) : []),
     [state, isToday, date],
   );
+  const triage = useMemo(
+    () => (isToday ? triageQueues(state, data.now, index) : null),
+    [isToday, state, data.now, index],
+  );
+  const capacity = useMemo(
+    () => (isToday ? todayCapacity(visiblePlan, state.settings.targetMinutes) : null),
+    [isToday, visiblePlan, state.settings.targetMinutes],
+  );
   const continuation = model && suggestions.length > 0 && (!hasHand || showSuggestions) && (
     <section className="today-now today-next" aria-label="当前执行">
       <div className="today-section-heading">
@@ -202,6 +211,36 @@ export function Today() {
       </header>
       {isToday && (
         <>
+          {triage && triage.overdue.length > 0 && (
+            <div className="today-triage-banner" role="region" aria-label="逾期待整理">
+              <span>有 {triage.overdue.length} 项较早的截止待重新安排</span>
+              <Button subtle onClick={() => dialog({ type: 'triage', triageQueue: 'overdue' })}>
+                花 1 分钟整理
+              </Button>
+            </div>
+          )}
+          {capacity && capacity.count > 0 && (
+            <div
+              className={`today-capacity-bar${capacity.overloaded ? ' overloaded' : ''}`}
+              aria-label="今日负荷"
+            >
+              <div className="today-capacity-head">
+                <span>
+                  今日已排 {capacity.count} 项 · 约 {minuteText(capacity.estimatedMinutes * 60000)}{' '}
+                  / 4 小时
+                </span>
+                {capacity.overloaded && <span>今天排得较满，少留 1–2 件更容易全部完成</span>}
+              </div>
+              <div className="today-capacity-track" aria-hidden="true">
+                <div
+                  className="today-capacity-fill"
+                  style={{
+                    width: `${Math.min(100, Math.round((capacity.estimatedMinutes / capacity.maxMinutes) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
           {model && (
             <>
               <div

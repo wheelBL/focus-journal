@@ -251,9 +251,9 @@ test('schema 15 gets a pre-migration SQLite backup and deleted evidence survives
     store.close();
     store = new SqliteJournalStore(file);
     let s = new JournalService(store);
-    assert.equal(s.snapshot().state.schemaVersion, 24);
+    assert.equal(s.snapshot().state.schemaVersion, 25);
     assert.ok(
-      readdirSync(join(folder, 'backups')).some(n => n.startsWith('before-schema-15-to-24-')),
+      readdirSync(join(folder, 'backups')).some(n => n.startsWith('before-schema-15-to-25-')),
     );
     const id = s
         .execute({ type: 'task.save', payload: { title: '持久记录', parentId: null } })

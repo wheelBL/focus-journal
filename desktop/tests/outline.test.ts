@@ -80,7 +80,7 @@ test('legacy tasks migrate without changing identity, dates, original estimate o
   assert.equal(t.id, 'old');
   assert.equal(t.estimateMinutes, 50);
   assert.equal(t.plannedDate, '2026-10-19');
-  assert.equal(store.state.schemaVersion, 24);
+  assert.equal(store.state.schemaVersion, 25);
 });
 test('moving a whole task branch updates project ownership and totals while timer and history keep IDs', () => {
   const { service, clock } = setup(),
@@ -306,7 +306,7 @@ test('SQLite roundtrip persists hierarchy and order with stable record identitie
     index.children.get(p)!.map(n => n.id),
     [b, a],
   );
-  assert.equal(reloaded.snapshot().state.schemaVersion, 24);
+  assert.equal(reloaded.snapshot().state.schemaVersion, 25);
   store.close();
 });
 test('a failed drag save leaves structure, derived ownership and undo unchanged', () => {

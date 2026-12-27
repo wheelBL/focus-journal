@@ -144,7 +144,7 @@ test('fixed, relation removal, date precision and manual infeasible changes', ()
   patch(b, exact);
   s.execute({ type: 'dependency.set', payload: { id: c, predecessorIds: [b], mode: 'follow' } });
   assert.match(task(s, c).dueAt!, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(Date.parse(task(s, c).dueAt! + 'T00:00:00') >= Date.parse(exact));
+  assert.ok(Date.parse(task(s, c).dueAt! + 'T23:59:59.999') >= Date.parse(exact));
 });
 
 test('schema 22 migration makes a real backup and retains records exactly', () => {
@@ -157,11 +157,11 @@ test('schema 22 migration makes a real backup and retains records exactly', () =
     store.save(old);
     store.close();
     const service = new JournalService(new SqliteJournalStore(file));
-    assert.equal(service.snapshot().state.schemaVersion, 24);
+    assert.equal(service.snapshot().state.schemaVersion, 25);
     assert.deepEqual(service.snapshot().state.tasks, old.tasks);
     service.shutdown();
     const name = readdirSync(path.join(dir, 'backups')).find(x =>
-      x.startsWith('before-schema-22-to-24-'),
+      x.startsWith('before-schema-22-to-25-'),
     );
     assert.ok(name);
     const db = new DatabaseSync(path.join(dir, 'backups', name), { readOnly: true });

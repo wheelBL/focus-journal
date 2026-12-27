@@ -112,7 +112,7 @@ test('schema 3 project migration preserves full records, IDs, hierarchy, descrip
     old.close();
     current = new JournalService(new SqliteJournalStore(file), clock);
     const state = current.snapshot().state;
-    assert.equal(state.schemaVersion, 24);
+    assert.equal(state.schemaVersion, 25);
     assert.equal(state.tasks.filter((t: { id: string }) => t.id !== 'inbox').length, 3);
     assert.equal(state.tasks.find(t => t.id === p)!.description, '保留项目说明');
     assert.deepEqual(

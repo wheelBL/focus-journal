@@ -39,6 +39,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:platform
+      - run: npm run lint
       - run: npm run build
       - run: npm run test:sites
       - run: node scripts/package-macos.mjs --arch=${{ matrix.arch }}

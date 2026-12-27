@@ -89,7 +89,7 @@ test('conversion rejects active or arranged items atomically and preserves proje
     }),
   );
   const raw = JSON.parse(s.exportJson());
-  assert.equal(raw.version, 24);
+  assert.equal(raw.version, 25);
   assert.equal(
     parseJournalBackup(JSON.stringify(raw)).tasks.find(t => t.id === p)!.itemType,
     'group',

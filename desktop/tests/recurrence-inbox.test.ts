@@ -115,7 +115,7 @@ test('schema 12 Inbox is migrated once with exact backup and stable children/his
     old.save(legacy);
     old.close();
     service = new JournalService(new SqliteJournalStore(file));
-    assert.equal(service.snapshot().state.schemaVersion, 24);
+    assert.equal(service.snapshot().state.schemaVersion, 25);
     assert.equal(get(service, child).parentId, 'inbox');
     assert.deepEqual(service.snapshot().state.sessions, legacy.sessions);
     patch(service, 'inbox', 'isProject', false);
@@ -126,7 +126,7 @@ test('schema 12 Inbox is migrated once with exact backup and stable children/his
     const backup = path.join(
       folder,
       'backups',
-      readdirSync(path.join(folder, 'backups')).find(f => f.startsWith('before-schema-12-to-24-'))!,
+      readdirSync(path.join(folder, 'backups')).find(f => f.startsWith('before-schema-12-to-25-'))!,
     );
     const db = new DatabaseSync(backup, { readOnly: true });
     try {

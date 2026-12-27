@@ -113,6 +113,7 @@ const knownCommands = new Set([
   'item-reminder.set',
   'item-reminder.snooze',
   'item-review.configure',
+  'item-review.batch-configure',
   'item-review.defer',
   'item-review.mark',
   'item-review.undo',

@@ -1,6 +1,7 @@
 import { isInformation, isGroup } from './item-kind';
 import type { JournalState, Project, Task, FilterRule } from './types';
-import { JOURNAL_SCHEMA_VERSION, localDate } from './types';
+import { deadlineBoundary, isDateDeadline } from './deadlines';
+import { JOURNAL_SCHEMA_VERSION, localDate, shiftDate } from './types';
 
 export type OutlineNode = {
   id: string;
@@ -317,6 +318,18 @@ export function ensureOutlineFields(state: JournalState, migrationDate = localDa
         !hidden.has(task.id)
       )
         ((task.focusActive = true), (task.focusStartedOn = migrationDate));
+  }
+  if (state.schemaVersion < 25) {
+    for (const task of state.tasks) {
+      if (task.dueAt && isDateDeadline(task.dueAt)) task.dueAt = shiftDate(task.dueAt, -1);
+      if (task.reminderHistory?.dueAt && isDateDeadline(task.reminderHistory.dueAt))
+        task.reminderHistory.dueAt = shiftDate(task.reminderHistory.dueAt, -1);
+      if (task.workDeadlines?.length) {
+        for (const entry of task.workDeadlines) {
+          if (entry.at && isDateDeadline(entry.at)) entry.at = shiftDate(entry.at, -1);
+        }
+      }
+    }
   }
   state.schemaVersion = JOURNAL_SCHEMA_VERSION;
 }

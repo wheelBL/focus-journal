@@ -20,7 +20,7 @@ import type { ItemPresentation } from '../core/item-presentation';
 import { withOperationEntry } from './operation-entry';
 import { ItemStatus } from './ItemStatus';
 import { EditValue } from './InlineEdit';
-import { DeadlineEditor } from './DeadlineEditor';
+import { DeadlineEditor, PlannedDateEditor } from './DeadlineEditor';
 import { TodayChoiceButton } from './WorkPlan';
 import { FocusBadge } from './FocusToggle';
 import { minuteText, timerText, useLiveJournal } from './ui';
@@ -433,15 +433,12 @@ export const OutlineItemRow = memo(function OutlineItemRow({
           {!isInformation(task) && (
             <span className="tree-date planned" title="计划开始">
               <symbols.planned aria-hidden="true" />
-              <EditValue
-                workspace={workspace}
-                entity={node.id}
-                field="plannedDate"
-                surface="tree"
+              <PlannedDateEditor
                 label={`计划开始 ${node.title}`}
-                value={task.plannedDate ?? ''}
+                value={task.plannedDate}
+                today={today}
                 empty="计划开始"
-                type="date"
+                compactYear={today.slice(0, 4)}
                 onSelect={() => actions.current.select(node.id)}
                 onSave={value => actions.current.patch(node, 'plannedDate', value || null)}
               />
@@ -468,11 +465,19 @@ export const OutlineItemRow = memo(function OutlineItemRow({
         <div
           className={`tree-deadline ${presentation.ownOverdue ? 'overdue' : ''}`}
           data-dated={!!task.dueAt || undefined}
+          data-overdue-tone={
+            presentation.overdueTone !== 'none' ? presentation.overdueTone : undefined
+          }
         >
-          {presentation.ownOverdue && <span className="overdue-label">逾期</span>}
+          {presentation.ownOverdue && (
+            <span className="overdue-label">
+              {presentation.overdueTone === 'stale' ? '原定' : '逾期'}
+            </span>
+          )}
           <DeadlineEditor
             label={`截止时间 ${node.title}`}
             value={task.dueAt}
+            today={today}
             compactYear={today.slice(0, 4)}
             onSelect={() => actions.current.select(node.id)}
             onSave={value => actions.current.patch(node, 'dueAt', value)}

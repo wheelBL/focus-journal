@@ -554,10 +554,7 @@ export function ItemFilters({
                 {field('dueAt') && (
                   <p className="date-filter-hint">
                     {describeRule(field('dueAt')!, data.state, data.now)}
-                    {field('dueAt')?.op === 'before'
-                      ? '；未设置截止时间的事项不包含在内。'
-                      : ''}{' '}
-                    “某日前”按前一天归入日期视图。
+                    {field('dueAt')?.op === 'before' ? '；未设置截止时间的事项不包含在内。' : ''}
                   </p>
                 )}
                 <div className="filter-tags">

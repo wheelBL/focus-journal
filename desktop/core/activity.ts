@@ -63,6 +63,7 @@ export const activityLabels: Record<string, string> = {
   'estimate.add': '调整剩余估计',
   'review.save': '记录复盘',
   'item-review.configure': '调整审视计划',
+  'item-review.batch-configure': '批量调整审视计划',
   'item-review.defer': '推迟审视',
   'history.undo': '撤销操作',
   'history.redo': '重做操作',

@@ -136,7 +136,6 @@ test('weekly deadlines: only genuine matches have row execution actions, includi
     );
     const deadline = h.label('截止时间 另一个本周事项编辑');
     await h.click(h.button('清除', deadline));
-    await h.click(h.button('保存截止', deadline));
     assert.match(row(last).textContent, /暂留/);
     assert.equal(actions(last), 0);
     await h.click(row(both));

@@ -216,7 +216,7 @@ test('schema nine upgrades keep records and create a pre-migration backup', () =
   disk.save(legacy);
   disk.close();
   const current = new JournalService(new SqliteJournalStore(file));
-  assert.equal(current.snapshot().state.schemaVersion, 24);
+  assert.equal(current.snapshot().state.schemaVersion, 25);
   assert.equal(
     current.snapshot().state.tasks.filter((t: { id: string }) => t.id !== 'inbox')[0].id,
     legacy.tasks.filter((t: { id: string }) => t.id !== 'inbox')[0].id,
@@ -227,7 +227,7 @@ test('schema nine upgrades keep records and create a pre-migration backup', () =
   );
   current.shutdown();
   assert.ok(
-    readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('before-schema-9-to-24-')),
+    readdirSync(path.join(dir, 'backups')).some(f => f.startsWith('before-schema-9-to-25-')),
   );
 });
 

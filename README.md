@@ -4,15 +4,15 @@ Windows 11 与 macOS 上的本地工作日志，把 **估计 → 实践 → 复�
 
 ## 下载安装
 
-| 我的电脑 | 专注记 0.42.0 | 安装方式 |
+| 我的电脑 | 专注记 0.45.0 | 安装方式 |
 | --- | --- | --- |
-| Windows 11，64 位 x64 | [下载 Windows 安装程序（EXE）](https://github.com/wheelBL/focus-journal/releases/download/v0.42.0/FocusJournal-0.42.0-Windows-x64-Setup.exe) | 双击安装程序 |
-| Mac，Apple 芯片（M 系列） | [下载 Mac 苹果芯片版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.42.0/FocusJournal-0.42.0-macOS-arm64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
-| Mac，Intel 处理器 | [下载 Mac Intel 版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.42.0/FocusJournal-0.42.0-macOS-x64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
+| Windows 11，64 位 x64 | [下载 Windows 安装程序（EXE）](https://github.com/wheelBL/focus-journal/releases/download/v0.45.0/FocusJournal-0.45.0-Windows-x64-Setup.exe) | 双击安装程序 |
+| Mac，Apple 芯片（M 系列） | [下载 Mac 苹果芯片版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.45.0/FocusJournal-0.45.0-macOS-arm64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
+| Mac，Intel 处理器 | [下载 Mac Intel 版（DMG）](https://github.com/wheelBL/focus-journal/releases/download/v0.45.0/FocusJournal-0.45.0-macOS-x64.dmg) | 打开 DMG，将「专注记」拖到「应用程序」 |
 
 在 Mac 左上角打开 ** → 关于本机**。「芯片」显示 Apple M 系列时选苹果芯片版，「处理器」显示 Intel 时选 Intel 版。Mac 需要 macOS 14 或更新版本。
 
-[ZIP 便携包与校验文件](https://github.com/wheelBL/focus-journal/releases/latest) · [0.42.0 更新说明](docs/releases/0.42.0.md)
+[ZIP 便携包与校验文件](https://github.com/wheelBL/focus-journal/releases/latest) · [0.45.0 更新说明](docs/releases/0.45.0.md)
 
 ## 使用专注记
 
@@ -93,7 +93,7 @@ macOS 使用原生菜单、窗口红黄绿按钮、菜单栏图标和 Dock 恢�
 5. 结束后写下本次小结，还可以留一句「下次从哪开始」。下次打开「今日」，推荐任务会显示它上次的小结和下一步，点击「继续」即可开始新一段计时。
 6. 在日历补记遗漏投入，在回顾中比较估计与实际，记录下次如何调整。
 
-**日期语义**：“计划开始”是打算开始的日期，不会覆盖真实开始时间。“10 月 23 日前”不包含当天，表示在 10 月 23 日 00:00 前完成；也支持精确到分钟的截止时间。
+**日期语义**：“计划开始”是打算开始的日期，不会覆盖真实开始时间。选择 10 月 23 日作为截止表示在当天结束前完成，包含 10 月 23 日；也支持精确到分钟的截止时间。
 
 ## 本地开发
 

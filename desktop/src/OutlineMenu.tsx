@@ -8,7 +8,13 @@ import { localDate } from '../core/types';
 import { useDailyFocus } from './FocusToggle';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { isEvent, isInformation, isReminder, type ItemType } from '../core/item-kind';
+import {
+  isEvent,
+  isInformation,
+  isReminder,
+  taskToNoteImpact,
+  type ItemType,
+} from '../core/item-kind';
 import { blockedReason } from '../core/item-state';
 import type { OutlineIndex, OutlineNode } from '../core/outline';
 import type { Task } from '../core/types';
@@ -371,6 +377,20 @@ export function OutlineMenu({
                     >
                       定期审视…
                     </button>
+                    {open && (
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          const impact = taskToNoteImpact(data.state, task.id);
+                          if (!impact.blocked && impact.arrangements.length === 0)
+                            finish(() => patch(node, 'itemType', 'note'));
+                          else finish(() => dialog({ type: 'note-convert', id: task.id }));
+                        }}
+                      >
+                        转为笔记
+                        {taskToNoteImpact(data.state, task.id).arrangements.length > 0 ? '…' : ''}
+                      </button>
+                    )}
                     {open && (
                       <button
                         role="menuitem"

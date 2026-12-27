@@ -273,9 +273,9 @@ test('schema 13 backup preserves every old record before schema 14 opens and per
   store.save(legacy);
   store.close();
   const upgraded = new JournalService(new SqliteJournalStore(file), clock);
-  assert.deepEqual(upgraded.snapshot().state, { ...legacy, schemaVersion: 24 });
+  assert.deepEqual(upgraded.snapshot().state, { ...legacy, schemaVersion: 25 });
   const name = readdirSync(path.join(dir, 'backups')).find(n =>
-    n.startsWith('before-schema-13-to-24-'),
+    n.startsWith('before-schema-13-to-25-'),
   )!;
   assert.ok(name);
   const db = new DatabaseSync(path.join(dir, 'backups', name), { readOnly: true });

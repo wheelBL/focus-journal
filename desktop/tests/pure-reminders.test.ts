@@ -176,7 +176,7 @@ test('schema 20 is backed up before upgrade without altering contents and remind
     old.close();
     service = new JournalService(new SqliteJournalStore(file), new Clock());
     const backup = readdirSync(path.join(folder, 'backups')).find(n =>
-      n.startsWith('before-schema-20-to-24-'),
+      n.startsWith('before-schema-20-to-25-'),
     );
     assert.ok(backup);
     const db = new DatabaseSync(path.join(folder, 'backups', backup), { readOnly: true });
@@ -188,7 +188,7 @@ test('schema 20 is backed up before upgrade without altering contents and remind
     } finally {
       db.close();
     }
-    assert.equal(service.snapshot().state.schemaVersion, 24);
+    assert.equal(service.snapshot().state.schemaVersion, 25);
     const parent = cmd(service, 'outline.create', {
       title: 'parent',
       parentId: null,

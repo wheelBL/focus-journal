@@ -68,6 +68,10 @@ export function validateInformation(s: JournalState) {
         t.startedAt ||
         t.completedAt ||
         t.focusDate ||
+        t.nextAction ||
+        t.workDays?.length ||
+        t.workRhythm?.length ||
+        t.workDeadlines?.length ||
         recorded.has(t.id))
     )
       throw new Error('已有执行安排或投入记录，不能还原为笔记或事件；原记录已保留。');
